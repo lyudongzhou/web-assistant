@@ -4,7 +4,7 @@
   "type": "module",
   "description": "读 wc.pages.json + 页面源码（静态解析 + AI 语义分析）→ 生成 manifest v2",
   "bin": {
-    "wc-analyze": "./dist/index.js"
+    "wc-analyze": "./bin/wc-analyze.mjs"
   },
   "exports": {
     ".": {
@@ -34,7 +34,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
