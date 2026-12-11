@@ -81,7 +81,7 @@
       </div>
 
       <!-- 子 MCP 2：客诉退款补偿浮层 -->
-      <div v-else class="ov-body">
+      <div v-else-if="ov.kind === 'refund-care'" class="ov-body">
         <div class="field-grid">
           <div class="field-row">
             <label>客户姓名</label>
@@ -158,6 +158,122 @@
           </el-button>
         </footer>
       </div>
+
+      <!-- 子 MCP 3：营销大促活动新建浮层 -->
+      <div v-else class="ov-body">
+        <div class="field-row">
+          <label>活动名称</label>
+          <el-input
+            v-model="(ov.state as CampaignCreateOverlayState).name"
+            size="small"
+            @change="onManualChange(ov)"
+          />
+        </div>
+        <div class="field-grid">
+          <div class="field-row">
+            <label>适用类目</label>
+            <el-select
+              v-model="(ov.state as CampaignCreateOverlayState).category"
+              size="small"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            >
+              <el-option label="音频耳机" value="音频耳机" />
+              <el-option label="键鼠外设" value="键鼠外设" />
+              <el-option label="移动电源" value="移动电源" />
+              <el-option label="全店通用" value="全店通用" />
+            </el-select>
+          </div>
+          <div class="field-row">
+            <label>通知渠道</label>
+            <el-select
+              v-model="(ov.state as CampaignCreateOverlayState).notifyChannel"
+              size="small"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            >
+              <el-option label="短信" value="短信" />
+              <el-option label="站内信" value="站内信" />
+              <el-option label="微信服务通知" value="微信服务通知" />
+            </el-select>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field-row">
+            <label>满减门槛 (¥)</label>
+            <el-input-number
+              v-model="(ov.state as CampaignCreateOverlayState).threshold"
+              size="small"
+              :min="1"
+              :max="99999"
+              controls-position="right"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            />
+          </div>
+          <div class="field-row">
+            <label>立减金额 (¥)</label>
+            <el-input-number
+              v-model="(ov.state as CampaignCreateOverlayState).discount"
+              size="small"
+              :min="1"
+              :max="9999"
+              controls-position="right"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            />
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field-row">
+            <label>预算上限 (¥)</label>
+            <el-input-number
+              v-model="(ov.state as CampaignCreateOverlayState).budget"
+              size="small"
+              :min="1000"
+              :step="5000"
+              :max="1000000"
+              controls-position="right"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            />
+          </div>
+          <div class="field-row">
+            <label>每人限领 (张)</label>
+            <el-input-number
+              v-model="(ov.state as CampaignCreateOverlayState).perUserLimit"
+              size="small"
+              :min="1"
+              :max="20"
+              controls-position="right"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            />
+          </div>
+        </div>
+        <div class="field-row switch-row">
+          <label>叠加会员折扣</label>
+          <el-switch
+            v-model="(ov.state as CampaignCreateOverlayState).stackableWithVip"
+            size="small"
+            @change="onManualChange(ov)"
+          />
+        </div>
+
+        <footer class="ov-foot">
+          <span class="ov-hint">
+            {{ (ov.state as CampaignCreateOverlayState).saved ? '已写入营销活动列表' : '核对预算后人工确认发布' }}
+          </span>
+          <el-button
+            type="primary"
+            size="small"
+            :disabled="(ov.state as CampaignCreateOverlayState).saved"
+            @click.stop="saveCampaignOverlay(ov)"
+          >
+            {{ (ov.state as CampaignCreateOverlayState).saved ? '已发布' : '确认发布活动' }}
+          </el-button>
+        </footer>
+      </div>
     </article>
   </div>
 </template>
@@ -171,11 +287,12 @@ import {
   overlays,
   reportActiveMcpTree,
   setFocus,
+  type CampaignCreateOverlayState,
   type OverlayInstance,
   type RefundCareOverlayState,
   type SkuAdjustOverlayState,
 } from '../mcp/overlayStore'
-import { loadProducts, saveProducts } from '../data/retailData'
+import { loadCampaigns, loadProducts, saveCampaigns, saveProducts } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
 
 function onManualChange(ov: OverlayInstance): void {
@@ -183,9 +300,13 @@ function onManualChange(ov: OverlayInstance): void {
     const s = ov.state as SkuAdjustOverlayState
     if (s.productName.trim()) ov.title = `${s.productName.trim()}·改价补货`
     s.saved = false
-  } else {
+  } else if (ov.kind === 'refund-care') {
     const s = ov.state as RefundCareOverlayState
     if (s.customerName.trim()) ov.title = `${s.customerName.trim()}·售后补偿`
+    s.saved = false
+  } else {
+    const s = ov.state as CampaignCreateOverlayState
+    if (s.name.trim()) ov.title = `${s.name.trim()}·大促配置`
     s.saved = false
   }
   reportActiveMcpTree()
@@ -215,6 +336,29 @@ function saveRefundOverlay(ov: OverlayInstance): void {
   notifyDomainMutated()
   ElMessage.success(`已向「${s.customerName}」发出 ${s.solution}（补偿 ¥${s.couponAmount}）`)
   reportData('overlay-refund-saved', { instanceId: ov.instanceId, ...s })
+  reportActiveMcpTree()
+}
+
+function saveCampaignOverlay(ov: OverlayInstance): void {
+  const s = ov.state as CampaignCreateOverlayState
+  const list = loadCampaigns()
+  list.unshift({
+    id: `cmp-${Date.now().toString(36)}`,
+    name: s.name || '限时满减大促',
+    category: s.category,
+    threshold: s.threshold,
+    discount: s.discount,
+    perUserLimit: s.perUserLimit,
+    budget: s.budget,
+    stackableWithVip: s.stackableWithVip,
+    notifyChannel: s.notifyChannel,
+    status: '进行中',
+  })
+  saveCampaigns(list)
+  s.saved = true
+  notifyDomainMutated()
+  ElMessage.success(`活动「${s.name}」已发布（满 ${s.threshold} 减 ${s.discount}，预算 ¥${s.budget.toLocaleString()}）`)
+  reportData('overlay-campaign-saved', { instanceId: ov.instanceId, ...s })
   reportActiveMcpTree()
 }
 </script>
@@ -342,6 +486,11 @@ function saveRefundOverlay(ov: OverlayInstance): void {
   font-size: 11px;
   font-weight: 500;
   color: var(--app-text-secondary);
+}
+.switch-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 .ov-foot {
   margin-top: 4px;

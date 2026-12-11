@@ -3,13 +3,12 @@
 //   - gentle（温和升级）：经典「左 Menu + 上 Title + 中 Main」，仅加一个右下角 AI 对话框
 //   - disruptive（颠覆升级）：无左侧 Menu，极简意图首页 + 去噪聚焦 + 多浮层子 MCP
 import { computed, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import OverlayHost from '../components/OverlayHost.vue'
 import { setFocus, setStageMeta, switchLayoutMode } from '../mcp/overlayStore'
 import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
 
 const route = useRoute()
-const router = useRouter()
 
 const isGentle = computed(() => upgradeMode.value === 'gentle')
 const isHome = computed(() => route.name === 'Home')
@@ -25,24 +24,19 @@ const menuItems = [
 function onToggleMode(next: UpgradeMode): void {
   if (upgradeMode.value === next) return
   switchLayoutMode(next)
-  if (next === 'gentle' && route.name === 'Home') {
-    void router.push({ name: 'StoreOverview' })
-  } else if (next === 'disruptive' && route.name !== 'Home') {
-    void router.push({ name: 'Home' })
-  }
 }
 
 watch(
   () => [route.name, route.meta?.title] as const,
   ([name, title]) => {
     const tagMap: Record<string, string> = {
-      Home: 'home',
+      Home: 'home-workbench',
       StoreOverview: 'store-overview',
       CampaignCenter: 'campaign-center',
       ProductList: 'product-list',
       StoreOrders: 'store-orders',
     }
-    const tag = typeof name === 'string' ? tagMap[name] ?? name.toLowerCase() : 'home'
+    const tag = typeof name === 'string' ? tagMap[name] ?? name.toLowerCase() : 'home-workbench'
     setStageMeta(tag, typeof title === 'string' ? title : '首页')
   },
   { immediate: true },

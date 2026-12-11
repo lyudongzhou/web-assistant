@@ -9,7 +9,7 @@ import { computed, reactive, ref } from 'vue'
 import { reportData } from '../utils/httpClient'
 import { upgradeMode, setUpgradeMode, type UpgradeMode } from '../stores/uiMode'
 
-export type OverlayKind = 'sku-adjust' | 'refund-care'
+export type OverlayKind = 'sku-adjust' | 'refund-care' | 'campaign-create'
 export type OverlayScope = 'stage' | 'session'
 
 export interface SkuAdjustOverlayState {
@@ -31,13 +31,25 @@ export interface RefundCareOverlayState {
   saved?: boolean
 }
 
+export interface CampaignCreateOverlayState {
+  name: string
+  category: string
+  threshold: number
+  discount: number
+  perUserLimit: number
+  budget: number
+  stackableWithVip: boolean
+  notifyChannel: '短信' | '站内信' | '微信服务通知'
+  saved?: boolean
+}
+
 export interface OverlayInstance {
   instanceId: string
   kind: OverlayKind
   title: string
   scope: OverlayScope
   aiPulse: boolean
-  state: SkuAdjustOverlayState | RefundCareOverlayState
+  state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
 }
 
 export interface OpenOverlayInput {
@@ -143,11 +155,16 @@ export function openOverlay(input: OpenOverlayInput): {
   instanceId: string
   kind: OverlayKind
   title: string
-  state: SkuAdjustOverlayState | RefundCareOverlayState
+  state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
 } {
+  if (upgradeMode.value === 'gentle') {
+    throw new Error(
+      '当前处于温和升级模式（gentle），不支持多浮层 openOverlay。请改为 render 到对应页面并调用原生弹窗方法（openCreateDrawer / openEditDialog / openRefundDialog）。',
+    )
+  }
   const id = `ov-${++seq}`
   const preset = input.preset ?? {}
-  let state: SkuAdjustOverlayState | RefundCareOverlayState
+  let state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
   let defaultTitle: string
 
   if (input.kind === 'sku-adjust') {
@@ -169,7 +186,7 @@ export function openOverlay(input: OpenOverlayInput): {
       discountTag: typeof preset.discountTag === 'string' ? preset.discountTag : '大促直降',
       saved: false,
     }
-  } else {
+  } else if (input.kind === 'refund-care') {
     const customerName =
       typeof preset.customerName === 'string' && preset.customerName ? preset.customerName : '林知夏'
     defaultTitle = `${customerName}·售后补偿`
@@ -181,6 +198,21 @@ export function openOverlay(input: OpenOverlayInput): {
         (preset.solution as RefundCareOverlayState['solution']) || '加急补发 + 优惠券',
       couponAmount: typeof preset.couponAmount === 'number' ? preset.couponAmount : 100,
       note: typeof preset.note === 'string' ? preset.note : '物流延迟超 48h，按黑金 VIP 规则优先补偿',
+      saved: false,
+    }
+  } else {
+    const name = typeof preset.name === 'string' && preset.name ? preset.name : '周末限时满减大促'
+    defaultTitle = `${name}·大促配置`
+    state = {
+      name,
+      category: typeof preset.category === 'string' && preset.category ? preset.category : '音频耳机',
+      threshold: typeof preset.threshold === 'number' ? preset.threshold : 300,
+      discount: typeof preset.discount === 'number' ? preset.discount : 50,
+      perUserLimit: typeof preset.perUserLimit === 'number' ? preset.perUserLimit : 2,
+      budget: typeof preset.budget === 'number' ? preset.budget : 50000,
+      stackableWithVip: typeof preset.stackableWithVip === 'boolean' ? preset.stackableWithVip : false,
+      notifyChannel:
+        (preset.notifyChannel as CampaignCreateOverlayState['notifyChannel']) || '短信',
       saved: false,
     }
   }
@@ -226,6 +258,9 @@ export function updateOverlay(
   }
   if (target.kind === 'refund-care' && typeof patch.customerName === 'string' && patch.customerName) {
     target.title = `${patch.customerName}·售后补偿`
+  }
+  if (target.kind === 'campaign-create' && typeof patch.name === 'string' && patch.name) {
+    target.title = `${patch.name}·大促配置`
   }
   focusId.value = target.instanceId
   pulseOverlay(target)

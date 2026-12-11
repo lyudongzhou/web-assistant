@@ -3,6 +3,59 @@
   "containers": {},
   "pages": [
     {
+      "tag": "home-workbench",
+      "name": "Home",
+      "path": "/",
+      "title": "首页工作台入口",
+      "framework": "vue",
+      "params": [],
+      "props": [],
+      "events": [],
+      "exposes": [
+        {
+          "name": "openOverlay",
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }",
+          "description": "打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面）"
+        },
+        {
+          "name": "updateOverlay",
+          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
+          "description": "更新指定或当前焦点的子 MCP 浮层"
+        },
+        {
+          "name": "closeOverlay",
+          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
+          "description": "关闭指定或当前焦点的子 MCP 浮层"
+        },
+        {
+          "name": "listOverlays",
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }[] }",
+          "description": "列出当前所有已打开的子 MCP 浮层与焦点状态"
+        },
+        {
+          "name": "setLayoutMode",
+          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
+          "description": "切换温和升级（gentle）或颠覆升级（disruptive）模式"
+        }
+      ],
+      "description": "首页工作台入口，提供打开、更新、关闭、列出子浮层以及切换布局模式的入口能力。",
+      "keywords": [
+        "工作台",
+        "首页",
+        "子浮层",
+        "布局模式",
+        "SKU调整",
+        "退款关怀",
+        "活动创建"
+      ],
+      "exampleQueries": [
+        "帮我打开一个 SKU 调整浮层",
+        "现在有哪些浮层开着？",
+        "切换到颠覆升级模式",
+        "关闭当前浮层"
+      ]
+    },
+    {
       "tag": "store-overview",
       "name": "StoreOverview",
       "path": "/overview",
@@ -14,12 +67,12 @@
       "exposes": [
         {
           "name": "focusModules",
-          "signature": "(modules: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]) => { focused: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
+          "signature": "(modules: \"stock\" | \"kpi\" | \"trend\" | \"reviews\" | \"channels\" | \"activities\"[]) => { focused: \"stock\" | \"kpi\" | \"trend\" | \"reviews\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
           "description": "只聚焦展示指定的经营板块（kpi / trend / reviews / stock / channels / activities），隐藏其余无关模块"
         },
         {
           "name": "focusLowStock",
-          "signature": "(options?: { columns?: \"stock\" | \"name\" | \"sku\" | \"category\" | \"price\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; }[] }",
+          "signature": "(options?: { columns?: \"sku\" | \"price\" | \"stock\" | \"name\" | \"category\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; }[] }",
           "description": "聚焦库存告急商品，并可裁剪表格列（name / sku / category / price / stock / sales7d / status）"
         },
         {
@@ -34,7 +87,7 @@
         },
         {
           "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }",
           "description": "打开子 MCP 浮层（sku-adjust 商品改价补货 / refund-care 客诉退款补偿）"
         },
         {
@@ -49,7 +102,7 @@
         },
         {
           "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }[] }",
           "description": "列出当前所有活着的浮层子 MCP 与注意力焦点"
         },
         {
@@ -58,7 +111,7 @@
           "description": "Shell Ambient MCP：切换温和升级（gentle，左菜单）或颠覆升级（disruptive，无菜单）"
         }
       ],
-      "description": "店铺经营总览页，集中展示核心成交指标、近7日趋势、差评预警、库存告急、渠道流量与店铺动态，并支持按需聚焦模块、裁剪商品列、打开改价补货或客诉补偿浮层。",
+      "description": "店铺经营总览页面，集中展示核心成交指标、近7日趋势、差评预警、库存告急、渠道流量和店铺动态，并支持按需聚焦模块、裁剪商品列、改价补货与客诉补偿浮层操作。",
       "keywords": [
         "经营总览",
         "库存告急",
@@ -67,13 +120,13 @@
         "渠道流量",
         "改价补货",
         "客诉补偿",
-        "模块聚焦"
+        "店铺动态"
       ],
       "exampleQueries": [
-        "帮我看下店铺今天的经营总览",
-        "只看库存告急的商品，把价格和库存列出来",
-        "打开商品改价补货浮层",
-        "把无关模块隐藏，只保留核心成交指标和近7日趋势"
+        "帮我看一下店铺今天的经营总览",
+        "只显示库存告急的商品，把价格和库存列出来",
+        "最近差评有点多，帮我打开客诉补偿浮层",
+        "把无关的模块隐藏掉，只看核心成交指标和趋势"
       ]
     },
     {
@@ -94,50 +147,49 @@
         {
           "name": "getSummary",
           "signature": "() => { campaignsCount: number; campaigns: { id: string; name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; status: \"进行中\" | \"待开始\"; }[] }",
-          "description": "获取当前活动数量与活动明细汇总。"
+          "description": "获取当前营销活动的汇总信息，包括活动数量和活动列表。"
         },
         {
           "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
-          "description": "按类型打开 SKU 调整或退款关怀浮层，并返回浮层实例与初始状态。"
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }",
+          "description": "打开指定类型的浮层（SKU 调整、退款关怀或活动创建），可传入标题、作用域和预填参数。"
         },
         {
           "name": "updateOverlay",
           "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "根据实例 ID 更新指定浮层的内容，返回更新结果。"
+          "description": "根据实例 ID 更新已打开浮层的状态数据。"
         },
         {
           "name": "closeOverlay",
           "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定浮层（不传则关闭当前聚焦浮层），返回关闭结果与剩余浮层数。"
+          "description": "关闭指定实例 ID 的浮层，不传则关闭当前聚焦浮层。"
         },
         {
           "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
-          "description": "列出当前所有浮层及其布局模式、聚焦项和状态。"
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }[] }",
+          "description": "列出当前所有浮层及其布局模式、聚焦项和状态信息。"
         },
         {
           "name": "setLayoutMode",
           "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-          "description": "切换浮层布局模式（温和或打扰式），返回当前布局与侧栏可见性。"
+          "description": "设置浮层布局模式为温和或干扰式，并返回当前布局与侧栏可见状态。"
         }
       ],
-      "description": "营销活动管理页面，以表格展示活动列表，支持新建大促活动、查看活动汇总，并通过抽屉与浮层完成 SKU 调整、退款关怀等配置操作。",
+      "description": "营销活动管理页面，以表格展示活动列表，支持新建大促活动抽屉、预填参数、查看活动汇总，并可通过浮层管理 SKU 调整、退款关怀与活动创建等操作。",
       "keywords": [
         "营销活动",
         "大促活动",
         "活动列表",
         "新建活动",
+        "活动配置",
         "活动汇总",
-        "SKU 调整",
-        "退款关怀",
-        "浮层配置"
+        "浮层管理"
       ],
       "exampleQueries": [
-        "帮我新建一个大促活动，满 300 减 50",
-        "看一下现在有哪些营销活动",
-        "打开 SKU 调整浮层改一下价格和库存",
-        "把浮层布局切换成温和模式"
+        "帮我新建一个大促活动，满300减50",
+        "看看现在有哪些营销活动",
+        "打开活动创建抽屉并预填参数",
+        "查询活动汇总信息"
       ]
     },
     {
@@ -162,44 +214,44 @@
         },
         {
           "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
-          "description": "打开一个并发子浮层（SKU 调整或退款关怀），可指定标题、作用域与预填数据。"
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }",
+          "description": "打开一个指定类型的并发操作浮层（SKU 调整、退款关怀或活动创建）"
         },
         {
           "name": "updateOverlay",
           "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "按实例 ID 更新指定浮层的状态数据，返回更新结果。"
+          "description": "更新指定浮层实例的表单状态"
         },
         {
           "name": "closeOverlay",
           "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定浮层（不传则关闭当前焦点浮层），返回关闭的实例与剩余数量。"
+          "description": "关闭指定浮层实例，不传则关闭当前聚焦浮层"
         },
         {
           "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
-          "description": "列出当前所有浮层及其布局模式、焦点信息与状态。"
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }[] }",
+          "description": "列出当前所有浮层实例及布局模式与聚焦信息"
         },
         {
           "name": "setLayoutMode",
           "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-          "description": "切换页面布局模式（温和模式或颠覆模式），返回当前模式与侧栏可见性。"
+          "description": "切换页面布局模式（温和模式或颠覆模式）"
         }
       ],
-      "description": "商品与库存管理页面，展示商品售价、库存与销量，支持筛选商品、打开改价补货弹窗，并在颠覆模式下管理并发子浮层。",
+      "description": "商品与库存管理页面，展示商品售价、库存与销量，支持筛选商品、打开改价补货弹窗，并在颠覆模式下管理多个并发操作浮层。",
       "keywords": [
         "商品管理",
-        "库存",
+        "库存查询",
         "改价补货",
         "库存告急",
         "商品筛选",
         "浮层管理"
       ],
       "exampleQueries": [
-        "帮我看看哪些商品库存告急",
-        "把「无线降噪耳机」的价格改成 299 并补货 50 件",
-        "打开改价补货弹窗，预填 SKU 为 A1001",
-        "切换到颠覆模式并列出当前所有浮层"
+        "帮我看看有哪些商品库存告急了",
+        "把「无线蓝牙耳机」的价格改成 299 并补货 100 件",
+        "筛选一下音频耳机类目的商品",
+        "打开改价补货弹窗，预填 SKU 为 A1001"
       ]
     },
     {
@@ -224,51 +276,51 @@
         },
         {
           "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
-          "description": "打开指定类型的独立浮层（SKU调整或售后关怀）并返回实例信息"
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }",
+          "description": "按类型打开独立浮层（SKU调整/售后关怀/活动创建），可指定标题、作用域与预填数据"
         },
         {
           "name": "updateOverlay",
           "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "按实例ID更新浮层状态，失败时返回错误信息"
+          "description": "更新指定浮层的标题或表单状态，返回更新结果"
         },
         {
           "name": "closeOverlay",
           "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定浮层（不传则关闭当前焦点浮层）并返回剩余数量"
+          "description": "关闭指定浮层（不传则关闭当前焦点浮层），返回关闭的实例与剩余数量"
         },
         {
           "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
-          "description": "列出当前所有浮层、布局模式与焦点信息"
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } }[] }",
+          "description": "列出当前所有浮层及其布局模式、焦点与表单状态"
         },
         {
           "name": "setLayoutMode",
           "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-          "description": "切换温和/颠覆布局模式并返回侧边栏可见状态"
+          "description": "切换温和/颠覆布局模式，返回当前模式与侧栏可见性"
         }
       ],
-      "description": "查看客户订单、会员等级与物流异常，并处理售后补偿与独立浮层操作。",
+      "description": "查看客户订单、会员等级与物流异常，并对售后进行补偿处理与多浮层管理",
       "keywords": [
         "订单管理",
         "售后补偿",
         "物流异常",
         "会员等级",
         "退款",
-        "浮层"
+        "浮层管理"
       ],
       "exampleQueries": [
-        "帮我筛选出物流卡滞的订单",
+        "帮我筛选出物流卡滞的异常订单",
         "给黑金VIP客户打开售后补偿弹窗",
-        "查看当前所有浮层并切换布局模式",
-        "按客户姓名搜索订单"
+        "切换成颠覆模式并排打开多个售后浮层",
+        "查看当前所有打开的浮层列表"
       ]
     }
   ],
   "rules": [
     {
       "name": "retail-workbench-rules",
-      "instructions": "# 星河数码店铺工作台 · 业务与前端 MCP 协作规则\n\n这是一个演示 WebAssistant 的电商商家后台（所有数据均为演示数据，请勿描述为真实生产数据）。系统采用 **Shell Ambient MCP（双模式外壳）+ 1 个主舞台（Stage）+ 多浮层子 MCP（Overlay）+ 双向注意力焦点** 架构。\n\n## 一、Shell Ambient MCP（双升级模式切换与行为隔离）\n\n- 先读取 `active-mcp-tree` 中的 `shell.layoutMode`（取值 `'gentle'` 或 `'disruptive'`），严格区分两种模式下的交互方式：\n  - **`gentle`（温和升级模式）**：模拟老项目零侵入改造，保留左侧菜单与各页面的**原生 `<el-dialog>` / `<el-drawer>`**，**绝不调用 `openOverlay`**。即使用户当前在别的页面，也可以直接 `render` 跳转到目标页并弹开其原生弹窗/抽屉并预填数据：\n    - 新建营销活动：`render('campaign-center')` → `openCreateDrawer(...)`\n    - 商品改价/补货：`render('product-list')` → `openEditDialog({ productName, price, stock, discountTag })`\n    - 订单售后补偿：`render('store-orders')` → `openRefundDialog({ customerName, orderId, vipLevel, solution, couponAmount, note })`\n  - **`disruptive`（颠覆升级模式）**：无左侧菜单，支持大屏动态去噪、不切走当前主舞台即可在旁侧并发打开多个已解套的子 MCP 浮层（`openOverlay`），并支持通过双向注意力焦点精准操控。\n- 所有页面都暴露了 `setLayoutMode('gentle' | 'disruptive')`：\n  - 当用户说「切到温和升级模式」「把左侧菜单显示出来」「看看传统后台的样子」时，调用 `setLayoutMode('gentle')`。\n  - 当用户说「切到颠覆模式」「把左侧菜单收起来」「切到无菜单模式」时，调用 `setLayoutMode('disruptive')`。\n\n## 二、展示扁平化（`store-overview` 经营总览）\n\n- 默认包含 6 个模块：`kpi`（核心指标）、`trend`（7日趋势）、`reviews`（差评预警）、`stock`（库存告急清单）、`channels`（渠道流量）、`activities`（店铺动态）。\n- 当用户说「太乱了，我只看差评预警和库存告急」时，先 `render('store-overview')`，再调用 `focusModules(['reviews', 'stock'])`。\n- 当用户说「只看库存告急的商品」或指定精简列时，调用 `focusLowStock({ columns })`（可选列：`name`、`sku`、`category`、`price`、`stock`、`sales7d`、`status`）。\n- 用户要看全部时调用 `resetView()`。\n\n## 三、配置扁平化（`campaign-center` 营销活动）\n\n- 营销活动页本身是标准的「检索 + 活动列表 + 新建抽屉（`<el-drawer>`）」结构。\n- 当用户要新建满减/大促活动但**未说明客户通知渠道**（可选：`短信`、`站内信`、`微信服务通知`）时，先用 `ask_user` 追问通知渠道，提供选项 `['短信', '站内信', '微信服务通知']`，不要瞎猜。\n- 拿到通知渠道后，`render('campaign-center')` 并调用 `openCreateDrawer({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })`，直接弹出抽屉并预填完整配置。\n- **资金安全红线**：绝不宣称「已发布」，必须提醒商家核对预算与叠加规则后点击「确认发布活动」。\n\n## 四、多浮层子 MCP（Overlay）与注意力焦点（仅 `disruptive` 模式）\n\n- 在 `shell.layoutMode === 'disruptive'` 时，所有业务页均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持不切走当前主舞台并发打开两类解套后的子 MCP 浮层：\n  - `sku-adjust`（商品改价补货浮层：`{ productName, price, stock, discountTag }`）\n  - `refund-care`（客诉退款补偿浮层：`{ customerName, orderId, vipLevel, solution, couponAmount, note }`）\n- **延迟赔付政策**：物流卡滞超过 48 小时，黑金 VIP 补偿 ¥100 券、黄金会员 ¥50、普通会员 ¥20；涉及资金补偿一律预填后由人工点「确认发出补偿」。\n- **严格遵守注意力焦点（`active-mcp-tree` 里的 `currentFocus`）**：\n  - 用户说「把这个库存改成 500」「价格改成 799」等未点名目标的指令时：若 `currentFocus.id` 是某个浮层（如 `ov-1`），直接调用 `updateOverlay(currentFocus.id, patch)`，不要改动其他浮层。\n  - 若 `currentFocus.id === 'global'` 且存在多个同类浮层、用户又未点名，用 `ask_user` 询问具体改哪一个浮层。\n  - 用户明确点名商品名/客户名时，按对应 `instanceId` 修改。"
+      "instructions": "# 星河数码店铺工作台 · 业务与前端 MCP 协作规则\n\n这是一个演示 WebAssistant 的电商商家后台（所有数据均为演示数据，请勿描述为真实生产数据）。系统采用 **Shell Ambient MCP（双模式外壳）+ 1 个主舞台（Stage）+ 多浮层子 MCP（Overlay）+ 双向注意力焦点** 架构。\n\n## 一、Shell Ambient MCP（双升级模式切换与行为隔离）\n\n- 先读取 `active-mcp-tree` 中的 `shell.layoutMode`（取值 `'gentle'` 或 `'disruptive'`），严格区分两种模式下的交互方式：\n  - **`gentle`（温和升级模式）**：模拟老项目零侵入改造，保留左侧菜单与各页面的**原生 `<el-dialog>` / `<el-drawer>`**，**绝不调用 `openOverlay`**。即使用户当前在别的页面，也可以直接 `render` 跳转到目标页并弹开其原生弹窗/抽屉并预填数据：\n    - 新建营销活动：`render('campaign-center')` → `openCreateDrawer(...)`\n    - 商品改价/补货：`render('product-list')` → `openEditDialog({ productName, price, stock, discountTag })`\n    - 订单售后补偿：`render('store-orders')` → `openRefundDialog({ customerName, orderId, vipLevel, solution, couponAmount, note })`\n  - **`disruptive`（颠覆升级模式）**：无左侧菜单，支持大屏动态去噪、不切走当前主舞台即可在旁侧并发打开多个已解套的子 MCP 浮层（`openOverlay`），并支持通过双向注意力焦点精准操控。\n- 所有页面都暴露了 `setLayoutMode('gentle' | 'disruptive')`：\n  - 当用户说「切到温和升级模式」「把左侧菜单显示出来」「看看传统后台的样子」时，调用 `setLayoutMode('gentle')`。\n  - 当用户说「切到颠覆模式」「把左侧菜单收起来」「切到无菜单模式」时，调用 `setLayoutMode('disruptive')`。\n\n## 二、展示扁平化（`store-overview` 经营总览）\n\n- 默认包含 6 个模块：`kpi`（核心指标）、`trend`（7日趋势）、`reviews`（差评预警）、`stock`（库存告急清单）、`channels`（渠道流量）、`activities`（店铺动态）。\n- 当用户说「太乱了，我只看差评预警和库存告急」时，先 `render('store-overview')`，再调用 `focusModules(['reviews', 'stock'])`。\n- 当用户说「只看库存告急的商品」或指定精简列时，调用 `focusLowStock({ columns })`（可选列：`name`、`sku`、`category`、`price`、`stock`、`sales7d`、`status`）。\n- 用户要看全部时调用 `resetView()`。\n\n## 三、配置扁平化（新建满减/大促活动）\n\n- 当用户要新建满减/大促活动但**未说明客户通知渠道**（可选：`短信`、`站内信`、`微信服务通知`）时，先用 `ask_user` 追问通知渠道，提供选项 `['短信', '站内信', '微信服务通知']`，不要瞎猜。\n- 拿到通知渠道后，**根据 `shell.layoutMode` 走完全不同的呈现方式**：\n  - **`gentle`（温和升级模式）**：营销活动页是传统的「检索 + 活动列表 + 原生 `<el-drawer>`」结构，先 `render('campaign-center')` 跳转到营销活动页，再调用 `openCreateDrawer({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })` 弹开原生抽屉。\n  - **`disruptive`（颠覆升级模式）**：**不要调用 `render('campaign-center')` 跳转页面**！保持当前页面（如首页或经营总览）不动，直接调用当前页面的 `openOverlay({ kind: 'campaign-create', preset: { name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel } })`，原地弹出解套后的「大促配置」子 MCP 浮层！\n- **资金安全红线**：绝不宣称「已发布」，必须提醒商家核对预算与叠加规则后点击「确认发布活动」。\n\n## 四、多浮层子 MCP（Overlay）与注意力焦点（仅 `disruptive` 模式）\n\n- 在 `shell.layoutMode === 'disruptive'` 时，所有页面（含首页 `home-workbench` 与 4 个业务页）均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持不切走当前主舞台并发打开三类解套后的子 MCP 浮层：\n  - `sku-adjust`（商品改价补货浮层：`{ productName, price, stock, discountTag }`）\n  - `refund-care`（客诉退款补偿浮层：`{ customerName, orderId, vipLevel, solution, couponAmount, note }`）\n  - `campaign-create`（大促活动配置浮层：`{ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel }`）\n- **延迟赔付政策**：物流卡滞超过 48 小时，黑金 VIP 补偿 ¥100 券、黄金会员 ¥50、普通会员 ¥20；涉及资金补偿一律预填后由人工点「确认发出补偿」。\n- **严格遵守注意力焦点（`active-mcp-tree` 里的 `currentFocus`）**：\n  - 用户说「把这个库存改成 500」「价格改成 799」「预算改成 8 万」等未点名目标的指令时：若 `currentFocus.id` 是某个浮层（如 `ov-1`），直接调用 `updateOverlay(currentFocus.id, patch)`，不要改动其他浮层。\n  - 若 `currentFocus.id === 'global'` 且存在多个同类浮层、用户又未点名，用 `ask_user` 询问具体改哪一个浮层。\n  - 用户明确点名商品名/客户名/活动名时，按对应 `instanceId` 修改。"
     }
   ]
 }

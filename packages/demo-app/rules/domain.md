@@ -25,20 +25,22 @@ name: retail-workbench-rules
 - 当用户说「只看库存告急的商品」或指定精简列时，调用 `focusLowStock({ columns })`（可选列：`name`、`sku`、`category`、`price`、`stock`、`sales7d`、`status`）。
 - 用户要看全部时调用 `resetView()`。
 
-## 三、配置扁平化（`campaign-center` 营销活动）
+## 三、配置扁平化（新建满减/大促活动）
 
-- 营销活动页本身是标准的「检索 + 活动列表 + 新建抽屉（`<el-drawer>`）」结构。
 - 当用户要新建满减/大促活动但**未说明客户通知渠道**（可选：`短信`、`站内信`、`微信服务通知`）时，先用 `ask_user` 追问通知渠道，提供选项 `['短信', '站内信', '微信服务通知']`，不要瞎猜。
-- 拿到通知渠道后，`render('campaign-center')` 并调用 `openCreateDrawer({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })`，直接弹出抽屉并预填完整配置。
+- 拿到通知渠道后，**根据 `shell.layoutMode` 走完全不同的呈现方式**：
+  - **`gentle`（温和升级模式）**：营销活动页是传统的「检索 + 活动列表 + 原生 `<el-drawer>`」结构，先 `render('campaign-center')` 跳转到营销活动页，再调用 `openCreateDrawer({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })` 弹开原生抽屉。
+  - **`disruptive`（颠覆升级模式）**：**不要调用 `render('campaign-center')` 跳转页面**！保持当前页面（如首页或经营总览）不动，直接调用当前页面的 `openOverlay({ kind: 'campaign-create', preset: { name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel } })`，原地弹出解套后的「大促配置」子 MCP 浮层！
 - **资金安全红线**：绝不宣称「已发布」，必须提醒商家核对预算与叠加规则后点击「确认发布活动」。
 
 ## 四、多浮层子 MCP（Overlay）与注意力焦点（仅 `disruptive` 模式）
 
-- 在 `shell.layoutMode === 'disruptive'` 时，所有业务页均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持不切走当前主舞台并发打开两类解套后的子 MCP 浮层：
+- 在 `shell.layoutMode === 'disruptive'` 时，所有页面（含首页 `home-workbench` 与 4 个业务页）均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持不切走当前主舞台并发打开三类解套后的子 MCP 浮层：
   - `sku-adjust`（商品改价补货浮层：`{ productName, price, stock, discountTag }`）
   - `refund-care`（客诉退款补偿浮层：`{ customerName, orderId, vipLevel, solution, couponAmount, note }`）
+  - `campaign-create`（大促活动配置浮层：`{ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel }`）
 - **延迟赔付政策**：物流卡滞超过 48 小时，黑金 VIP 补偿 ¥100 券、黄金会员 ¥50、普通会员 ¥20；涉及资金补偿一律预填后由人工点「确认发出补偿」。
 - **严格遵守注意力焦点（`active-mcp-tree` 里的 `currentFocus`）**：
-  - 用户说「把这个库存改成 500」「价格改成 799」等未点名目标的指令时：若 `currentFocus.id` 是某个浮层（如 `ov-1`），直接调用 `updateOverlay(currentFocus.id, patch)`，不要改动其他浮层。
+  - 用户说「把这个库存改成 500」「价格改成 799」「预算改成 8 万」等未点名目标的指令时：若 `currentFocus.id` 是某个浮层（如 `ov-1`），直接调用 `updateOverlay(currentFocus.id, patch)`，不要改动其他浮层。
   - 若 `currentFocus.id === 'global'` 且存在多个同类浮层、用户又未点名，用 `ask_user` 询问具体改哪一个浮层。
-  - 用户明确点名商品名/客户名时，按对应 `instanceId` 修改。
+  - 用户明确点名商品名/客户名/活动名时，按对应 `instanceId` 修改。

@@ -3,6 +3,13 @@
   "rules": ["rules/domain.md"],
   "pages": [
     {
+      "name": "Home",
+      "tag": "home-workbench",
+      "path": "/",
+      "title": "首页工作台入口",
+      "component": "src/pages/Home.vue"
+    },
+    {
       "name": "StoreOverview",
       "tag": "store-overview",
       "path": "/overview",
