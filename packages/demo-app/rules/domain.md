@@ -6,8 +6,14 @@ name: retail-workbench-rules
 
 这是一个演示 WebAssistant 的电商商家后台（所有数据均为演示数据，请勿描述为真实生产数据）。系统采用 **Shell Ambient MCP（双模式外壳）+ 1 个主舞台（Stage）+ 多浮层子 MCP（Overlay）+ 双向注意力焦点** 架构。
 
-## 一、Shell Ambient MCP（双升级模式切换）
+## 一、Shell Ambient MCP（双升级模式切换与行为隔离）
 
+- 先读取 `active-mcp-tree` 中的 `shell.layoutMode`（取值 `'gentle'` 或 `'disruptive'`），严格区分两种模式下的交互方式：
+  - **`gentle`（温和升级模式）**：模拟老项目零侵入改造，保留左侧菜单与各页面的**原生 `<el-dialog>` / `<el-drawer>`**，**绝不调用 `openOverlay`**。即使用户当前在别的页面，也可以直接 `render` 跳转到目标页并弹开其原生弹窗/抽屉并预填数据：
+    - 新建营销活动：`render('campaign-center')` → `openCreateDrawer(...)`
+    - 商品改价/补货：`render('product-list')` → `openEditDialog({ productName, price, stock, discountTag })`
+    - 订单售后补偿：`render('store-orders')` → `openRefundDialog({ customerName, orderId, vipLevel, solution, couponAmount, note })`
+  - **`disruptive`（颠覆升级模式）**：无左侧菜单，支持大屏动态去噪、不切走当前主舞台即可在旁侧并发打开多个已解套的子 MCP 浮层（`openOverlay`），并支持通过双向注意力焦点精准操控。
 - 所有页面都暴露了 `setLayoutMode('gentle' | 'disruptive')`：
   - 当用户说「切到温和升级模式」「把左侧菜单显示出来」「看看传统后台的样子」时，调用 `setLayoutMode('gentle')`。
   - 当用户说「切到颠覆模式」「把左侧菜单收起来」「切到无菜单模式」时，调用 `setLayoutMode('disruptive')`。
@@ -21,13 +27,14 @@ name: retail-workbench-rules
 
 ## 三、配置扁平化（`campaign-center` 营销活动）
 
+- 营销活动页本身是标准的「检索 + 活动列表 + 新建抽屉（`<el-drawer>`）」结构。
 - 当用户要新建满减/大促活动但**未说明客户通知渠道**（可选：`短信`、`站内信`、`微信服务通知`）时，先用 `ask_user` 追问通知渠道，提供选项 `['短信', '站内信', '微信服务通知']`，不要瞎猜。
-- 拿到通知渠道后，`render('campaign-center')` 并调用 `prefillCampaign({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })`。
+- 拿到通知渠道后，`render('campaign-center')` 并调用 `openCreateDrawer({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })`，直接弹出抽屉并预填完整配置。
 - **资金安全红线**：绝不宣称「已发布」，必须提醒商家核对预算与叠加规则后点击「确认发布活动」。
 
-## 四、多浮层子 MCP（Overlay）与注意力焦点
+## 四、多浮层子 MCP（Overlay）与注意力焦点（仅 `disruptive` 模式）
 
-- 所有业务页均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持并发打开两类子 MCP 浮层：
+- 在 `shell.layoutMode === 'disruptive'` 时，所有业务页均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持不切走当前主舞台并发打开两类解套后的子 MCP 浮层：
   - `sku-adjust`（商品改价补货浮层：`{ productName, price, stock, discountTag }`）
   - `refund-care`（客诉退款补偿浮层：`{ customerName, orderId, vipLevel, solution, couponAmount, note }`）
 - **延迟赔付政策**：物流卡滞超过 48 小时，黑金 VIP 补偿 ¥100 券、黄金会员 ¥50、普通会员 ¥20；涉及资金补偿一律预填后由人工点「确认发出补偿」。

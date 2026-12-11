@@ -103,6 +103,10 @@ export function reportActiveMcpTree(): void {
 /** Shell Ambient MCP 动作：切换「温和升级（左菜单）」或「颠覆升级（无菜单）」 */
 export function switchLayoutMode(mode: UpgradeMode): { layoutMode: UpgradeMode; sidebarVisible: boolean } {
   setUpgradeMode(mode)
+  if (mode === 'gentle') {
+    overlays.splice(0, overlays.length)
+    focusId.value = 'stage'
+  }
   reportActiveMcpTree()
   return { layoutMode: mode, sidebarVisible: mode === 'gentle' }
 }

@@ -29,11 +29,11 @@
       <div class="mode-card" :class="{ active: upgradeMode === 'gentle' }">
         <div class="mode-head">
           <span class="mode-num">路径 A</span>
-          <h2>温和升级模式（传统后台 + AI 助手）</h2>
+          <h2>温和升级模式（零解套 · 原生弹窗）</h2>
         </div>
         <p class="mode-desc">
-          保留老项目熟悉的<strong>左菜单 + 上标题 + 中内容</strong>结构，只在右下角挂一个 AI 对话浮窗。
-          老系统几乎零重构，业务人员零学习成本即可用对话跳页、查数、预填表单。
+          保留老项目原本的<strong>左菜单 + 列表 + 原生弹窗/抽屉</strong>，不解套、零侵入，只在右下角挂一个干净的 AI 对话框。
+          即使在 A 页面，说一句「新建活动」也能自动跳到 B 页并弹开原生抽屉完成预填。
         </p>
         <div class="mode-actions">
           <button type="button" class="mode-cta" @click="enterGentleMode">
@@ -45,11 +45,11 @@
       <div class="mode-card" :class="{ active: upgradeMode === 'disruptive' }">
         <div class="mode-head">
           <span class="mode-num primary">路径 B</span>
-          <h2>颠覆升级模式（无菜单 · 意图驱动）</h2>
+          <h2>颠覆升级模式（无菜单 · 多浮层子 MCP）</h2>
         </div>
         <p class="mode-desc">
-          收起传统左侧菜单，用<strong>一句话压平复杂大促配置、动态去噪聚焦大屏</strong>，
-          并在主屏旁同时唤起多个子 MCP 浮层，通过双向注意力焦点精准操控。
+          收起传统左侧菜单，支持<strong>大屏按需去噪</strong>，并将高频业务弹窗解套为独立子 MCP 浮层：
+          不切走当前页面，即可在旁侧并排打开多个浮层，通过双向注意力焦点精准操控。
         </p>
         <div class="mode-actions">
           <button type="button" class="mode-cta primary" @click="enterDisruptiveMode">

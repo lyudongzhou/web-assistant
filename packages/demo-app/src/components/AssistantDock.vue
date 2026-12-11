@@ -7,17 +7,25 @@
     :default-open="false"
     open-label="AI 助手"
     title="WebAssistant"
-    badge="MCP UI"
-    placeholder="告诉助手你想做什么（默认作用于上方选中的焦点）…"
-    :suggestions="SUGGESTIONS"
-    hello-title="1 个主舞台 + 多浮层子 MCP"
-    hello-hint="点击屏幕上的任意浮窗或上方焦点栏，即可随时切换对话目标。"
+    :badge="upgradeMode === 'gentle' ? '温和升级 · 传统弹窗' : '颠覆升级 · 多浮层 MCP'"
+    :placeholder="
+      upgradeMode === 'gentle'
+        ? '直接说你想查什么，或帮我打开某个新建/编辑弹窗…'
+        : '告诉助手你想做什么（默认作用于上方选中的焦点）…'
+    "
+    :suggestions="activeSuggestions"
+    :hello-title="upgradeMode === 'gentle' ? '老项目零侵入 AI 副驾驶' : '1 个主舞台 + 多浮层子 MCP'"
+    :hello-hint="
+      upgradeMode === 'gentle'
+        ? '保留原有左菜单与页面自带的弹窗，跨页说一句话即可自动跳转并弹开原生弹窗预填。'
+        : '点击屏幕上的任意浮窗或上方焦点栏，即可随时切换对话目标。'
+    "
     :show-status-line="false"
     debug
     :on-runtime-ready="onRuntimeReady"
   >
     <template #focus>
-      <div class="focus-strip" aria-label="当前对话注意力焦点">
+      <div v-if="upgradeMode === 'disruptive'" class="focus-strip" aria-label="当前对话注意力焦点">
         <span class="focus-dot" :class="{ active: focusId !== 'global' }"></span>
         <span class="focus-k">对话焦点</span>
         <select
@@ -48,13 +56,14 @@
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
+import { computed, getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createVueHostRuntimeBinding } from '@webassistant/wc-runtime-vue/host-router'
 import { HostAssistantDock } from '@webassistant/chat-client'
 import type { Runtime } from '@webassistant/wc-runtime-vue/host'
 import { useAuthStore } from '../stores/authStore'
 import { useAppStore } from '../stores/appStore'
+import { upgradeMode } from '../stores/uiMode'
 import { hostServices } from '../utils/hostServices'
 import { wsBase } from '../utils/wsBase'
 import { attachRuntimeToStoreBridge } from '../utils/hostStoreBridge'
@@ -67,12 +76,23 @@ const services = hostServices()
 
 const dockRef = ref<{ sendPrompt?: (text: string) => void; openPanel?: () => void } | null>(null)
 
-const SUGGESTIONS = [
+const GENTLE_SUGGESTIONS = [
+  '帮我建一个周末满 300 减 50 的耳机大促活动，预算 5 万，每人限领 2 张，不和会员折扣叠加',
+  '把星河降噪耳机 Pro 的库存补到 500 件，价格改成 849',
+  '帮我给林知夏的异常订单开一张 100 元售后补偿弹窗',
+  '收起左侧传统菜单，切到颠覆升级模式体验多浮层',
+]
+
+const DISRUPTIVE_SUGGESTIONS = [
   '打开经营总览只看库存告急，同时在旁边开两个改价补货浮层：降噪耳机（补到 500 件）和机械键盘（补到 300 件）',
   '把当前焦点商品的售价改成 799，库存补到 600',
-  '帮我建一个周末限时满 300 减 50 的耳机大促活动，预算 5 万，每人限领 2 张，不和会员折扣叠加',
+  '经营总览太乱了，今天我只看差评预警和库存告急，其他都藏起来',
   '把左侧传统菜单显示出来，切到温和升级模式',
 ]
+
+const activeSuggestions = computed(() =>
+  upgradeMode.value === 'gentle' ? GENTLE_SUGGESTIONS : DISRUPTIVE_SUGGESTIONS,
+)
 
 let liveRuntime: Runtime | null = null
 const { createRuntime } = createVueHostRuntimeBinding({ router, app, services })

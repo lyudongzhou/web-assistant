@@ -169,7 +169,7 @@ watch(
       </main>
     </div>
 
-    <OverlayHost />
+    <OverlayHost v-if="!isGentle" />
   </div>
 </template>
 

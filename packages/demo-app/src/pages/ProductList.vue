@@ -1,11 +1,17 @@
 <template>
-  <!-- @description 商品与库存管理：展示全店数码商品的售价、库存与 7 日销量，支持按关键词/类目/库存告急筛选，并可在旁边打开改价补货浮层 -->
+  <!-- @description 商品与库存管理（Table + 原生 el-dialog）：展示商品售价、库存与销量；温和模式下点击或由 AI 调用 openEditDialog 弹出原生 el-dialog，颠覆模式下支持并发子 MCP 浮层 -->
   <div class="page">
     <header class="head">
       <div>
         <div class="eyebrow">星河数码 · 商品库</div>
         <h1>商品与库存管理</h1>
-        <p class="sub">点击任意商品的「改价补货」，可在屏幕旁打开独立子 MCP 浮层边看边改。</p>
+        <p class="sub">
+          {{
+            upgradeMode === 'gentle'
+              ? '温和升级模式：点击「改价补货」弹出页面原生弹窗（一次一个，老项目零解套）。'
+              : '颠覆升级模式：点击「改价补货」以独立子 MCP 浮层打开，可同时并排改多款商品。'
+          }}
+        </p>
       </div>
       <div class="filters">
         <el-input v-model="keyword" size="small" placeholder="搜索商品名 / SKU" clearable style="width: 190px" />
@@ -33,38 +39,81 @@
       </el-table-column>
       <el-table-column label="操作" width="120">
         <template #default="{ row }">
-          <el-button
-            size="small"
-            link
-            type="primary"
-            @click="openChildOverlay({ kind: 'sku-adjust', preset: { productName: row.name, sku: row.sku, price: row.price, stock: row.stock, discountTag: row.discountTag || '热销推荐' } })"
-          >
+          <el-button size="small" link type="primary" @click="onClickAdjust(row)">
             改价补货
           </el-button>
         </template>
       </el-table-column>
     </el-table>
+
+    <!-- 温和升级模式：老项目页面自带的原生 el-dialog -->
+    <el-dialog v-model="dialogOpen" title="商品改价与补货" width="440px" destroy-on-close>
+      <div v-if="dialogPrefillHint" class="ai-banner">
+        <span class="ai-badge">AI 已预填</span>
+        <span>{{ dialogPrefillHint }}</span>
+      </div>
+      <el-form label-position="top" size="small">
+        <el-form-item label="商品名称">
+          <el-input v-model="editForm.productName" />
+        </el-form-item>
+        <div class="row-2">
+          <el-form-item label="售价 (¥)">
+            <el-input-number v-model="editForm.price" :min="1" :max="99999" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="库存 (件)">
+            <el-input-number v-model="editForm.stock" :min="0" :max="99999" style="width: 100%" />
+          </el-form-item>
+        </div>
+        <el-form-item label="营销标签">
+          <el-input v-model="editForm.discountTag" placeholder="如：大促直降 / 现货速发" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveDialogEdit">确认生效</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { loadProducts } from '../data/retailData'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { loadProducts, saveProducts, type RetailProduct } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
 import {
   closeOverlay,
   domainMutationVersion,
   listOverlays,
+  notifyDomainMutated,
   openOverlay,
   switchLayoutMode,
   updateOverlay,
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
-import type { UpgradeMode } from '../stores/uiMode'
+import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
+
+export interface ProductEditPreset {
+  productName?: string
+  sku?: string
+  price?: number
+  stock?: number
+  discountTag?: string
+}
 
 const products = ref(loadProducts())
 const keyword = ref('')
 const onlyLowStock = ref(false)
+const dialogOpen = ref(false)
+const dialogPrefillHint = ref('')
+
+const editForm = reactive({
+  sku: '',
+  productName: '',
+  price: 899,
+  stock: 200,
+  discountTag: '热销推荐',
+})
 
 const filtered = computed(() =>
   products.value.filter((p) => {
@@ -84,12 +133,78 @@ watch(domainMutationVersion, () => {
   reportSnapshot()
 })
 
+function onClickAdjust(row: RetailProduct): void {
+  if (upgradeMode.value === 'gentle') {
+    dialogPrefillHint.value = ''
+    Object.assign(editForm, {
+      sku: row.sku,
+      productName: row.name,
+      price: row.price,
+      stock: row.stock,
+      discountTag: row.discountTag || '热销推荐',
+    })
+    dialogOpen.value = true
+  } else {
+    openOverlay({
+      kind: 'sku-adjust',
+      preset: {
+        productName: row.name,
+        sku: row.sku,
+        price: row.price,
+        stock: row.stock,
+        discountTag: row.discountTag || '热销推荐',
+      },
+    })
+  }
+}
+
+// 写操作：不放进 defineExpose，永远由用户点确认
+function saveDialogEdit(): void {
+  const list = loadProducts()
+  const hit = list.find(
+    (p) =>
+      (editForm.sku && p.sku === editForm.sku) ||
+      p.name.includes(editForm.productName) ||
+      editForm.productName.includes(p.name),
+  )
+  if (hit) {
+    hit.price = editForm.price
+    hit.stock = editForm.stock
+    hit.status = editForm.stock <= 15 ? '库存告急' : '正常在售'
+    hit.discountTag = editForm.discountTag
+    saveProducts(list)
+  }
+  products.value = loadProducts()
+  dialogOpen.value = false
+  dialogPrefillHint.value = ''
+  notifyDomainMutated()
+  ElMessage.success(`已更新「${editForm.productName}」：¥${editForm.price} / 库存 ${editForm.stock} 件`)
+  reportData('product-dialog-saved', { ...editForm })
+  reportSnapshot()
+}
+
 /** 按关键词或是否仅看库存告急筛选商品列表 */
 function filterProducts(options: { keyword?: string; onlyLowStock?: boolean } = {}) {
   if (typeof options.keyword === 'string') keyword.value = options.keyword
   if (typeof options.onlyLowStock === 'boolean') onlyLowStock.value = options.onlyLowStock
   reportSnapshot()
   return { count: filtered.value.length, products: filtered.value }
+}
+
+/** 打开页面原生的「改价补货」el-dialog 并预填参数（温和升级模式首选，不代点保存） */
+function openEditDialog(preset: ProductEditPreset = {}) {
+  const name = preset.productName ?? '星河降噪耳机 Pro'
+  const hit = products.value.find((p) => p.sku === preset.sku || p.name.includes(name) || name.includes(p.name))
+  Object.assign(editForm, {
+    sku: preset.sku ?? hit?.sku ?? 'SKU-HP-01',
+    productName: hit?.name ?? name,
+    price: preset.price ?? hit?.price ?? 899,
+    stock: preset.stock ?? hit?.stock ?? 500,
+    discountTag: preset.discountTag ?? hit?.discountTag ?? '大促直降',
+  })
+  dialogPrefillHint.value = '已打开页面原生弹窗并预填改价补货参数，请核对后点击「确认生效」。'
+  dialogOpen.value = true
+  return { ui: 'product-edit-dialog', open: true, form: { ...editForm } }
 }
 
 function openChildOverlay(input: OpenOverlayInput) {
@@ -110,6 +225,7 @@ function setLayoutMode(mode: UpgradeMode) {
 
 defineExpose({
   filterProducts,
+  openEditDialog,
   openOverlay: openChildOverlay,
   updateOverlay: updateChildOverlay,
   closeOverlay: closeChildOverlay,
@@ -159,5 +275,31 @@ onMounted(() => reportSnapshot())
   font-family: var(--app-font-mono);
   font-weight: 600;
   color: var(--app-danger);
+}
+.ai-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--app-radius-sm);
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.24);
+  color: #1e3a8a;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.ai-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--app-primary);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 </style>

@@ -87,7 +87,7 @@
               <span class="time">{{ item.time }}</span>
             </div>
             <p class="review-msg">{{ item.product }}：{{ item.content }}</p>
-            <div class="review-foot">
+            <div v-if="upgradeMode === 'disruptive'" class="review-foot">
               <button
                 type="button"
                 class="mini-link"
@@ -177,7 +177,7 @@ import {
   updateOverlay,
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
-import type { UpgradeMode } from '../stores/uiMode'
+import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
 
 export type OverviewModuleId = 'kpi' | 'trend' | 'reviews' | 'stock' | 'channels' | 'activities'
 export type StockColumnId = 'name' | 'sku' | 'category' | 'price' | 'stock' | 'sales7d' | 'status'

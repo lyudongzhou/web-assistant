@@ -1,116 +1,102 @@
 <template>
-  <!-- @description 营销活动配置中心（配置扁平化）：包含大促满减活动配置（3 大分组 10 项复杂规则：满减门槛、适用类目、预算上限、限购、是否叠加会员价、触达渠道）与已发布活动列表；AI 仅预填，最终发布由人工确认 -->
+  <!-- @description 营销活动管理（标准 ToB 表格 + 抽屉形态）：默认展示活动列表 Table，点击「新建大促活动」或由 AI 调用 openCreateDrawer 弹出原生 el-drawer 并预填参数；发布由人工确认 -->
   <div class="campaign-page">
     <header class="head">
       <div>
-        <div class="eyebrow">配置扁平化 · 营销活动中心</div>
-        <h1>大促满减与定向发券配置</h1>
+        <div class="eyebrow">星河数码 · 营销活动中心</div>
+        <h1>大促满减与定向发券</h1>
         <p class="sub">
-          传统做法要手填 3 组共 10 项优惠规则；直接对助手说出促销目标，AI 追问缺失渠道后一次性预填，由你核对发布。
+          标准后台表格形态：手动需点击「新建活动」展开抽屉逐项填写；通过对话可跨页直接弹开抽屉并预填全部参数。
         </p>
+      </div>
+      <div class="head-actions">
+        <el-input v-model="keyword" size="small" placeholder="搜索活动名称 / 类目" clearable style="width: 190px" />
+        <el-button type="primary" size="small" @click="openEmptyDrawer">新建大促活动</el-button>
       </div>
     </header>
 
-    <div v-if="prefillHint" class="ai-banner">
-      <span class="ai-badge">AI 已预填活动配置</span>
-      <span>{{ prefillHint }}</span>
-    </div>
-
-    <div class="form-grid" :class="{ 'ai-glow': Boolean(prefillHint) }">
-      <section class="group-card">
-        <h3>1. 活动基础与满减力度</h3>
-        <el-form label-position="top" size="small">
-          <el-form-item label="活动名称">
-            <el-input v-model="form.name" placeholder="如：周末耳机满 300 减 50 大促" />
-          </el-form-item>
-          <el-form-item label="适用商品类目">
-            <el-select v-model="form.category" style="width: 100%">
-              <el-option label="音频耳机" value="音频耳机" />
-              <el-option label="键鼠外设" value="键鼠外设" />
-              <el-option label="移动电源" value="移动电源" />
-              <el-option label="全店通用" value="全店通用" />
-            </el-select>
-          </el-form-item>
-          <div class="row-2">
-            <el-form-item label="满减门槛 (¥)">
-              <el-input-number v-model="form.threshold" :min="10" :max="10000" :step="50" style="width: 100%" />
-            </el-form-item>
-            <el-form-item label="立减金额 (¥)">
-              <el-input-number v-model="form.discount" :min="1" :max="5000" :step="10" style="width: 100%" />
-            </el-form-item>
-          </div>
-        </el-form>
-      </section>
-
-      <section class="group-card">
-        <h3>2. 预算风控与叠加规则</h3>
-        <el-form label-position="top" size="small">
-          <div class="row-2">
-            <el-form-item label="活动总预算上限 (¥)">
-              <el-input-number v-model="form.budget" :min="1000" :max="1000000" :step="5000" style="width: 100%" />
-            </el-form-item>
-            <el-form-item label="每人限领 (张)">
-              <el-input-number v-model="form.perUserLimit" :min="1" :max="20" style="width: 100%" />
-            </el-form-item>
-          </div>
-          <el-form-item label="是否与黑金会员折扣叠加">
-            <el-switch v-model="form.stackableWithVip" active-text="允许叠加" inactive-text="不叠加（防亏本）" />
-          </el-form-item>
-        </el-form>
-      </section>
-
-      <section class="group-card">
-        <h3>3. 客户触达渠道</h3>
-        <el-form label-position="top" size="small">
-          <el-form-item label="活动开始通知方式">
-            <el-select v-model="form.notifyChannel" style="width: 100%" placeholder="请选择通知渠道">
-              <el-option label="短信通知" value="短信" />
-              <el-option label="App 站内信" value="站内信" />
-              <el-option label="微信服务通知" value="微信服务通知" />
-            </el-select>
-          </el-form-item>
-          <p class="tip">
-            涉及真金白银的促销预算，AI 只负责翻译与预填，绝不自动上线；请核对满减力度与叠加开关后再发布。
-          </p>
-        </el-form>
-      </section>
-    </div>
-
-    <div class="submit-bar">
-      <span class="hint">安全边界：点击发布后活动才会真正生效</span>
-      <el-button type="primary" @click="publishCampaign">确认发布活动</el-button>
-    </div>
-
-    <h3 class="list-title">已发布的营销活动（{{ campaigns.length }}）</h3>
-    <el-table :data="campaigns" border size="small">
-      <el-table-column prop="name" label="活动名称" min-width="180" />
+    <el-table :data="filteredCampaigns" border>
+      <el-table-column prop="name" label="活动名称" min-width="190" />
       <el-table-column prop="category" label="适用类目" width="110" />
-      <el-table-column label="优惠力度" width="130">
+      <el-table-column label="优惠力度" width="135">
         <template #default="{ row }">满 ¥{{ row.threshold }} 减 ¥{{ row.discount }}</template>
       </el-table-column>
-      <el-table-column label="预算上限" width="110">
+      <el-table-column label="预算上限" width="115">
         <template #default="{ row }">¥{{ row.budget.toLocaleString() }}</template>
       </el-table-column>
-      <el-table-column label="每人限领" width="90">
+      <el-table-column label="每人限领" width="95">
         <template #default="{ row }">{{ row.perUserLimit }} 张</template>
       </el-table-column>
-      <el-table-column label="叠加会员价" width="100">
+      <el-table-column label="叠加会员价" width="105">
         <template #default="{ row }">
           <el-tag :type="row.stackableWithVip ? 'warning' : 'info'" size="small">
-            {{ row.stackableWithVip ? '叠加' : '不叠加' }}
+            {{ row.stackableWithVip ? '允许叠加' : '不叠加' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="notifyChannel" label="通知渠道" width="115" />
+      <el-table-column prop="notifyChannel" label="通知渠道" width="120" />
       <el-table-column label="状态" width="90">
         <template #default="{ row }"><el-tag type="success" size="small">{{ row.status }}</el-tag></template>
       </el-table-column>
     </el-table>
+
+    <!-- 老项目原生抽屉（不解套也能被 AI 跨页直接唤起并预填） -->
+    <el-drawer v-model="drawerOpen" title="新建大促满减活动" size="460px" destroy-on-close>
+      <div v-if="prefillHint" class="ai-banner">
+        <span class="ai-badge">AI 已预填</span>
+        <span>{{ prefillHint }}</span>
+      </div>
+
+      <el-form label-position="top" size="small" :class="{ 'ai-glow': Boolean(prefillHint) }">
+        <el-form-item label="活动名称">
+          <el-input v-model="form.name" placeholder="如：周末耳机满 300 减 50 大促" />
+        </el-form-item>
+        <el-form-item label="适用商品类目">
+          <el-select v-model="form.category" style="width: 100%">
+            <el-option label="音频耳机" value="音频耳机" />
+            <el-option label="键鼠外设" value="键鼠外设" />
+            <el-option label="移动电源" value="移动电源" />
+            <el-option label="全店通用" value="全店通用" />
+          </el-select>
+        </el-form-item>
+        <div class="row-2">
+          <el-form-item label="满减门槛 (¥)">
+            <el-input-number v-model="form.threshold" :min="10" :max="10000" :step="50" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="立减金额 (¥)">
+            <el-input-number v-model="form.discount" :min="1" :max="5000" :step="10" style="width: 100%" />
+          </el-form-item>
+        </div>
+        <div class="row-2">
+          <el-form-item label="活动预算上限 (¥)">
+            <el-input-number v-model="form.budget" :min="1000" :max="1000000" :step="5000" style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="每人限领 (张)">
+            <el-input-number v-model="form.perUserLimit" :min="1" :max="20" style="width: 100%" />
+          </el-form-item>
+        </div>
+        <el-form-item label="是否与黑金会员折扣叠加">
+          <el-switch v-model="form.stackableWithVip" active-text="允许叠加" inactive-text="不叠加（防亏本）" />
+        </el-form-item>
+        <el-form-item label="活动开始通知渠道">
+          <el-select v-model="form.notifyChannel" style="width: 100%" placeholder="请选择通知渠道">
+            <el-option label="短信通知" value="短信" />
+            <el-option label="App 站内信" value="站内信" />
+            <el-option label="微信服务通知" value="微信服务通知" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="drawerOpen = false">取消</el-button>
+        <el-button type="primary" @click="publishCampaign">确认发布活动</el-button>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { loadCampaigns, saveCampaigns, type RetailCampaign } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
@@ -136,7 +122,17 @@ export interface CampaignPreset {
 }
 
 const campaigns = ref<RetailCampaign[]>(loadCampaigns())
+const keyword = ref('')
+const drawerOpen = ref(false)
 const prefillHint = ref('')
+
+const filteredCampaigns = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return campaigns.value
+  return campaigns.value.filter(
+    (c) => c.name.toLowerCase().includes(kw) || c.category.toLowerCase().includes(kw),
+  )
+})
 
 const form = reactive<{
   name: string
@@ -165,7 +161,22 @@ function reportSummary(): void {
   })
 }
 
-// 写操作：不放进 defineExpose，永远由用户在页面上点击确认
+function openEmptyDrawer(): void {
+  prefillHint.value = ''
+  Object.assign(form, {
+    name: '',
+    category: '音频耳机',
+    threshold: 300,
+    discount: 50,
+    perUserLimit: 2,
+    budget: 50000,
+    stackableWithVip: false,
+    notifyChannel: '',
+  })
+  drawerOpen.value = true
+}
+
+// 写操作：不放进 defineExpose，永远由人工点确认
 function publishCampaign(): void {
   if (!form.name.trim()) {
     ElMessage.warning('请填写活动名称')
@@ -189,14 +200,15 @@ function publishCampaign(): void {
   }
   campaigns.value = [created, ...campaigns.value]
   saveCampaigns(campaigns.value)
+  drawerOpen.value = false
   prefillHint.value = ''
   ElMessage.success(`活动「${created.name}」已正式发布！`)
   reportData('campaign-published', created)
   reportSummary()
 }
 
-/** 一次性预填 3 大分组的营销活动参数（不代点发布） */
-function prefillCampaign(preset: CampaignPreset = {}) {
+/** 打开页面原生的「新建大促活动」抽屉并预填全部参数（不代点发布） */
+function openCreateDrawer(preset: CampaignPreset = {}) {
   Object.assign(form, {
     name: preset.name ?? '周末耳机满 300 减 50 大促',
     category: preset.category ?? '音频耳机',
@@ -207,8 +219,9 @@ function prefillCampaign(preset: CampaignPreset = {}) {
     stackableWithVip: preset.stackableWithVip ?? false,
     notifyChannel: preset.notifyChannel ?? '微信服务通知',
   })
-  prefillHint.value = '已将你的大促想法翻译为完整规则，请核对预算与叠加开关后点击「确认发布活动」。'
-  return { prefilled: true, form: { ...form } }
+  prefillHint.value = '请核对预算上限、叠加规则与通知渠道，确认后点击「确认发布活动」。'
+  drawerOpen.value = true
+  return { ui: 'campaign-drawer', open: true, form: { ...form } }
 }
 
 function getSummary() {
@@ -233,7 +246,7 @@ function setLayoutMode(mode: UpgradeMode) {
 }
 
 defineExpose({
-  prefillCampaign,
+  openCreateDrawer,
   getSummary,
   openOverlay: openChildOverlay,
   updateOverlay: updateChildOverlay,
@@ -250,6 +263,13 @@ onMounted(() => reportSummary())
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 .eyebrow {
   font-size: 12px;
@@ -268,83 +288,41 @@ onMounted(() => reportSummary())
   font-size: 13px;
   color: var(--app-text-secondary);
 }
-.ai-banner {
+.head-actions {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  border-radius: var(--app-radius);
+}
+.ai-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--app-radius-sm);
   background: rgba(37, 99, 235, 0.08);
   border: 1px solid rgba(37, 99, 235, 0.24);
   color: #1e3a8a;
-  font-size: 12.5px;
+  font-size: 12px;
+  margin-bottom: 14px;
 }
 .ai-badge {
   flex: 0 0 auto;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--app-primary);
   color: #fff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
 }
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  border-radius: var(--app-radius-lg);
-  transition: box-shadow 0.25s ease;
-}
-.form-grid.ai-glow {
+.ai-glow {
   padding: 12px;
-  background: rgba(37, 99, 235, 0.03);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
-}
-.group-card {
-  padding: 18px;
   border-radius: var(--app-radius);
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  box-shadow: var(--app-shadow-xs);
-}
-.group-card h3 {
-  margin: 0 0 14px;
-  font-size: 14px;
-  font-weight: 600;
+  background: rgba(37, 99, 235, 0.03);
+  border: 1px solid rgba(37, 99, 235, 0.2);
 }
 .row-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-}
-.tip {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--app-text-muted);
-}
-.submit-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--app-radius);
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-}
-.hint {
-  font-size: 12px;
-  color: var(--app-text-muted);
-}
-.list-title {
-  margin: 6px 0 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-@media (max-width: 960px) {
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
