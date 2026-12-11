@@ -4,9 +4,14 @@
 
        ⚠️ 收起时用 `v-show` 而不是 `v-if`：runtime / socket 继续存活 —— agent 仍能导航，
           会话也不会丢（`v-if` 会把面板连同 runtime 一起卸载）。 -->
-  <div class="dock" :class="placement">
+  <div
+    ref="dockEl"
+    class="dock"
+    :class="[placement, { 'is-sidebar': layout === 'sidebar', 'is-open': open, 'is-dragging': dragging }]"
+    :style="dockStyle"
+  >
     <section v-show="open" class="panel">
-      <header class="head">
+      <header class="head" :class="{ draggable: layout === 'dock' }" @pointerdown="onDragStart($event, 'panel')">
         <span class="dot" :class="wsStatus"></span>
         <strong class="title">{{ title }}</strong>
         <span v-if="badge" class="badge">{{ badge }}</span>
@@ -56,13 +61,20 @@
         @revision-cancel="cancelPlanRevision"
         @revise="onRevise"
         @replan="onReplan"
+        @cancel-plan="cancelPlan()"
         @step-done="onStepDone"
         @answer="onAnswer"
         @change-mode="onModeChange"
       />
     </section>
 
-    <button v-show="!open" class="toggle" type="button" @click="open = true">
+    <button
+      v-show="!open"
+      class="toggle"
+      type="button"
+      @pointerdown="onDragStart($event, 'toggle')"
+      @click="onToggleClick"
+    >
       <span class="dot"></span>
       {{ openLabel }}
     </button>
@@ -75,7 +87,7 @@
 //   TraceTimeline           过程区（步骤 / 思考 / 错误 + runtime 活动合并去重，可单独复用）
 //   HostAssistantActivities 纯 runtime 活动折叠条（带「清空」，可单独复用）
 // 宿主想更自由：用 `useWebAssistant()`（headless）或这些子组件自己拼。
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AgentMode } from '@webassistant/protocol'
 import HostAssistantChat from './HostAssistantChat.vue'
 import { useWebAssistant } from '../composables/useWebAssistant.js'
@@ -102,6 +114,7 @@ const props = withDefaults(defineProps<HostAssistantDockProps>(), {
   activitiesDefaultOpen: false,
   activityLimit: undefined,
   placement: 'bottom-right',
+  layout: 'dock',
   debug: false,
   onRuntimeReady: undefined,
 })
@@ -110,6 +123,7 @@ const emit = defineEmits<{
   (event: 'page-change', info: PageChangeInfo): void
   (event: 'page-event', payload: PageEventPayload): void
   (event: 'error', error: RuntimeErrorInfo): void
+  (event: 'open-change', open: boolean): void
 }>()
 
 const WS_TEXT: Record<AgentSocketState, string> = {
@@ -118,7 +132,22 @@ const WS_TEXT: Record<AgentSocketState, string> = {
   disconnected: '未连接',
 }
 
-const open = ref(props.defaultOpen)
+const open = ref(props.layout === 'sidebar' ? true : props.defaultOpen)
+
+watch(
+  () => props.layout,
+  (next) => {
+    if (next === 'sidebar') open.value = true
+  },
+)
+
+watch(
+  open,
+  (val) => {
+    emit('open-change', val)
+  },
+  { immediate: true },
+)
 
 // 用错时的早报错：dock 的 runtime 必须由宿主注入。漏传会一路走到「渲染容器未就绪」
 // （因为渲染面退化成 container 而 dock 没有面板内挂载点），那个信息对不上真实原因。
@@ -141,6 +170,7 @@ const {
   cancelPlanRevision,
   revisePlan,
   replan,
+  cancelPlan,
   cancel,
   startNewSession,
   wsStatus,
@@ -271,6 +301,101 @@ function sendPrompt(text: string): void {
   onSend(trimmed)
 }
 
+// ── 悬浮窗拖拽定位（仅 layout === 'dock' 或收起态胶囊生效） ──────────────────
+const dockEl = ref<HTMLElement | null>(null)
+const dragPos = ref<{ x: number; y: number } | null>(null)
+const dragging = ref(false)
+let suppressNextToggleClick = false
+
+const dockStyle = computed((): Record<string, string> => {
+  if (props.layout === 'sidebar' && open.value) return {}
+  if (!dragPos.value) return {}
+  return {
+    left: `${dragPos.value.x}px`,
+    top: `${dragPos.value.y}px`,
+    right: 'auto',
+    bottom: 'auto',
+  }
+})
+
+function clampDockPos(x: number, y: number): { x: number; y: number } {
+  const el = dockEl.value
+  const w = el?.offsetWidth ?? 360
+  const h = el?.offsetHeight ?? 48
+  const pad = 12
+  const maxX = Math.max(pad, window.innerWidth - w - pad)
+  const maxY = Math.max(pad, window.innerHeight - h - pad)
+  return {
+    x: Math.min(Math.max(pad, Math.round(x)), maxX),
+    y: Math.min(Math.max(pad, Math.round(y)), maxY),
+  }
+}
+
+function reclampCurrentPos(): void {
+  if (!dragPos.value) return
+  void nextTick(() => {
+    if (!dragPos.value) return
+    dragPos.value = clampDockPos(dragPos.value.x, dragPos.value.y)
+  })
+}
+
+watch(open, () => reclampCurrentPos())
+
+function onDragStart(event: PointerEvent, source: 'panel' | 'toggle'): void {
+  if (event.button !== 0) return
+  if (props.layout === 'sidebar' && open.value) return
+  const target = event.target as HTMLElement | null
+  if (source === 'panel' && target?.closest('button, a, input, select')) return
+  const el = dockEl.value
+  if (!el) return
+
+  const rect = el.getBoundingClientRect()
+  const startX = event.clientX
+  const startY = event.clientY
+  const originLeft = rect.left
+  const originTop = rect.top
+  let moved = false
+
+  const onMove = (ev: PointerEvent) => {
+    const dx = ev.clientX - startX
+    const dy = ev.clientY - startY
+    if (!moved && Math.hypot(dx, dy) < 5) return
+    moved = true
+    dragging.value = true
+    dragPos.value = clampDockPos(originLeft + dx, originTop + dy)
+  }
+
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
+    dragging.value = false
+    if (moved && source === 'toggle') {
+      suppressNextToggleClick = true
+    }
+  }
+
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+}
+
+function onToggleClick(): void {
+  if (suppressNextToggleClick) {
+    suppressNextToggleClick = false
+    return
+  }
+  open.value = true
+}
+
+onMounted(() => {
+  window.addEventListener('resize', reclampCurrentPos)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', reclampCurrentPos)
+})
+
 defineExpose({ openPanel, sendPrompt })
 </script>
 
@@ -286,6 +411,9 @@ defineExpose({ openPanel, sendPrompt })
   font-family: var(--app-font-sans, 'Inter', system-ui, -apple-system, 'PingFang SC', sans-serif);
   font-size: 12px;
 }
+.dock.is-dragging {
+  user-select: none;
+}
 .dock.bottom-right {
   right: 22px;
   align-items: flex-end;
@@ -293,6 +421,35 @@ defineExpose({ openPanel, sendPrompt })
 .dock.bottom-left {
   left: 22px;
   align-items: flex-start;
+}
+.dock.is-sidebar.is-open {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
+  gap: 0;
+  align-items: stretch;
+}
+.dock.is-sidebar.is-open .panel {
+  width: var(--wa-sidebar-width, 400px);
+  height: 100vh;
+  max-height: 100vh;
+  border-radius: 0;
+  border: 0;
+  border-left: 1px solid var(--wa-border, rgba(15, 23, 42, 0.1));
+  background: var(--wa-panel-bg, rgba(255, 255, 255, 0.96));
+  box-shadow: -12px 0 36px -20px rgba(15, 23, 42, 0.16);
+  animation: wa-sidebar-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes wa-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 .dock * {
   box-sizing: border-box;
@@ -332,6 +489,13 @@ defineExpose({ openPanel, sendPrompt })
   padding: 11px 14px;
   border-bottom: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
   background: rgba(248, 250, 252, 0.72);
+}
+.head.draggable {
+  cursor: grab;
+  touch-action: none;
+}
+.dock.is-dragging .head.draggable {
+  cursor: grabbing;
 }
 .dot {
   width: 8px;

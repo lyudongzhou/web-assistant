@@ -43,6 +43,7 @@ import {
   mergePlanRevision,
   normalizeAskArgs,
   normalizeFinishArgs,
+  planCardStatus,
   normalizeHandoffArgs,
   normalizePlanArgs,
   normalizeReviseArgs,
@@ -581,7 +582,7 @@ export class AgentService {
         const updated = applyPlanProgress(session.plan, finish, now)
         this.sessions.updatePlan(session, updated)
         const progress = planProgress(updated)
-        entry.turnEnd = projectTurnEnd({ tool: 'finish_turn', finish, progress })
+        entry.turnEnd = projectTurnEnd({ tool: 'finish_turn', finish, progress, plan: updated })
         this.logger.log(
           `finish_turn session=${sessionId} doneAll=${finish.doneAll} done=${finish.done.length} progress=${progress.doneCount}/${progress.total} summary="${truncate(finish.summary)}"`,
         )
@@ -764,6 +765,14 @@ export class AgentService {
     entry.turnEnd = undefined
     // 上一轮若有工具没收到 tool-finished（abort / 超时），残留的配对会算出离谱耗时 —— 每轮清空
     entry.toolStartedAt.clear()
+    // 上一轮计划若已完成或已取消，新话题开启时自动退场，不再污染本轮上下文与门禁
+    if (
+      session.plan &&
+      (session.plan.status === 'completed' || session.plan.status === 'cancelled') &&
+      !options.revisePlanId
+    ) {
+      delete session.plan
+    }
     // "修改计划"的意图只在**本轮**有效：先清除上一轮的残留，再按本轮 `chat.send` 写入。
     // 必须在任何模型调用之前落好 —— prompt（buildAgentContext）与 hooks.beforeTool 都要读它。
     this.sessions.setPlanTurn(session, undefined)
@@ -857,6 +866,26 @@ export class AgentService {
         // 顺序稳定（卡片 → chat.done），且"是否抑制兜底文本"只在一处判断。
         if (turnEnd) {
           for (const message of turnEnd.messages) this.rpc.notify(sessionId, message)
+        } else if (
+          session.plan?.status === 'approved' &&
+          !session.plan.steps.some((step) => step.status === 'waiting-user')
+        ) {
+          // 模型执行完操作后直接输出总结文本自然结束（未显式调 finish_turn）：
+          // 自动把已批准且无待办人工步骤的计划收尾为 completed 并同步给前端，避免卡片永远停在「执行中」。
+          const completed = applyPlanProgress(session.plan, { done: [], doneAll: true }, Date.now())
+          if (completed) {
+            this.sessions.updatePlan(session, completed)
+            this.rpc.notify(sessionId, {
+              t: 'chat.plan',
+              planId: completed.id,
+              summary: completed.summary,
+              steps: completed.steps,
+              createdAt: completed.createdAt,
+              status: planCardStatus(completed),
+              revision: completed.revision ?? 1,
+              ...(completed.revisedAt != null ? { revisedAt: completed.revisedAt } : {}),
+            })
+          }
         }
         const suppressFallback = turnEnd?.suppressFallbackText === true
         if (!suppressFallback && !entry.streamedText && result.outputText) {

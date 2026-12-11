@@ -5,16 +5,17 @@
     :services="services"
     :ws-base="wsBase"
     :default-open="false"
+    :layout="dockLayout"
     open-label="AI 助手"
     title="WebAssistant"
-    :badge="upgradeMode === 'gentle' ? '温和升级 · 传统弹窗' : '颠覆升级 · 多浮层 MCP'"
+    :badge="upgradeMode === 'gentle' ? '温和升级 · 传统弹窗' : '颠覆升级 · 右侧固定栏'"
     :placeholder="
       upgradeMode === 'gentle'
         ? '直接说你想查什么，或帮我打开某个新建/编辑弹窗…'
         : '告诉助手你想做什么（默认作用于上方选中的焦点）…'
     "
     :suggestions="activeSuggestions"
-    :hello-title="upgradeMode === 'gentle' ? '老项目零侵入 AI 副驾驶' : '1 个主舞台 + 多浮层子 MCP'"
+    :hello-title="upgradeMode === 'gentle' ? '老项目零侵入 AI 副驾驶' : '右侧固定 AI 工作台'"
     :hello-hint="
       upgradeMode === 'gentle'
         ? '保留原有左菜单与页面自带的弹窗，跨页说一句话即可自动跳转并弹开原生弹窗预填。'
@@ -23,6 +24,7 @@
     :show-status-line="false"
     debug
     :on-runtime-ready="onRuntimeReady"
+    @open-change="onOpenChange"
   >
     <template #focus>
       <div v-if="upgradeMode === 'disruptive'" class="focus-strip" aria-label="当前对话注意力焦点">
@@ -56,25 +58,50 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, getCurrentInstance, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { createVueHostRuntimeBinding } from '@webassistant/wc-runtime-vue/host-router'
 import { HostAssistantDock } from '@webassistant/chat-client'
 import type { Runtime } from '@webassistant/wc-runtime-vue/host'
 import { useAuthStore } from '../stores/authStore'
 import { useAppStore } from '../stores/appStore'
-import { upgradeMode } from '../stores/uiMode'
+import { assistantSidebarPinned, upgradeMode } from '../stores/uiMode'
 import { hostServices } from '../utils/hostServices'
 import { wsBase } from '../utils/wsBase'
 import { attachRuntimeToStoreBridge } from '../utils/hostStoreBridge'
 import { registerAssistantTrigger } from '../utils/assistantTrigger'
 import { currentStageTitle, focusId, overlays, setFocus } from '../mcp/overlayStore'
 
+const route = useRoute()
 const router = useRouter()
 const app = getCurrentInstance()?.appContext.app
 const services = hostServices()
 
 const dockRef = ref<{ sendPrompt?: (text: string) => void; openPanel?: () => void } | null>(null)
+const panelOpen = ref(false)
+
+const isPlaygroundArea = computed(() =>
+  ['PlaygroundHub', 'StoreOverview', 'CampaignCenter', 'ProductList', 'StoreOrders'].includes(
+    String(route.name ?? ''),
+  ),
+)
+
+/** 颠覆升级模式下进入工作台区 → 右侧固定侧边栏；温和模式或首页/概念/文档页 → 轻量悬浮 Dock */
+const dockLayout = computed<'dock' | 'sidebar'>(() =>
+  upgradeMode.value === 'disruptive' && isPlaygroundArea.value ? 'sidebar' : 'dock',
+)
+
+watch(
+  [dockLayout, panelOpen],
+  ([layout, isOpen]) => {
+    assistantSidebarPinned.value = layout === 'sidebar' && isOpen
+  },
+  { immediate: true },
+)
+
+function onOpenChange(val: boolean): void {
+  panelOpen.value = val
+}
 
 const GENTLE_SUGGESTIONS = [
   '帮我建一个周末满 300 减 50 的耳机大促活动，预算 5 万，每人限领 2 张，不和会员折扣叠加',
@@ -116,6 +143,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  assistantSidebarPinned.value = false
   registerAssistantTrigger(null)
   if (Reflect.get(globalThis, '__waHostRuntime') === liveRuntime) {
     Reflect.deleteProperty(globalThis, '__waHostRuntime')

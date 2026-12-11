@@ -16,18 +16,27 @@
        「重新生成计划」= 推倒重来（走 propose_plan，旧计划按过期处理）—— 与"修改"是两件事。 -->
   <PanelSection
     class="plan-card"
-    :class="{ approved }"
+    :class="{ approved, completed }"
     :open="open"
     :toggle-title="open ? '收起计划详情' : '展开计划详情'"
     @toggle="toggle"
   >
     <template #head>
-      <span class="badge">{{ approved ? '计划执行中' : '计划待确认' }}</span>
+      <span class="badge">{{ completed ? '计划已完成' : approved ? '计划执行中' : '计划待确认' }}</span>
       <!-- 等待中的步骤：折叠起来也要一眼看见"轮到我了"（所以它进折叠头，而不只在详情里） -->
       <span v-if="handoff" class="handoff-badge">{{ handoff.issue ? '需你重做' : '等你操作' }}</span>
       <span v-if="revision > 1" class="revised-badge">已修订 · 第 {{ revision }} 版</span>
       <span class="title">{{ plan.message.summary }}</span>
       <span class="meta">{{ stepsMeta }}</span>
+      <button
+        v-if="completed"
+        class="head-dismiss"
+        type="button"
+        title="关闭已完成计划卡"
+        @click.stop="emit('cancel-plan')"
+      >
+        ×
+      </button>
     </template>
 
     <!-- 状态行（不随折叠收起）：修订中 / 正在校验 / 等你操作 —— 折起来也必须看得见 -->
@@ -64,12 +73,15 @@
     </ol>
     <p v-if="plan.message.note" class="note">本次变更：{{ plan.message.note }}</p>
     <p class="foot">
-      <template v-if="handoff">
-        在页面上完成后点上面的「{{ handoff.issue ? '我已重做，下一步' : '我已完成，下一步' }}」，我会先校验再继续。
+      <template v-if="completed">
+        所有计划步骤已完成；发起新指令时这张卡片会自动收起，也可直接点右上角关闭。
       </template>
-      <template v-else-if="approved">已确认，我按这个计划分步执行；要改哪一步点「修改计划」（改完需重新确认）。</template>
-      <template v-else>要改哪一步就点「修改计划」写清楚（未改动的步骤进度会保留）；想推倒重来用「重新生成计划」。</template>
-      <button class="link" type="button" :disabled="disabled" @click="emit('replan')">重新生成计划</button>
+      <template v-else-if="handoff">
+        在页面上完成后点上面的「{{ handoff.issue ? '我已重做，下一步' : '我已完成，下一步' }}」，我会先校验再继续；不想继续可随时终止计划。
+      </template>
+      <template v-else-if="approved">已确认，我按这个计划分步执行；不想继续可点「终止计划」随时退出。</template>
+      <template v-else>要改哪一步就点「修改计划」；不想执行可直接「取消计划」或重新生成。</template>
+      <button v-if="!completed" class="link" type="button" :disabled="disabled" @click="emit('replan')">重新生成计划</button>
     </p>
 
     <!-- footer：修改输入 或 主操作按钮（随详情展开/收起；展开时主操作一定在视野里） -->
@@ -86,6 +98,9 @@
           <button type="button" :disabled="disabled" @click="emit('cancel-revision')">取消</button>
         </div>
       </form>
+      <div v-else-if="completed" class="actions">
+        <button type="button" @click="emit('cancel-plan')">关闭卡片</button>
+      </div>
       <div v-else class="actions">
         <!-- 轮到你操作时，卡片的主操作就是"我已完成"（而不是「开始执行」——计划早已确认） -->
         <button
@@ -101,6 +116,9 @@
           开始执行
         </button>
         <button type="button" :disabled="disabled" @click="emit('open-revision')">修改计划</button>
+        <button class="danger" type="button" @click="emit('cancel-plan')">
+          {{ approved ? '终止计划' : '取消计划' }}
+        </button>
       </div>
     </template>
   </PanelSection>
@@ -138,6 +156,8 @@ const emit = defineEmits<{
   (e: 'revise'): void
   /** 重新生成计划（推倒重来） */
   (e: 'replan'): void
+  /** 终止/取消当前计划（或关闭已完成计划卡） */
+  (e: 'cancel-plan'): void
   /**
    * 人工步骤完成回执（「我已完成 / 我已重做，下一步」）：值为被推进的步骤 id。
    * 宿主转成 `completeStep(plan, stepId)`（`chat.send` 带 `planId` + `stepDoneId`）。
@@ -147,29 +167,16 @@ const emit = defineEmits<{
 
 // computed 而不是普通常量：卡片在多轮之间会被复用（同一个组件实例换 props），
 // 普通常量只在 setup 时算一次 —— 点了「开始执行」后界面不会切到「计划执行中」。
+const completed = computed(() => props.plan.status === 'completed')
 const approved = computed(() => props.plan.status === 'approved')
 /** 已点「我已完成，下一步」、等本轮校验（本地反馈态） */
 const completing = computed(() => props.plan.completingStepId !== undefined)
-/**
- * "正在校验哪一步"的文案。
- * 必须用 `completingStepId` 自己算（不能用当前的等待步骤）：服务端把该步标 `done` 后就会推新卡片，
- * 那一瞬间"等待中的步骤"已经不存在了，用它会显示成「第 0 步」。
- */
 const completingLabel = computed(() => {
   const index = props.plan.message.steps.findIndex((step) => step.id === props.plan.completingStepId)
   return index >= 0 ? `第 ${index + 1} 步` : '这一步'
 })
-/**
- * 当前"轮到你操作"的那一步（服务端 `waiting-user`；本地不推断）。
- * 有它才有「我已完成，下一步」按钮与那条操作指引 —— 计划卡上"需要给出提示"的全部依据。
- *
- * ⚠️ 必须在 `usePanelOpen` **之前**定义：折叠的默认值依赖它，而 `usePanelOpen` 会立刻求值一次
- * （放在后面会踩 TDZ —— `Cannot access 'handoff' before initialization`）。
- */
 const handoff = computed(() => props.plan.message.steps.find((step) => step.status === 'waiting-user'))
-/** 等待中的步骤序号（-1 = 没有），折叠头与状态行文案共用 */
 const handoffIndex = computed(() => props.plan.message.steps.findIndex((step) => step.status === 'waiting-user'))
-/** 折叠/状态行的"等你"线索：折起来也要知道该自己动手了 */
 const handoffStatusText = computed(() => {
   const index = handoffIndex.value
   const label = index >= 0 ? `第 ${index + 1} 步` : '这一步'
@@ -178,17 +185,8 @@ const handoffStatusText = computed(() => {
     : `等待你在页面上操作${index >= 0 ? ` · ${label}` : ''}`
 })
 
-/**
- * 折叠：与过程区共用 `usePanelOpen`（同一份收缩逻辑）。
- * **默认值本身就是状态**（`() => !approved.value || !!handoff.value`）：
- * 待确认 = 展开（要用户做决定，步骤与按钮都看得见）、**有步骤在等你 = 展开**
- * （这是"需要给出提示"的那一步，不能藏在折叠里）、执行中且没有待办 = 收起
- * （与过程区一样只剩一行「计划执行中 · 已完成 1/3」）。
- * resetKey 用 `planId`：**同一份计划**（修订）保留用户的折叠偏好，**换一份计划**（重新生成）回到默认 ——
- * 否则用户会看到"新计划一条步骤都没有"（其实是上一份的折叠状态被继承了）。
- */
 const { open, toggle } = usePanelOpen(
-  () => !approved.value || !!handoff.value,
+  () => (!approved.value && !completed.value) || !!handoff.value,
   () => props.plan.message.planId,
 )
 /** 第几版（服务端 `ChatPlanMessage.revision`；首版为 1） */
@@ -376,6 +374,36 @@ function submitRevision(): void {
   border-color: var(--wa-primary, #3b82f6);
   background: var(--wa-primary, #3b82f6);
   color: var(--wa-primary-contrast, #fff);
+}
+.actions button.danger {
+  margin-left: auto;
+  border-color: rgba(220, 38, 38, 0.25);
+  color: #dc2626;
+  background: rgba(254, 242, 242, 0.8);
+}
+.actions button.danger:hover:not(:disabled) {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: #fee2e2;
+}
+.plan-card.completed .badge {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+.head-dismiss {
+  margin-left: 4px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--wa-text-muted, #94a3b8);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.head-dismiss:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--wa-text-strong, #0f172a);
 }
 .actions button:disabled {
   opacity: 0.5;

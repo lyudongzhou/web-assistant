@@ -83,6 +83,7 @@ export interface AgentSocket {
   sendChat(text: string, options?: ChatSendOptions): void
   /** 取消当前 agent run */
   sendCancel(): void
+  sendCancelPlan(planId?: string): void
   /** 心跳 ping（通常由内部定时器自动发送） */
   sendPing(): void
   /** 断开连接并停止重连 */
@@ -300,6 +301,9 @@ export function createAgentSocket(options: AgentSocketOptions): AgentSocket {
       })
     },
     sendCancel() { sendRaw({ t: 'chat.cancel' }) },
+    sendCancelPlan(planId?: string) {
+      sendRaw({ t: 'chat.plan.cancel', ...(planId ? { planId } : {}) })
+    },
     sendPing() { sendRaw({ t: 'ping' }) },
     disconnect() { doDisconnect() },
     get connected() { return connected },

@@ -30,6 +30,8 @@ import {
   beginPlanRevision as beginPlanRevisionState,
   beginStepCompletion as beginStepCompletionState,
   cancelPlanRevision as cancelPlanRevisionState,
+  clearFinishedPlan,
+  clearPlanCard,
   createTurnState,
   handoffStep as handoffStepState,
   pendingQuestionId,
@@ -127,6 +129,8 @@ export interface UseAgentChatReturn {
   completeStep: (plan?: PlanCard, stepId?: string) => void
   /** 重新生成计划（全量重来，走 propose_plan） */
   replan: () => void
+  /** 主动放弃/终止当前计划（或关闭已完成的计划卡），不清空历史对话 */
+  cancelPlan: (plan?: PlanCard) => void
   /** 切换模式并立刻以新模式发一轮（ModeSwitch 用） */
   sendWithMode: (mode: AgentMode, input: string) => void
   /** 取消当前 agent run */
@@ -350,6 +354,8 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
       // 人工步骤回执（`stepDoneId`）同样带 `planId`（服务端用它判过期），但它不是"确认计划" ——
       // 不能顺手把卡片从待确认标成执行中（那会让用户以为计划已被确认，而门禁其实还锁着）。
       turn.value = approvePlanCard(turn.value, chatOptions.planId)
+    } else if (!chatOptions.revisePlanId && !chatOptions.stepDoneId) {
+      turn.value = clearFinishedPlan(turn.value)
     }
     if (chatOptions.questionId) {
       turn.value = answerAskCard(turn.value, message, chatOptions.questionId)
@@ -435,6 +441,21 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     send('这份计划整体不合适，请推翻它、重新生成一版（不要在原计划上改）')
   }
 
+  /**
+   * 主动终止/放弃当前计划（或关闭已完成的计划卡），不丢失已有对话历史。
+   * - 已完成/已取消的计划卡：仅本地收起；
+   * - 待确认/执行中的计划：通知服务端 `chat.plan.cancel` 解除门禁并中止在跑的 run，本地立刻移除卡片。
+   */
+  function cancelPlan(plan?: PlanCard): void {
+    const card = plan ?? turn.value.plan
+    if (!card) return
+    if (card.status !== 'completed' && card.status !== 'cancelled') {
+      options.socket()?.sendCancelPlan(card.message.planId)
+      loading.value = false
+    }
+    turn.value = clearPlanCard(turn.value)
+  }
+
   /** 切换模式并立刻发一轮（用户在 ModeSwitch 上选完模式后说一句） */
   function sendWithMode(mode: AgentMode, input: string): void {
     sendWith(input, { mode })
@@ -514,6 +535,7 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     cancelPlanRevision,
     revisePlan,
     replan,
+    cancelPlan,
     sendWithMode,
     cancel,
     reset,

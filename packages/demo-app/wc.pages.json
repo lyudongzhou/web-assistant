@@ -6,8 +6,29 @@
       "name": "Home",
       "tag": "home-workbench",
       "path": "/",
-      "title": "首页工作台入口",
+      "title": "意图首页",
       "component": "src/pages/Home.vue"
+    },
+    {
+      "name": "ConceptStudio",
+      "tag": "concept-studio",
+      "path": "/concept",
+      "title": "Web-MCP 核心概念",
+      "component": "src/pages/ConceptStudio.vue"
+    },
+    {
+      "name": "UsageDocs",
+      "tag": "usage-docs",
+      "path": "/docs",
+      "title": "WebAssistant 用法指南",
+      "component": "src/pages/UsageDocs.vue"
+    },
+    {
+      "name": "PlaygroundHub",
+      "tag": "playground-hub",
+      "path": "/playground",
+      "title": "在线实战演练入口",
+      "component": "src/pages/PlaygroundHub.vue"
     },
     {
       "name": "StoreOverview",

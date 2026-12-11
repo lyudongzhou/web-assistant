@@ -18,6 +18,8 @@ function loadInitialMode(): UpgradeMode {
 }
 
 export const upgradeMode = ref<UpgradeMode>(loadInitialMode())
+/** 颠覆升级模式下右侧固定 AI 对话侧栏是否当前展开（供 AppShell 预留右侧分屏空间） */
+export const assistantSidebarPinned = ref(false)
 
 export function setUpgradeMode(mode: UpgradeMode): void {
   upgradeMode.value = mode

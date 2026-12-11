@@ -95,7 +95,7 @@ export interface PlanStep {
   issue?: PlanStepIssue
 }
 
-export type AgentPlanStatus = 'proposed' | 'approved' | 'completed' | 'superseded'
+export type AgentPlanStatus = 'proposed' | 'approved' | 'completed' | 'cancelled' | 'superseded'
 
 /** 当前计划（连接作用域：断开即销毁） */
 export interface AgentPlan {

@@ -337,8 +337,14 @@ export interface HostAssistantDockProps {
   activitiesDefaultOpen?: boolean
   /** 回传活动条数上限（缺省 200，见 `UseRuntimeHostOptions.activityLimit`） */
   activityLimit?: number
-  /** 停靠在哪个角（缺省 `bottom-right`） */
+  /** 停靠在哪个角（缺省 `bottom-right`，仅 `layout: 'dock'` 生效） */
   placement?: 'bottom-right' | 'bottom-left'
+  /**
+   * 形态布局（缺省 `dock`）：
+   * - `dock`：传统右下/左下角悬浮可折叠浮窗（适合老项目温和升级）
+   * - `sidebar`：右侧全高固定侧边栏（适合无菜单的颠覆式 AI 原生工作台）
+   */
+  layout?: 'dock' | 'sidebar'
   /** 调试：把 runtime 挂到 `globalThis.__waRuntime`、活动打 console（透传 `useWebAssistant` 的 debug） */
   debug?: boolean
   /**

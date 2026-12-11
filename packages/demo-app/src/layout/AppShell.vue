@@ -6,13 +6,19 @@ import { computed, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import OverlayHost from '../components/OverlayHost.vue'
 import { setFocus, setStageMeta, switchLayoutMode } from '../mcp/overlayStore'
-import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
+import { assistantSidebarPinned, upgradeMode, type UpgradeMode } from '../stores/uiMode'
 
 const route = useRoute()
 
 const isGentle = computed(() => upgradeMode.value === 'gentle')
 const isHome = computed(() => route.name === 'Home')
-const currentTitle = computed(() => (typeof route.meta?.title === 'string' ? route.meta.title : '首页'))
+const isPlaygroundArea = computed(() =>
+  ['PlaygroundHub', 'StoreOverview', 'CampaignCenter', 'ProductList', 'StoreOrders'].includes(
+    String(route.name ?? ''),
+  ),
+)
+const showGentleSidebar = computed(() => isGentle.value && isPlaygroundArea.value)
+const currentTitle = computed(() => (typeof route.meta?.title === 'string' ? route.meta.title : '意图首页'))
 
 const menuItems = [
   { name: 'StoreOverview', label: '经营总览', icon: 'grid' },
@@ -31,23 +37,29 @@ watch(
   ([name, title]) => {
     const tagMap: Record<string, string> = {
       Home: 'home-workbench',
+      ConceptStudio: 'concept-studio',
+      UsageDocs: 'usage-docs',
+      PlaygroundHub: 'playground-hub',
       StoreOverview: 'store-overview',
       CampaignCenter: 'campaign-center',
       ProductList: 'product-list',
       StoreOrders: 'store-orders',
     }
     const tag = typeof name === 'string' ? tagMap[name] ?? name.toLowerCase() : 'home-workbench'
-    setStageMeta(tag, typeof title === 'string' ? title : '首页')
+    setStageMeta(tag, typeof title === 'string' ? title : '意图首页')
   },
   { immediate: true },
 )
 </script>
 
 <template>
-  <div class="shell" :class="upgradeMode">
-    <!-- 温和升级模式：经典左侧导航菜单（左 Menu） -->
-    <aside v-if="isGentle" class="sidebar" aria-label="传统后台主菜单">
-      <RouterLink class="side-brand" :to="{ name: 'Home' }">
+  <div
+    class="shell"
+    :class="[showGentleSidebar ? 'gentle' : 'disruptive', { 'has-right-sidebar': assistantSidebarPinned }]"
+  >
+    <!-- 温和升级模式（仅在实战业务区）：经典左侧导航菜单（左 Menu） -->
+    <aside v-if="showGentleSidebar" class="sidebar" aria-label="传统后台主菜单">
+      <RouterLink class="side-brand" :to="{ name: 'PlaygroundHub' }">
         <span class="brand-mark" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
             <path d="M4 7.5L12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
@@ -61,7 +73,7 @@ watch(
       </RouterLink>
 
       <nav class="side-nav">
-        <p class="side-group">店铺经营</p>
+        <p class="side-group">店铺运营</p>
         <RouterLink
           v-for="item in menuItems"
           :key="item.name"
@@ -78,25 +90,31 @@ watch(
           <span>{{ item.label }}</span>
         </RouterLink>
 
-        <p class="side-group">模式对照</p>
-        <RouterLink class="side-item" :class="{ active: isHome }" :to="{ name: 'Home' }">
+        <p class="side-group">实战与首页</p>
+        <RouterLink class="side-item" :class="{ active: route.name === 'PlaygroundHub' }" :to="{ name: 'PlaygroundHub' }">
+          <span class="side-icon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3" /></svg>
+          </span>
+          <span>实战剧本入口</span>
+        </RouterLink>
+        <RouterLink class="side-item" :to="{ name: 'Home' }">
           <span class="side-icon" aria-hidden="true">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z" /></svg>
           </span>
-          <span>项目介绍首页</span>
+          <span>返回意图首页</span>
         </RouterLink>
       </nav>
 
       <div class="side-foot">
         <span class="side-foot-k">温和升级模式</span>
-        <span class="side-foot-v">保留原有左菜单，仅挂接右下角 AI 对话框，老项目零重构上线。</span>
+        <span class="side-foot-v">保留原有左菜单与原生弹窗，仅挂接右下角 AI 对话框，老项目零重构上线。</span>
       </div>
     </aside>
 
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <template v-if="isGentle">
+          <template v-if="showGentleSidebar">
             <h2 class="topbar-title">{{ currentTitle }}</h2>
             <span class="topbar-sub">左 Menu + 上 Title + 中 Main · 仅加 AI 对话框</span>
           </template>
@@ -112,15 +130,15 @@ watch(
             </RouterLink>
             <template v-if="!isHome">
               <span class="sep" aria-hidden="true">/</span>
-              <RouterLink class="back-pill" :to="{ name: 'Home' }">← 返回首页</RouterLink>
+              <RouterLink class="back-pill" :to="{ name: 'Home' }">← 意图首页</RouterLink>
               <span class="page-pill">{{ currentTitle }}</span>
             </template>
           </template>
         </div>
 
         <div class="topbar-right">
-          <!-- Shell Ambient MCP 双模式实时切换器 -->
-          <div class="mode-switch" role="group" aria-label="升级模式切换">
+          <!-- 仅在实战工作台区域显示双升级模式实时切换器 -->
+          <div v-if="isPlaygroundArea" class="mode-switch" role="group" aria-label="升级模式切换">
             <button
               type="button"
               class="mode-btn"
@@ -156,7 +174,7 @@ watch(
         </div>
       </header>
 
-      <main class="content" :class="{ 'is-home': isHome && !isGentle }" @mousedown="setFocus('stage')">
+      <main class="content" :class="{ 'is-home': isHome }" @mousedown="setFocus('stage')">
         <div class="content-inner">
           <slot />
         </div>
@@ -171,6 +189,15 @@ watch(
 .shell {
   min-height: 100vh;
   display: flex;
+  transition: padding-right 0.22s var(--app-ease, ease);
+}
+.shell.has-right-sidebar {
+  padding-right: var(--wa-sidebar-width, 400px);
+}
+@media (max-width: 1024px) {
+  .shell.has-right-sidebar {
+    padding-right: 0;
+  }
 }
 .sidebar {
   width: 232px;

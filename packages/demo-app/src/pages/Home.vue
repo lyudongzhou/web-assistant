@@ -1,129 +1,88 @@
 <template>
-  <section class="home">
-    <!-- 顶部 Hero：一句话讲清定位 + 直达思路或实战 -->
-    <div class="hero">
-      <p class="kicker">WebAssistant · 前端 Web-MCP 架构与在线演示站</p>
-      <h1 class="headline">让现有 Web 系统，平滑进化为 AI 原生工作台</h1>
+  <!-- @description 首页极简意图空间：无传统导航菜单，中央输入框直连 AI 助手，周围悬浮飘动概念/用法/实战三大主题泡泡与直达快捷泡泡（内置人性化滚动字幕，点击零等待直达） -->
+  <section class="intent-space">
+    <!-- 背景柔和光晕 -->
+    <div class="ambient-glow g1" aria-hidden="true"></div>
+    <div class="ambient-glow g2" aria-hidden="true"></div>
+
+    <!-- 中央核心区：极简标语 + 意图输入框 -->
+    <div class="center-stage">
+      <div class="brand-pill">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>WebAssistant · 前端 Web-MCP 工作台</span>
+      </div>
+
+      <h1 class="headline">把你的 Web 页面，变成带 UI 的 MCP</h1>
       <p class="subtitle">
-        把每个 Vue 页面与业务浮层变成<strong>带可视化 UI 的前端 MCP</strong>。
-        老项目可零解套<strong>温和升级</strong>，新项目可按规范构建无菜单、多浮层的<strong>颠覆体验</strong>。
+        没有传统菜单栏。你可以直接在下方输入想问的问题或想做的事，也可以点击漂浮的泡泡<strong>零等待直达</strong>。
       </p>
-
-      <div class="hero-links">
-        <button type="button" class="hero-pill" @click="scrollToSection('architecture-guide')">
-          01 先看 Web-MCP 思路与规范
-        </button>
-        <button type="button" class="hero-pill primary" @click="scrollToSection('playground')">
-          02 直接进入在线实战 ↓
-        </button>
-      </div>
-    </div>
-
-    <!-- 01. 思路介绍：什么是 Web-MCP / 老项目怎么兼容 / 新项目规范 -->
-    <ArchitectureGuide @try-mode="onTryMode" />
-
-    <!-- 02. 在线实战模块：星河数码店铺后台（温和 vs 颠覆双模式实时对比） -->
-    <section id="playground" class="playground" aria-label="在线实战演练模块">
-      <div class="playground-head">
-        <div class="section-badge">02 · 在线实战演练 · 星河数码店铺后台</div>
-        <h2>亲手对比「温和升级」与「颠覆升级」</h2>
-        <p>
-          下面是一套真实可交互的电商商家工作台（全部为演示数据）。你可以随时切换两种升级路径，直接输入自然语言或点击专属剧本，感受原生弹窗与多浮层子 MCP 的真实差异。
-        </p>
-      </div>
 
       <form class="composer" @submit.prevent="submitPrompt">
         <input
           v-model="draft"
           class="composer-input"
           type="text"
-          :placeholder="composerPlaceholder"
-          aria-label="告诉助手你想做什么"
+          :placeholder="activePlaceholder"
+          aria-label="告诉 WebAssistant 你想了解什么或做什么"
         />
         <button class="composer-btn" type="submit" :disabled="!draft.trim()">
-          <span>让 AI 执行</span>
+          <span>发给 AI</span>
           <span aria-hidden="true">→</span>
         </button>
       </form>
+    </div>
 
-      <!-- 两种升级路径可视化对比（由 Shell Ambient MCP 驱动，一键切换） -->
-      <div class="mode-cards">
-        <div class="mode-card" :class="{ active: upgradeMode === 'gentle' }">
-          <div class="mode-head">
-            <span class="mode-num">路径 A</span>
-            <h2>温和升级模式（零解套 · 原生弹窗）</h2>
-          </div>
-          <p class="mode-desc">
-            保留老项目原本的<strong>左菜单 + 列表 + 原生弹窗/抽屉</strong>，不解套、零侵入，只在右下角挂一个干净的 AI 对话框。
-            即使在 A 页面，说一句「新建活动」也能自动跳到 B 页并弹开原生抽屉完成预填。
-          </p>
-          <div class="mode-actions">
-            <button type="button" class="mode-cta" @click="enterGentleMode">
-              {{ upgradeMode === 'gentle' ? '当前为温和模式 · 点此去经营总览 →' : '切换为温和升级模式' }}
-            </button>
-          </div>
+    <!-- 三大悬浮主题泡泡（带人性化滚动字幕，点击零等待直达） -->
+    <div class="orb-stage" aria-label="三大核心入口泡泡">
+      <button
+        v-for="(orb, idx) in PRIMARY_ORBS"
+        :key="orb.id"
+        type="button"
+        class="orb-card"
+        :class="[orb.theme, `float-${idx + 1}`]"
+        @click="goRoute(orb.to)"
+      >
+        <div class="orb-top">
+          <span class="orb-step">{{ orb.step }}</span>
+          <span class="orb-chip">{{ orb.chip }}</span>
         </div>
 
-        <div class="mode-card" :class="{ active: upgradeMode === 'disruptive' }">
-          <div class="mode-head">
-            <span class="mode-num primary">路径 B</span>
-            <h2>颠覆升级模式（无菜单 · 多浮层子 MCP）</h2>
-          </div>
-          <p class="mode-desc">
-            收起传统左侧菜单，支持<strong>大屏按需去噪</strong>，并将高频业务弹窗解套为独立子 MCP 浮层：
-            不切走当前页面，即可在旁侧并排打开多个浮层，通过双向注意力焦点精准操控。
-          </p>
-          <div class="mode-actions">
-            <button type="button" class="mode-cta primary" @click="enterDisruptiveMode">
-              {{ upgradeMode === 'disruptive' ? '当前为颠覆模式 · 点下方剧本开试' : '切换为颠覆升级模式' }}
-            </button>
-          </div>
-        </div>
-      </div>
+        <h2 class="orb-title">{{ orb.title }}</h2>
+        <p class="orb-desc">{{ orb.desc }}</p>
 
-      <!-- 按当前模式展示专属的「试一试」剧本（两种模式彻底隔离，不互相串台） -->
-      <div class="scenarios">
-        <div class="sec-head">
-          <div class="sec-title-wrap">
-            <h2>{{ upgradeMode === 'gentle' ? '温和升级模式 · 试这 4 件事' : '颠覆升级模式 · 试这 4 件事' }}</h2>
-            <span class="sec-mode-pill" :class="{ primary: upgradeMode === 'disruptive' }">
-              {{ upgradeMode === 'gentle' ? '传统左菜单 + 原生弹窗/抽屉' : '无菜单 + 大屏去噪 + 多浮层子 MCP' }}
+        <!-- 人性化滚动字幕 -->
+        <div class="ticker" aria-live="off">
+          <Transition name="ticker-slide" mode="out-in">
+            <span :key="`${orb.id}-${tickerIndex % orb.lines.length}`" class="ticker-line">
+              {{ orb.lines[tickerIndex % orb.lines.length] }}
             </span>
-          </div>
-          <span>
-            {{
-              upgradeMode === 'gentle'
-                ? '点任意气泡，自动跳到对应业务页并弹开页面原生弹窗/抽屉预填（不解套）'
-                : '点任意气泡，在不离开主舞台的前提下体验去噪聚焦与并排多浮层操控'
-            }}
-          </span>
+          </Transition>
         </div>
 
-        <div class="bubble-grid">
-          <button
-            v-for="item in activeScenarios"
-            :key="`${upgradeMode}-${item.tag}`"
-            type="button"
-            class="bubble"
-            @click="runBubble(item.prompt)"
-          >
-            <div class="bubble-top">
-              <span class="bubble-tag" :class="{ gentle: upgradeMode === 'gentle' }">{{ item.tag }}</span>
-              <span class="bubble-sub">{{ item.what }}</span>
-            </div>
-            <p class="bubble-text">“{{ item.prompt }}”</p>
-            <span class="bubble-go" aria-hidden="true">立即体验 →</span>
-          </button>
-        </div>
-      </div>
-    </section>
+        <span class="orb-enter">{{ orb.cta }} →</span>
+      </button>
+    </div>
+
+    <!-- 底部轻盈悬浮快捷小泡泡（直达高频子章节，零等待） -->
+    <div class="mini-orbs" aria-label="高频直达快捷泡泡">
+      <button
+        v-for="(mini, idx) in QUICK_ORBS"
+        :key="mini.label"
+        type="button"
+        class="mini-orb"
+        :style="{ animationDelay: `${idx * 0.45}s` }"
+        @click="goRoute(mini.to)"
+      >
+        <span class="mini-dot" :class="mini.tone" aria-hidden="true"></span>
+        <span>{{ mini.label }}</span>
+      </button>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import ArchitectureGuide from '../components/ArchitectureGuide.vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { triggerAssistantPrompt } from '../utils/assistantTrigger'
 import {
   closeOverlay,
@@ -133,75 +92,106 @@ import {
   updateOverlay,
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
-import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
+import type { UpgradeMode } from '../stores/uiMode'
 
-interface ScenarioItem {
-  tag: string
-  what: string
-  prompt: string
+interface PrimaryOrb {
+  id: string
+  step: string
+  chip: string
+  theme: 'concept' | 'usage' | 'playground'
+  title: string
+  desc: string
+  lines: string[]
+  cta: string
+  to: RouteLocationRaw
 }
 
 const router = useRouter()
 const draft = ref('')
+const tickerIndex = ref(0)
 
-const GENTLE_SCENARIOS: ScenarioItem[] = [
+const PLACEHOLDERS = [
+  '你可以问我：什么是 Web-MCP，和传统后端 MCP 有什么区别？',
+  '你可以问我：老项目怎么零重构接入，要装哪些包？',
+  '你可以问我：Agent Server 怎么部署和做公网防刷？',
+  '你可以让我：打开经营总览只看差评预警和库存告急',
+  '你可以让我：原地建一个满 300 减 50 的耳机大促活动',
+]
+
+const activePlaceholder = computed(() => PLACEHOLDERS[tickerIndex.value % PLACEHOLDERS.length])
+
+const PRIMARY_ORBS: PrimaryOrb[] = [
   {
-    tag: '跨页原生抽屉 · 缺参追问',
-    what: '跳到营销页并弹开原生新建抽屉',
-    prompt: '帮我建一个周末限时满 300 减 50 的耳机大促活动，预算 5 万，每人限领 2 张，不和会员折扣叠加',
+    id: 'concept',
+    step: '01 · 概念泡泡',
+    chip: '1 分钟看懂',
+    theme: 'concept',
+    title: '什么是 Web-MCP？',
+    desc: '前端组件即工具：四层运行时架构、双升级路径与人机安全边界。',
+    lines: [
+      '💬 你可以问我：Web-MCP 和传统 MCP 有啥区别？',
+      '💬 你可以问我：Shell + Stage + Overlay 怎么协作？',
+      '💬 你可以问我：多浮层并发时注意力焦点怎么工作？',
+    ],
+    cta: '进入概念全景',
+    to: { name: 'ConceptStudio' },
   },
   {
-    tag: '原生编辑弹窗 · 商品改价补货',
-    what: '跳到商品列表并弹开原生编辑弹窗',
-    prompt: '把星河降噪耳机 Pro 的库存补到 500 件、售价调到 849，跳到商品管理页弹开编辑弹窗帮我填好',
+    id: 'usage',
+    step: '02 · 用法泡泡',
+    chip: '完整工程手册',
+    theme: 'usage',
+    title: '怎么接入与部署？',
+    desc: '包安装、老项目 4 步改造、新项目规范、Manifest v2、分析器与部署防刷。',
+    lines: [
+      '💬 你可以问我：老项目怎么不拆弹窗 4 步零侵入接入？',
+      '💬 你可以问我：wc-analyze 怎么自动生成 manifest？',
+      '💬 你可以问我：Agent Server 怎么配 Nginx 和防刷限流？',
+    ],
+    cta: '打开用法指南',
+    to: { name: 'UsageDocs' },
   },
   {
-    tag: '原生售后弹窗 · 客诉补偿',
-    what: '跳到订单页并弹开原生补偿弹窗',
-    prompt: '查一下林知夏的异常订单，跳到订单页弹开售后补偿弹窗，按黑金 VIP 规则预填 100 元补偿券',
-  },
-  {
-    tag: '传统列表 · 对话精准筛选',
-    what: '省去手点筛选项，直接过滤表格',
-    prompt: '带我去商品管理页，帮我筛选出音频类目的全部商品',
+    id: 'playground',
+    step: '03 · 实战泡泡',
+    chip: '真实可交互',
+    theme: 'playground',
+    title: '在线实战工作台',
+    desc: '进入「星河数码店铺后台」，亲手对比温和升级（原生弹窗）与颠覆升级（多浮层）。',
+    lines: [
+      '✨ 你可以让我：只看差评预警和库存告急，藏起其他模块',
+      '✨ 你可以让我：在旁边同时开两个改价补货浮层',
+      '✨ 你可以让我：跨页弹开原生抽屉填满 12 项大促配置',
+    ],
+    cta: '进入实战演练',
+    to: { name: 'PlaygroundHub' },
   },
 ]
 
-const DISRUPTIVE_SCENARIOS: ScenarioItem[] = [
-  {
-    tag: '多浮层子 MCP · 并排操作',
-    what: '边看大盘边并排改两款商品',
-    prompt: '打开经营总览只看库存告急，同时在旁边开两个改价补货浮层：降噪耳机（补到 500 件）和机械键盘（补到 300 件）',
-  },
-  {
-    tag: '展示扁平化 · 大屏去噪',
-    what: '6 大板块只留你关心的 2 块',
-    prompt: '经营总览太乱了，今天我只看差评预警和库存告急，其他都藏起来',
-  },
-  {
-    tag: '旁侧补偿浮层 · 资金安全红线',
-    what: '不切走总览，在旁边开 VIP 补偿浮层',
-    prompt: '打开经营总览并在旁边给林知夏的异常订单开一张售后补偿浮层，按黑金 VIP 规则预填 100 元补偿券',
-  },
-  {
-    tag: '配置扁平化 · 原地浮层 MCP',
-    what: '不跳页，原地弹出大促配置子 MCP 浮层',
-    prompt: '帮我建一个周末限时满 300 减 50 的耳机大促活动，预算 5 万，每人限领 2 张，不和会员折扣叠加',
-  },
+const QUICK_ORBS: { label: string; tone: 'blue' | 'teal' | 'amber'; to: RouteLocationRaw }[] = [
+  { label: '四层架构图', tone: 'blue', to: { name: 'ConceptStudio', query: { topic: 'layers' } } },
+  { label: '安装哪些包', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'packages' } } },
+  { label: '老项目改造 4 步', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'legacy' } } },
+  { label: 'Manifest v2 结构', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
+  { label: 'Agent 部署与防刷', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'deploy' } } },
+  { label: '直接体验颠覆多浮层', tone: 'amber', to: { name: 'PlaygroundHub', query: { mode: 'disruptive' } } },
+  { label: '直接体验温和原生弹窗', tone: 'amber', to: { name: 'PlaygroundHub', query: { mode: 'gentle' } } },
 ]
 
-const activeScenarios = computed(() =>
-  upgradeMode.value === 'gentle' ? GENTLE_SCENARIOS : DISRUPTIVE_SCENARIOS,
-)
+let timer: ReturnType<typeof setInterval> | null = null
 
-const composerPlaceholder = computed(() =>
-  upgradeMode.value === 'gentle'
-    ? '温和模式：直接说你想跳哪页、筛选什么，或弹开哪个原生新建/编辑弹窗…'
-    : '颠覆模式：比如“只看差评预警和库存告急”或“原地建一个满 300 减 50 的大促活动”…',
-)
+onMounted(() => {
+  timer = setInterval(() => {
+    tickerIndex.value += 1
+  }, 3400)
+})
 
-function runBubble(prompt: string): void {
-  triggerAssistantPrompt(prompt)
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
+
+function goRoute(to: RouteLocationRaw): void {
+  void router.push(to)
 }
 
 function submitPrompt(): void {
@@ -209,28 +199,6 @@ function submitPrompt(): void {
   if (!value) return
   triggerAssistantPrompt(value)
   draft.value = ''
-}
-
-function enterGentleMode(): void {
-  if (upgradeMode.value === 'gentle') {
-    void router.push({ name: 'StoreOverview' })
-    return
-  }
-  switchLayoutMode('gentle')
-}
-
-function enterDisruptiveMode(): void {
-  switchLayoutMode('disruptive')
-}
-
-function scrollToSection(id: string): void {
-  const el = document.getElementById(id)
-  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-function onTryMode(mode: UpgradeMode): void {
-  switchLayoutMode(mode)
-  scrollToSection('playground')
 }
 
 defineExpose({
@@ -249,110 +217,83 @@ defineExpose({
 </script>
 
 <style scoped>
-.home {
-  max-width: 1040px;
+.intent-space {
+  position: relative;
+  min-height: calc(100vh - 110px);
+  max-width: 1100px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 44px;
-  padding-bottom: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  padding: 18px 0 36px;
 }
-.hero {
-  max-width: 740px;
-  margin: 0 auto;
+.ambient-glow {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.42;
+  z-index: 0;
+}
+.ambient-glow.g1 {
+  width: 420px;
+  height: 420px;
+  top: 8%;
+  left: 10%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.24), transparent 70%);
+}
+.ambient-glow.g2 {
+  width: 380px;
+  height: 380px;
+  bottom: 8%;
+  right: 12%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.2), transparent 70%);
+}
+.center-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 720px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
-.hero-links {
-  margin-top: 22px;
-  display: flex;
+.brand-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.hero-pill {
-  padding: 9px 18px;
+  gap: 8px;
+  padding: 5px 13px;
   border-radius: 999px;
-  border: 1px solid var(--app-border-strong);
-  background: var(--app-surface);
-  color: var(--app-text);
-  font: inherit;
-  font-size: 13px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--app-border);
+  box-shadow: var(--app-shadow-xs);
+  font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s var(--app-ease), background 0.16s ease;
-}
-.hero-pill:hover {
-  border-color: var(--app-primary);
-  color: var(--app-primary);
-  transform: translateY(-1px);
-}
-.hero-pill.primary {
-  border-color: transparent;
-  background: #0f172a;
-  color: #fff;
-}
-.hero-pill.primary:hover {
-  background: var(--app-primary);
-  color: #fff;
-}
-.playground {
-  padding-top: 28px;
-  border-top: 1px solid var(--app-border);
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-.playground-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.section-badge {
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--app-primary-weak);
-  color: var(--app-primary);
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-}
-.playground-head h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--app-text);
-}
-.playground-head p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.65;
   color: var(--app-text-secondary);
+  margin-bottom: 16px;
 }
-.kicker {
-  margin: 0 0 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--app-primary);
-  letter-spacing: 0.01em;
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--app-primary);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
 }
 .headline {
   margin: 0;
-  font-size: clamp(28px, 4.2vw, 40px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.18;
+  font-size: clamp(30px, 4.5vw, 44px);
+  font-weight: 780;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
   color: var(--app-text);
 }
 .subtitle {
   margin: 14px 0 0;
-  font-size: 15px;
-  line-height: 1.75;
+  font-size: 14.5px;
+  line-height: 1.7;
   color: var(--app-text-secondary);
 }
 .subtitle strong {
@@ -360,21 +301,22 @@ defineExpose({
   font-weight: 600;
 }
 .composer {
-  margin-top: 0;
+  margin-top: 24px;
   width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 6px 18px;
+  padding: 7px 7px 7px 20px;
   border-radius: 999px;
-  background: var(--app-surface);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px);
   border: 1px solid var(--app-border-strong);
-  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 18px 42px -16px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .composer:focus-within {
   border-color: var(--app-primary);
-  box-shadow: 0 0 0 4px var(--app-primary-ring), 0 14px 36px -12px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 4px var(--app-primary-ring), 0 20px 44px -16px rgba(37, 99, 235, 0.22);
 }
 .composer-input {
   flex: 1;
@@ -383,7 +325,7 @@ defineExpose({
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: 14.5px;
   color: var(--app-text);
 }
 .composer-input::placeholder {
@@ -394,14 +336,14 @@ defineExpose({
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 18px;
+  padding: 11px 20px;
   border: 0;
   border-radius: 999px;
   background: #0f172a;
   color: #fff;
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
   transition: transform 0.16s var(--app-ease), background 0.16s ease, opacity 0.16s ease;
 }
@@ -413,195 +355,223 @@ defineExpose({
   opacity: 0.35;
   cursor: not-allowed;
 }
-.mode-cards {
+
+/* 三大悬浮主题泡泡 */
+.orb-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 22px 24px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--app-border);
-  box-shadow: var(--app-shadow-xs);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-.mode-card.active {
-  border-color: rgba(37, 99, 235, 0.35);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08), var(--app-shadow-xs);
-}
-.mode-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.mode-num {
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.06);
-  color: var(--app-text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-}
-.mode-num.primary {
-  background: var(--app-primary-weak);
-  color: var(--app-primary);
-}
-.mode-head h2 {
-  margin: 0;
-  font-size: 15.5px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-}
-.mode-desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--app-text-secondary);
-  flex: 1;
-}
-.mode-desc strong {
-  color: var(--app-text);
-  font-weight: 600;
-}
-.mode-cta {
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--app-border-strong);
-  background: var(--app-surface);
-  color: var(--app-text);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s var(--app-ease);
-}
-.mode-cta:hover {
-  border-color: var(--app-primary);
-  color: var(--app-primary);
-  transform: translateY(-1px);
-}
-.mode-cta.primary {
-  border-color: transparent;
-  background: var(--app-primary-weak);
-  color: var(--app-primary);
-  font-weight: 600;
-}
-.scenarios {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.sec-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.sec-title-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.sec-head h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-}
-.sec-mode-pill {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.06);
-  color: var(--app-text-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.sec-mode-pill.primary {
-  background: var(--app-primary-weak);
-  color: var(--app-primary);
-}
-.sec-head > span {
-  font-size: 12.5px;
-  color: var(--app-text-muted);
-}
-.bubble-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-.bubble {
+.orb-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  border: 1px solid var(--app-border);
-  background: var(--app-surface);
+  gap: 10px;
+  padding: 22px 22px 20px;
+  border-radius: 24px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(22px) saturate(160%);
   color: var(--app-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-  transition: transform 0.22s var(--app-ease), border-color 0.2s ease, box-shadow 0.22s var(--app-ease);
+  box-shadow: 0 14px 36px -18px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 0.26s var(--app-ease), border-color 0.2s ease, box-shadow 0.26s ease;
 }
-.bubble:hover {
-  transform: translateY(-2px);
-  border-color: rgba(37, 99, 235, 0.38);
-  box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.24);
+.orb-card.concept {
+  background: linear-gradient(155deg, rgba(239, 246, 255, 0.92), rgba(255, 255, 255, 0.9));
 }
-.bubble-top {
+.orb-card.usage {
+  background: linear-gradient(155deg, rgba(236, 253, 245, 0.9), rgba(255, 255, 255, 0.92));
+}
+.orb-card.playground {
+  background: linear-gradient(155deg, rgba(255, 247, 237, 0.92), rgba(255, 255, 255, 0.92));
+}
+.float-1 {
+  animation: orb-float 6.8s ease-in-out infinite;
+}
+.float-2 {
+  animation: orb-float 7.6s ease-in-out infinite -2.1s;
+}
+.float-3 {
+  animation: orb-float 6.4s ease-in-out infinite -4.2s;
+}
+.orb-card:hover {
+  animation-play-state: paused;
+  transform: translateY(-6px) scale(1.012);
+  border-color: rgba(37, 99, 235, 0.36);
+  box-shadow: 0 24px 48px -18px rgba(37, 99, 235, 0.22);
+}
+@keyframes orb-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+.orb-top {
+  width: 100%;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
-.bubble-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--app-primary-weak);
+.orb-step {
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--app-primary);
+}
+.orb-card.usage .orb-step {
+  color: #059669;
+}
+.orb-card.playground .orb-step {
+  color: #d97706;
+}
+.orb-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.055);
+  color: var(--app-text-secondary);
   font-size: 11px;
   font-weight: 600;
 }
-.bubble-tag.gentle {
-  background: rgba(15, 23, 42, 0.07);
-  color: #334155;
-}
-.bubble-sub {
-  font-size: 11.5px;
-  color: var(--app-text-muted);
-}
-.bubble-text {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 1.55;
+.orb-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
   color: var(--app-text);
 }
-.bubble-go {
-  margin-top: auto;
+.orb-desc {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.62;
+  color: var(--app-text-secondary);
+}
+.ticker {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.ticker-line {
+  display: block;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--app-primary);
+  line-height: 1.48;
+  color: #334155;
+  font-weight: 500;
+}
+.ticker-slide-enter-active,
+.ticker-slide-leave-active {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+.ticker-slide-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.ticker-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+.orb-enter {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--app-text);
   opacity: 0.78;
-  transition: opacity 0.16s ease, transform 0.16s var(--app-ease);
+  transition: opacity 0.16s ease, transform 0.16s var(--app-ease), color 0.16s ease;
 }
-.bubble:hover .bubble-go {
+.orb-card:hover .orb-enter {
   opacity: 1;
-  transform: translateX(2px);
+  color: var(--app-primary);
+  transform: translateX(3px);
 }
-@media (max-width: 820px) {
-  .mode-cards,
-  .bubble-grid {
+
+/* 底部高频直达小泡泡 */
+.mini-orbs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mini-orb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  color: var(--app-text-secondary);
+  font: inherit;
+  font-size: 12.2px;
+  font-weight: 550;
+  cursor: pointer;
+  box-shadow: var(--app-shadow-xs);
+  animation: mini-bob 5.4s ease-in-out infinite;
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.mini-orb:hover {
+  animation-play-state: paused;
+  border-color: rgba(37, 99, 235, 0.36);
+  color: var(--app-primary);
+  transform: translateY(-2px);
+}
+@keyframes mini-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.mini-dot.blue {
+  background: #2563eb;
+}
+.mini-dot.teal {
+  background: #059669;
+}
+.mini-dot.amber {
+  background: #d97706;
+}
+@media (max-width: 900px) {
+  .orb-stage {
     grid-template-columns: 1fr;
+  }
+  .float-1,
+  .float-2,
+  .float-3 {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-1,
+  .float-2,
+  .float-3,
+  .mini-orb {
+    animation: none;
   }
 }
 </style>

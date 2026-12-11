@@ -202,6 +202,31 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     })
   }
 
+  @SubscribeMessage('chat.plan.cancel')
+  handlePlanCancel(
+    @ConnectedSocket() client: ClientSocket,
+    @MessageBody() message?: Extract<ClientMessage, { t: 'chat.plan.cancel' }>,
+  ): void {
+    const session = this.findSession(client)
+    if (!session) return
+    if (this.agents.isRunning(session.id)) {
+      this.agents.abortSession(session.id)
+    }
+    const cancelled = this.sessions.cancelPlan(session, message?.planId)
+    if (!cancelled) return
+    this.logger.log(`plan cancelled session=${session.id} planId=${cancelled.id}`)
+    this.rpc.notify(session.id, {
+      t: 'chat.plan',
+      planId: cancelled.id,
+      summary: cancelled.summary,
+      steps: cancelled.steps,
+      createdAt: cancelled.createdAt,
+      status: 'cancelled',
+      revision: cancelled.revision ?? 1,
+      ...(cancelled.revisedAt != null ? { revisedAt: cancelled.revisedAt } : {}),
+    })
+  }
+
   /**
    * 处理本轮的"用户回应"（计划确认 / 人工步骤完成 / 问题回答）。
    *

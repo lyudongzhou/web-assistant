@@ -7,7 +7,25 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Home',
     component: () => import('../pages/Home.vue'),
-    meta: { title: '首页' },
+    meta: { title: '意图首页' },
+  },
+  {
+    path: '/concept',
+    name: 'ConceptStudio',
+    component: () => import('../pages/ConceptStudio.vue'),
+    meta: { title: '核心概念' },
+  },
+  {
+    path: '/docs',
+    name: 'UsageDocs',
+    component: () => import('../pages/UsageDocs.vue'),
+    meta: { title: '用法指南' },
+  },
+  {
+    path: '/playground',
+    name: 'PlaygroundHub',
+    component: () => import('../pages/PlaygroundHub.vue'),
+    meta: { title: '在线实战' },
   },
   // —— 核心演示页（在 manifest 中）——
   {

@@ -500,6 +500,8 @@ export function describeProgress(input: {
  * 所以这张卡的显示会与"模型能不能动页面"天然同步。
  */
 export function planCardStatus(plan: AgentPlan): ChatPlanMessage['status'] {
+  if (plan.status === 'completed') return 'completed'
+  if (plan.status === 'cancelled') return 'cancelled'
   return plan.approvedAt != null ? 'approved' : 'proposed'
 }
 
@@ -509,7 +511,7 @@ export function planCardStatus(plan: AgentPlan): ChatPlanMessage['status'] {
  */
 export function projectTurnEnd(input: {
   tool: TurnEndToolName
-  /** `propose_plan` / `revise_plan`：落库后的计划 */
+  /** `propose_plan` / `revise_plan` / `finish_turn`：落库后的计划 */
   plan?: AgentPlan
   /** `revise_plan`：本次修订的变更明细 */
   changes?: PlanChanges
@@ -617,9 +619,23 @@ export function projectTurnEnd(input: {
     total: input.progress?.total ?? 0,
     doneAll: input.finish.doneAll,
   })
-  const message: ChatTextMessage = { t: 'chat.text', delta: text, channel: 'text' }
+  const textMessage: ChatTextMessage = { t: 'chat.text', delta: text, channel: 'text' }
+  const messages: Array<ChatPlanMessage | ChatTextMessage> = []
+  if (input.plan) {
+    messages.push({
+      t: 'chat.plan',
+      planId: input.plan.id,
+      summary: input.plan.summary,
+      steps: input.plan.steps,
+      createdAt: input.plan.createdAt,
+      status: planCardStatus(input.plan),
+      revision: input.plan.revision ?? 1,
+      ...(input.plan.revisedAt != null ? { revisedAt: input.plan.revisedAt } : {}),
+    })
+  }
+  messages.push(textMessage)
   return {
-    messages: [message],
+    messages,
     suppressFallbackText: true,
     endedBy: input.tool,
     text,

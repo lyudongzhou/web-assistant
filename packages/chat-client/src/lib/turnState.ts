@@ -13,8 +13,8 @@
 import type { AgentMode, PlanStep } from '@webassistant/protocol'
 import type { ChatAskMessage, ChatModeMessage, ChatPlanMessage } from '@webassistant/protocol/websocket'
 
-/** 计划卡在客户端的两个阶段（服务端 `ChatPlanMessage.status` 的镜像，UI 只关心这两态） */
-export type PlanCardStatus = 'proposed' | 'approved'
+/** 计划卡在客户端的完整阶段（服务端 `ChatPlanMessage.status` 的镜像） */
+export type PlanCardStatus = 'proposed' | 'approved' | 'completed' | 'cancelled'
 
 export interface PlanCard {
   message: ChatPlanMessage
@@ -60,20 +60,11 @@ export function applyMode(state: TurnState, message: ChatModeMessage): TurnState
 
 /**
  * 计划卡：**跟随服务端权威状态**（`ChatPlanMessage.status`）。
- *
- * 为什么不再无条件回到 `proposed`：修订（`revise_plan`）会让已批准的计划回落成 `proposed`
- * （计划变了就不是用户批准过的那一份，门禁要重新锁上），而**本地可能刚把它标成 approved** ——
- * 方向相反的迁移，客户端推不出来（修订不改 planId）。所以服务端给什么就用什么。
- *
- * 同 planId 的再次下发就是"这份计划被修订了"：`chat.plan` 里的 `revision` / `note` 随之更新，
- * 卡片在原地刷新（而不是像以前那样"旧卡作废 + 冒出一张新卡"）。
- *
- * `draft` / `revising` 都是**本地瞬时态，不进这里延续**：草稿只在"正在编辑"时存在
- * （提交即收起，见 `submitPlanRevision`），服务端推来新卡片一律清掉 ——
- * 否则修订结果回来后卡片会**卡在输入态**（`editing` 为真），用户看不到「开始执行」按钮。
- * （面板的折叠态不在这里：它是纯视图状态，与过程区共用 `usePanelOpen`，见 components/PanelSection.vue。）
  */
 export function applyPlan(state: TurnState, message: ChatPlanMessage): TurnState {
+  if (message.status === 'cancelled') {
+    return { ...state, plan: null }
+  }
   return {
     ...state,
     plan: {
@@ -81,10 +72,23 @@ export function applyPlan(state: TurnState, message: ChatPlanMessage): TurnState
       status: message.status ?? 'proposed',
       // 修订结果已经回来了（或换了一份计划）→ 退出"修改中"，并收起输入框
       revising: false,
-      // 人工步骤同理：服务端把该步标 done / 或交接成了别的步 → 退出"正在校验"的反馈态
-      // （`steps` 的权威变化走服务端，本地只清自己的瞬时态）
     },
   }
+}
+
+/** 主动移除当前计划卡（用户点「终止计划」或关闭已完成的计划卡） */
+export function clearPlanCard(state: TurnState): TurnState {
+  if (!state.plan) return state
+  return { ...state, plan: null }
+}
+
+/** 发起新话题时自动清掉已经结束（completed / cancelled）的旧计划卡 */
+export function clearFinishedPlan(state: TurnState): TurnState {
+  if (!state.plan) return state
+  if (state.plan.status === 'completed' || state.plan.status === 'cancelled') {
+    return { ...state, plan: null }
+  }
+  return state
 }
 
 /** 「修改计划」：展开输入框（草稿初始为空串；`planId` 不匹配则不动 —— 那是过期卡片） */

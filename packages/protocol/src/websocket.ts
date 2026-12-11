@@ -16,6 +16,7 @@ export const CLIENT_MESSAGE = {
   SessionHello: 'session.hello',
   ChatSend: 'chat.send',
   ChatCancel: 'chat.cancel',
+  PlanCancel: 'chat.plan.cancel',
   ToolResult: 'tool.result',
   PageNavigated: 'page.navigated',
   PageData: 'page.data',
@@ -109,6 +110,12 @@ export interface ChatCancelMessage {
   t: 'chat.cancel'
 }
 
+/** 用户主动放弃/终止当前计划（清空未完成计划并解除门禁，不清空历史对话） */
+export interface ChatPlanCancelMessage {
+  t: 'chat.plan.cancel'
+  planId?: string
+}
+
 export interface ToolResultSuccess {
   t: 'tool.result'
   id: string
@@ -190,6 +197,7 @@ export type ClientMessage =
   | SessionHelloMessage
   | ChatSendMessage
   | ChatCancelMessage
+  | ChatPlanCancelMessage
   | ToolResultMessage
   | PageNavigatedMessage
   | PageDataMessage
@@ -483,7 +491,7 @@ export interface ChatPlanMessage {
    * 客户端**只跟随**它（不自行推断）：修订会让已批准的计划回到 `proposed`（需重新确认），
    * 本地若按"同 planId 就是同一份"处理就会漂移。
    */
-  status: 'proposed' | 'approved'
+  status: 'proposed' | 'approved' | 'completed' | 'cancelled'
   /** 第几版（首版 1；每次修订 +1） */
   revision?: number
   /** 最近一次修订时间 */

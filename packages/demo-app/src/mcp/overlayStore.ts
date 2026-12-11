@@ -43,12 +43,18 @@ export interface CampaignCreateOverlayState {
   saved?: boolean
 }
 
+export type OverlayWindowState = 'normal' | 'minimized' | 'maximized'
+
 export interface OverlayInstance {
   instanceId: string
   kind: OverlayKind
   title: string
   scope: OverlayScope
   aiPulse: boolean
+  windowState: OverlayWindowState
+  x: number
+  y: number
+  zIndex: number
   state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
 }
 
@@ -69,6 +75,7 @@ export const currentStageTag = ref<string>('home')
 export const domainMutationVersion = ref(0)
 
 let seq = 0
+let zSeq = 120
 
 export const focusedOverlay = computed(
   () => overlays.find((item) => item.instanceId === focusId.value) ?? null,
@@ -217,12 +224,26 @@ export function openOverlay(input: OpenOverlayInput): {
     }
   }
 
+  const existingNormal = overlays.filter((item) => item.windowState !== 'minimized').length
+  const rightInset = typeof window !== 'undefined' && window.innerWidth > 1024 ? 420 : 24
+  const availW = typeof window !== 'undefined' ? Math.max(360, window.innerWidth - rightInset) : 820
+  const availH = typeof window !== 'undefined' ? Math.max(460, window.innerHeight) : 760
+  const cardW = 330
+  const cardH = input.kind === 'campaign-create' ? 420 : 350
+  const rawX = 24 + (existingNormal % 3) * (cardW + 18)
+  const x = rawX + cardW <= availW ? rawX : Math.max(24, 24 + (existingNormal % 4) * 34)
+  const y = Math.max(76, Math.min(availH - cardH - 28, availH - cardH - 28 - Math.floor(existingNormal / 3) * 36))
+
   const instance: OverlayInstance = {
     instanceId: id,
     kind: input.kind,
     title: input.title || defaultTitle,
     scope: input.scope ?? 'session',
     aiPulse: true,
+    windowState: 'normal',
+    x,
+    y,
+    zIndex: ++zSeq,
     state,
   }
   overlays.push(instance)
@@ -234,6 +255,40 @@ export function openOverlay(input: OpenOverlayInput): {
     kind: instance.kind,
     title: instance.title,
     state: { ...instance.state },
+  }
+}
+
+/** 置顶并聚焦指定浮层窗口 */
+export function bringOverlayToFront(instanceId: string): void {
+  const target = overlays.find((item) => item.instanceId === instanceId)
+  if (!target) return
+  target.zIndex = ++zSeq
+  setFocus(instanceId)
+}
+
+/** 更新浮层窗口自由坐标（拖拽结束/过程中调用） */
+export function moveOverlay(instanceId: string, x: number, y: number): void {
+  const target = overlays.find((item) => item.instanceId === instanceId)
+  if (!target) return
+  target.x = x
+  target.y = y
+}
+
+/** 切换浮层窗口状态：normal / minimized / maximized */
+export function setOverlayWindowState(instanceId: string, next: OverlayWindowState): void {
+  const target = overlays.find((item) => item.instanceId === instanceId)
+  if (!target) return
+  target.windowState = next
+  if (next === 'minimized') {
+    if (focusId.value === instanceId) {
+      const topVisible = [...overlays]
+        .filter((item) => item.instanceId !== instanceId && item.windowState !== 'minimized')
+        .sort((a, b) => b.zIndex - a.zIndex)[0]
+      focusId.value = topVisible?.instanceId ?? 'stage'
+    }
+    reportActiveMcpTree()
+  } else {
+    bringOverlayToFront(instanceId)
   }
 }
 
@@ -262,6 +317,10 @@ export function updateOverlay(
   if (target.kind === 'campaign-create' && typeof patch.name === 'string' && patch.name) {
     target.title = `${patch.name}·大促配置`
   }
+  if (target.windowState === 'minimized') {
+    target.windowState = 'normal'
+  }
+  target.zIndex = ++zSeq
   focusId.value = target.instanceId
   pulseOverlay(target)
   reportActiveMcpTree()

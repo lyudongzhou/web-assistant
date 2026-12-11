@@ -257,6 +257,22 @@ export class SessionService implements OnModuleDestroy {
     return 'approved'
   }
 
+  /**
+   * 用户主动放弃/终止当前计划：标为 cancelled 并清空 session.plan / planTurn / stepTurn，
+   * 解除计划门禁且不丢失会话历史。返回已取消的计划副本以便通知前端收起卡片。
+   */
+  cancelPlan(session: AgentSession, planId?: string): AgentPlan | null {
+    const plan = session.plan
+    if (!plan) return null
+    if (planId && plan.id !== planId) return null
+    const cancelled: AgentPlan = { ...plan, status: 'cancelled' }
+    delete session.plan
+    delete session.planTurn
+    delete session.stepTurn
+    this.touch(session)
+    return cancelled
+  }
+
   // ---- 提问（clarifying questions）----
 
   /** 落一个待回答问题（覆盖上一次未回答的：一次只问一个问题） */

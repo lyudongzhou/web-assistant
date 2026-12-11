@@ -1,22 +1,66 @@
 <template>
-  <!-- 多浮层子 MCP 宿主：支持并发打开多个原子浮窗（改价补货 / 客诉退款补偿），点击即切换对话焦点 -->
-  <div v-if="overlays.length" class="overlay-rack" aria-label="已打开的子 MCP 浮层">
+  <!-- 多浮层子 MCP 宿主：支持自由拖拽、最小化到任务条、最大化铺满主舞台、点击置顶与切换对话焦点 -->
+  <div v-if="overlays.length" class="overlay-layer" :class="{ 'is-dragging': draggingId !== null }">
     <article
-      v-for="ov in overlays"
+      v-for="ov in visibleOverlays"
       :key="ov.instanceId"
       class="ov-card"
       :class="{
         focused: focusId === ov.instanceId,
         pulsing: ov.aiPulse,
+        maximized: ov.windowState === 'maximized',
+        dragging: draggingId === ov.instanceId,
       }"
-      @mousedown="setFocus(ov.instanceId)"
+      :style="cardStyle(ov)"
+      @mousedown="bringOverlayToFront(ov.instanceId)"
     >
-      <header class="ov-head">
+      <header
+        class="ov-head"
+        :class="{ draggable: ov.windowState === 'normal' }"
+        @pointerdown="onHeaderPointerDown($event, ov)"
+        @dblclick="toggleMaximize(ov)"
+      >
         <span class="ov-id">{{ ov.instanceId }}</span>
-        <strong class="ov-title">{{ ov.title }}</strong>
+        <strong class="ov-title" :title="ov.title">{{ ov.title }}</strong>
         <span v-if="ov.aiPulse" class="ov-pill ai">AI 已调整</span>
-        <span v-else-if="focusId === ov.instanceId" class="ov-pill focus">当前焦点</span>
-        <button type="button" class="ov-close" title="关闭浮层" @click.stop="closeOverlay(ov.instanceId)">×</button>
+        <span v-else-if="focusId === ov.instanceId" class="ov-pill focus">焦点</span>
+        <div class="ov-controls">
+          <button
+            type="button"
+            class="ov-win-btn"
+            title="最小化到左下角任务条"
+            aria-label="最小化"
+            @click.stop="setOverlayWindowState(ov.instanceId, 'minimized')"
+          >
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M2 6h8" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="ov-win-btn"
+            :title="ov.windowState === 'maximized' ? '还原窗口大小' : '最大化铺满主舞台'"
+            :aria-label="ov.windowState === 'maximized' ? '还原' : '最大化'"
+            @click.stop="toggleMaximize(ov)"
+          >
+            <svg v-if="ov.windowState !== 'maximized'" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="2" width="8" height="8" rx="1.4" />
+            </svg>
+            <svg v-else width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+              <rect x="2" y="3.5" width="6.5" height="6.5" rx="1.2" />
+              <path d="M4 3.5V2.6c0-.4.3-.6.6-.6h4.8c.4 0 .6.3.6.6v4.8c0 .4-.3.6-.6.6H8.5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="ov-win-btn close"
+            title="关闭浮层"
+            aria-label="关闭"
+            @click.stop="closeOverlay(ov.instanceId)"
+          >
+            ×
+          </button>
+        </div>
       </header>
 
       <!-- 子 MCP 1：商品改价补货浮层 -->
@@ -275,25 +319,151 @@
         </footer>
       </div>
     </article>
+
+    <!-- 最小化任务条：收起的子 MCP 浮层停靠在主舞台左下角，点一下立刻恢复并置顶 -->
+    <div v-if="minimizedOverlays.length" class="min-bar" aria-label="已最小化的子 MCP 浮层">
+      <div
+        v-for="ov in minimizedOverlays"
+        :key="ov.instanceId"
+        class="min-pill"
+        :class="{ pulsing: ov.aiPulse }"
+      >
+        <button
+          type="button"
+          class="min-restore"
+          :title="`恢复「${ov.title}」`"
+          @click="setOverlayWindowState(ov.instanceId, 'normal')"
+        >
+          <span class="ov-id">{{ ov.instanceId }}</span>
+          <span class="min-title">{{ ov.title }}</span>
+        </button>
+        <button
+          type="button"
+          class="min-close"
+          title="关闭浮层"
+          aria-label="关闭"
+          @click.stop="closeOverlay(ov.instanceId)"
+        >
+          ×
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
+  bringOverlayToFront,
   closeOverlay,
   focusId,
+  moveOverlay,
   notifyDomainMutated,
   overlays,
   reportActiveMcpTree,
-  setFocus,
+  setOverlayWindowState,
   type CampaignCreateOverlayState,
   type OverlayInstance,
   type RefundCareOverlayState,
   type SkuAdjustOverlayState,
 } from '../mcp/overlayStore'
+import { assistantSidebarPinned } from '../stores/uiMode'
 import { loadCampaigns, loadProducts, saveCampaigns, saveProducts } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
+
+const visibleOverlays = computed(() => overlays.filter((ov) => ov.windowState !== 'minimized'))
+const minimizedOverlays = computed(() => overlays.filter((ov) => ov.windowState === 'minimized'))
+const draggingId = ref<string | null>(null)
+
+function getRightReservedWidth(): number {
+  if (typeof window === 'undefined') return 0
+  return assistantSidebarPinned.value && window.innerWidth > 1024 ? 400 : 0
+}
+
+function cardStyle(ov: OverlayInstance): Record<string, string> {
+  if (ov.windowState === 'maximized') {
+    const rightGap = getRightReservedWidth() + 16
+    return {
+      left: '16px',
+      top: '68px',
+      right: `${rightGap}px`,
+      bottom: '16px',
+      width: 'auto',
+      zIndex: String(ov.zIndex + 200),
+    }
+  }
+  return {
+    left: `${ov.x}px`,
+    top: `${ov.y}px`,
+    zIndex: String(ov.zIndex),
+  }
+}
+
+function clampOverlayPos(x: number, y: number, cardW: number, cardH: number): { x: number; y: number } {
+  const pad = 12
+  const rightLimit = Math.max(pad, window.innerWidth - getRightReservedWidth() - cardW - pad)
+  const bottomLimit = Math.max(68, window.innerHeight - Math.min(cardH, 120) - pad)
+  return {
+    x: Math.min(Math.max(pad, Math.round(x)), rightLimit),
+    y: Math.min(Math.max(64, Math.round(y)), bottomLimit),
+  }
+}
+
+function toggleMaximize(ov: OverlayInstance): void {
+  setOverlayWindowState(ov.instanceId, ov.windowState === 'maximized' ? 'normal' : 'maximized')
+}
+
+function onHeaderPointerDown(event: PointerEvent, ov: OverlayInstance): void {
+  if (event.button !== 0) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, select')) return
+  bringOverlayToFront(ov.instanceId)
+  if (ov.windowState !== 'normal') return
+
+  const cardEl = (event.currentTarget as HTMLElement | null)?.closest('.ov-card') as HTMLElement | null
+  const cardW = cardEl?.offsetWidth ?? 332
+  const cardH = cardEl?.offsetHeight ?? 340
+  const startX = event.clientX
+  const startY = event.clientY
+  const originX = ov.x
+  const originY = ov.y
+
+  draggingId.value = ov.instanceId
+
+  const onMove = (ev: PointerEvent) => {
+    const clamped = clampOverlayPos(originX + (ev.clientX - startX), originY + (ev.clientY - startY), cardW, cardH)
+    moveOverlay(ov.instanceId, clamped.x, clamped.y)
+  }
+
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onUp)
+    window.removeEventListener('pointercancel', onUp)
+    draggingId.value = null
+  }
+
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onUp)
+  window.addEventListener('pointercancel', onUp)
+}
+
+function onWindowResize(): void {
+  for (const ov of overlays) {
+    if (ov.windowState === 'normal') {
+      const clamped = clampOverlayPos(ov.x, ov.y, 332, 340)
+      moveOverlay(ov.instanceId, clamped.x, clamped.y)
+    }
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('resize', onWindowResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWindowResize)
+})
 
 function onManualChange(ov: OverlayInstance): void {
   if (ov.kind === 'sku-adjust') {
@@ -364,36 +534,52 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
 </script>
 
 <style scoped>
-.overlay-rack {
+.overlay-layer {
   position: fixed;
-  left: 22px;
-  bottom: 22px;
+  inset: 0;
   z-index: 40;
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  max-width: calc(100vw - 486px);
-  overflow-x: auto;
-  padding: 6px 4px 2px;
   pointer-events: none;
 }
+.overlay-layer.is-dragging {
+  user-select: none;
+}
 .ov-card {
+  position: fixed;
   pointer-events: auto;
-  flex: 0 0 310px;
+  width: 332px;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(22px) saturate(170%);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 18px 44px -14px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 20px 48px -14px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.06);
   overflow: hidden;
-  transition: transform 0.22s var(--app-ease), border-color 0.2s ease, box-shadow 0.22s ease;
-  animation: ov-in 0.24s var(--app-ease);
+  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+  animation: ov-in 0.22s var(--app-ease);
+}
+.ov-card.dragging {
+  transition: none;
+  box-shadow: 0 28px 60px -12px rgba(15, 23, 42, 0.3), 0 4px 10px rgba(37, 99, 235, 0.14);
+}
+.ov-card.maximized {
+  border-radius: 18px;
+  box-shadow: 0 28px 64px -16px rgba(15, 23, 42, 0.28);
+}
+.ov-card.maximized .ov-body {
+  flex: 1;
+  overflow-y: auto;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 22px 24px;
 }
 @keyframes ov-in {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.97);
+    transform: translateY(10px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -412,10 +598,16 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 12px;
+  padding: 10px 10px 10px 12px;
   border-bottom: 1px solid var(--app-border);
-  background: rgba(248, 250, 252, 0.85);
-  cursor: pointer;
+  background: rgba(248, 250, 252, 0.88);
+}
+.ov-head.draggable {
+  cursor: grab;
+  touch-action: none;
+}
+.ov-card.dragging .ov-head.draggable {
+  cursor: grabbing;
 }
 .ov-id {
   padding: 1px 6px;
@@ -427,6 +619,8 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   color: var(--app-text-secondary);
 }
 .ov-title {
+  flex: 1;
+  min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--app-text);
@@ -435,7 +629,6 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   white-space: nowrap;
 }
 .ov-pill {
-  margin-left: auto;
   padding: 1px 7px;
   border-radius: 999px;
   font-size: 10.5px;
@@ -450,21 +643,33 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   background: var(--app-primary);
   color: #fff;
 }
-.ov-close {
-  margin-left: 4px;
-  width: 22px;
-  height: 22px;
+.ov-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+.ov-win-btn {
+  width: 24px;
+  height: 24px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: var(--app-text-muted);
-  font-size: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
   line-height: 1;
   cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
 }
-.ov-close:hover {
-  background: rgba(15, 23, 42, 0.07);
+.ov-win-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
   color: var(--app-text);
+}
+.ov-win-btn.close:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
 }
 .ov-body {
   padding: 12px 14px;
@@ -505,11 +710,77 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   font-size: 11px;
   color: var(--app-text-muted);
 }
-@media (max-width: 960px) {
-  .overlay-rack {
-    max-width: calc(100vw - 24px);
-    left: 12px;
-    bottom: 80px;
+
+/* 左下角最小化任务条 */
+.min-bar {
+  position: fixed;
+  left: 20px;
+  bottom: 18px;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 440px);
+  pointer-events: none;
+}
+.min-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+  transition: transform 0.16s var(--app-ease), border-color 0.16s ease;
+}
+.min-pill:hover {
+  transform: translateY(-2px);
+  border-color: rgba(37, 99, 235, 0.42);
+}
+.min-pill.pulsing {
+  border-color: var(--app-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+.min-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--app-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.min-title {
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.min-close {
+  width: 24px;
+  height: 28px;
+  border: 0;
+  border-left: 1px solid rgba(15, 23, 42, 0.07);
+  background: transparent;
+  color: var(--app-text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.min-close:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+@media (max-width: 1024px) {
+  .min-bar {
+    max-width: calc(100vw - 32px);
+    bottom: 76px;
   }
 }
 </style>

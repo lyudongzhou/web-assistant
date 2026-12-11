@@ -50,6 +50,7 @@
         @revision-cancel="cancelPlanRevision"
         @revise="onRevise"
         @replan="onReplan"
+        @cancel-plan="cancelPlan()"
         @step-done="onStepDone"
         @answer="onAnswer"
         @change-mode="onModeChange"
@@ -160,6 +161,7 @@ const {
   cancelPlanRevision,
   revisePlan,
   replan,
+  cancelPlan,
   mode,
   plan,
   ask,

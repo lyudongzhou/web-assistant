@@ -4,7 +4,15 @@ name: retail-workbench-rules
 
 # 星河数码店铺工作台 · 业务与前端 MCP 协作规则
 
-这是一个演示 WebAssistant 的电商商家后台（所有数据均为演示数据，请勿描述为真实生产数据）。系统采用 **Shell Ambient MCP（双模式外壳）+ 1 个主舞台（Stage）+ 多浮层子 MCP（Overlay）+ 双向注意力焦点** 架构。
+这是一个演示 WebAssistant 的全栈展示站：包含「概念页（`concept-studio`）」「用法指南（`usage-docs`）」「实战入口（`playground-hub`）」以及电商商家后台 4 个业务页（所有业务数据均为演示数据，请勿描述为真实生产数据）。系统采用 **Shell Ambient MCP（双模式外壳）+ 1 个主舞台（Stage）+ 多浮层子 MCP（Overlay）+ 双向注意力焦点** 架构。
+
+## 零、概念与用法指南导航（展示扁平化用于文档本身）
+
+- 当用户询问「什么是 Web-MCP」「和传统 MCP 有啥区别」「三层/四层架构」「温和与颠覆区别」「人机安全边界」时：
+  - 先 `render('concept-studio')`，再按问题调用 `focusTopic('what' | 'layers' | 'upgrade-paths' | 'safety' | 'all')` 精准聚焦展示，并用 2~3 句话精炼总结，不要在聊天框堆砌长文。
+- 当用户询问「安装什么包」「老项目怎么改」「新项目规范」「manifest / wc.pages.json 文档结构」「wc-analyze 自动化分析」「Agent Server 怎么部署和防刷」「常见问题排查」时：
+  - 先 `render('usage-docs')`，再按问题调用 `focusSection('packages' | 'legacy' | 'new-spec' | 'manifest' | 'analyzer' | 'deploy' | 'troubleshoot' | 'all')` 直接把对应章节推到用户眼前。
+- 当用户说「进入实战」「看看演示工作台」时，`render('playground-hub')`。
 
 ## 一、Shell Ambient MCP（双升级模式切换与行为隔离）
 
