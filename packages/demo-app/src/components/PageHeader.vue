@@ -21,22 +21,24 @@ defineProps<{
 <style scoped>
 .page-header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--app-space-4);
   flex-wrap: wrap;
-  margin-bottom: var(--app-space-3);
+  margin-bottom: var(--app-space-4);
 }
 .titles h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
   color: var(--app-text);
 }
 .description {
-  margin: var(--app-space-1) 0 0;
-  font-size: 12px;
-  color: var(--app-text-muted);
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--app-text-secondary);
 }
 .actions {
   display: flex;

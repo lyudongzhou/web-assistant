@@ -262,20 +262,20 @@ function onAnswer(text: string, questionId: string): void {
 <style scoped>
 .dock {
   position: fixed;
-  bottom: 20px;
+  bottom: 22px;
   z-index: 9999;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', sans-serif;
+  gap: 10px;
+  font-family: var(--app-font-sans, 'Inter', system-ui, -apple-system, 'PingFang SC', sans-serif);
   font-size: 12px;
 }
 .dock.bottom-right {
-  right: 20px;
+  right: 22px;
   align-items: flex-end;
 }
 .dock.bottom-left {
-  left: 20px;
+  left: 22px;
   align-items: flex-start;
 }
 .dock * {
@@ -285,44 +285,70 @@ function onAnswer(text: string, questionId: string): void {
   display: flex;
   flex-direction: column;
   /* 尺寸走 CSS 变量：宿主在自己的样式里覆盖即可（--wa-dock-width / --wa-dock-height） */
-  width: var(--wa-dock-width, min(420px, calc(100vw - 48px)));
-  height: var(--wa-dock-height, min(640px, calc(100vh - 120px)));
+  width: var(--wa-dock-width, min(432px, calc(100vw - 36px)));
+  height: var(--wa-dock-height, min(660px, calc(100vh - 104px)));
   overflow: hidden;
-  border: 1px solid var(--wa-border, #e5e7eb);
-  border-radius: var(--wa-radius, 8px);
-  background: var(--wa-panel-bg, #fff);
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+  border: 1px solid var(--wa-border, rgba(15, 23, 42, 0.1));
+  border-radius: var(--wa-radius-lg, 18px);
+  background: var(--wa-panel-bg, rgba(255, 255, 255, 0.92));
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    0 24px 64px -16px rgba(15, 23, 42, 0.22),
+    0 4px 16px -4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  animation: wa-dock-in 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes wa-dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 .head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--wa-border-light, #f3f4f6);
-  background: var(--wa-bg, #f9fafb);
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
+  background: rgba(248, 250, 252, 0.72);
 }
 .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--wa-text-muted, #9ca3af);
+  background: var(--wa-text-muted, #94a3b8);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
-.dot.connected,
+.dot.connected {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
 .toggle .dot {
-  background: var(--wa-primary, #3b82f6);
+  background: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
 }
 .dot.connecting {
   background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
 }
 .title {
   font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--wa-text-strong, #0f172a);
 }
 .badge {
-  padding: 1px 8px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--wa-primary, #3b82f6) 12%, transparent);
-  color: var(--wa-primary, #3b82f6);
+  background: color-mix(in srgb, var(--wa-primary, #2563eb) 10%, transparent);
+  color: var(--wa-primary, #2563eb);
   font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .spacer {
@@ -331,40 +357,46 @@ function onAnswer(text: string, questionId: string): void {
 .link {
   font: inherit;
   font-size: 12px;
-  padding: 2px 4px;
+  font-weight: 500;
+  padding: 4px 8px;
   border: 0;
-  background: none;
-  color: var(--wa-text-secondary, #6b7280);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wa-text-secondary, #475569);
   cursor: pointer;
   white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 .link:hover:not(:disabled) {
-  color: var(--wa-primary, #3b82f6);
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--wa-text-strong, #0f172a);
 }
 .link:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 .status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-bottom: 1px solid var(--wa-border-light, #f3f4f6);
+  gap: 5px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
+  background: rgba(248, 250, 252, 0.45);
 }
 .chip {
-  padding: 1px 8px;
-  border: 1px solid var(--wa-border, #e5e7eb);
+  padding: 2px 8px;
+  border: 1px solid var(--wa-border, rgba(15, 23, 42, 0.08));
   border-radius: 999px;
-  background: var(--wa-bg, #f9fafb);
-  color: var(--wa-text-secondary, #6b7280);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--wa-text-secondary, #64748b);
   font-size: 11px;
   white-space: nowrap;
 }
 .chip.hot {
-  border-color: var(--wa-primary, #3b82f6);
-  color: var(--wa-primary, #3b82f6);
+  border-color: color-mix(in srgb, var(--wa-primary, #2563eb) 35%, transparent);
+  background: color-mix(in srgb, var(--wa-primary, #2563eb) 8%, #fff);
+  color: var(--wa-primary, #2563eb);
   font-weight: 600;
 }
 .chip.connecting {
@@ -377,7 +409,7 @@ function onAnswer(text: string, questionId: string): void {
 }
 .alert {
   margin: 0;
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--wa-error-border, #fecaca);
   background: var(--wa-error-bg, #fef2f2);
   color: var(--wa-error-text, #b91c1c);
@@ -392,20 +424,29 @@ function onAnswer(text: string, questionId: string): void {
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid var(--wa-border, #e5e7eb);
+  gap: 9px;
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
-  background: var(--wa-panel-bg, #fff);
-  color: var(--wa-text-secondary, #6b7280);
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(16px);
+  color: #f8fafc;
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.32),
+    0 2px 6px rgba(15, 23, 42, 0.12);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, background 0.18s ease;
 }
 .toggle:hover {
-  border-color: var(--wa-primary, #3b82f6);
-  color: var(--wa-primary, #3b82f6);
+  transform: translateY(-2px);
+  background: #0f172a;
+  box-shadow:
+    0 18px 38px -8px rgba(15, 23, 42, 0.4),
+    0 4px 10px rgba(15, 23, 42, 0.16);
 }
 @media (max-width: 720px) {
   .dock.bottom-right,

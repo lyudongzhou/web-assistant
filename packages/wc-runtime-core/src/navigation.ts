@@ -12,6 +12,21 @@ import type {
 
 const MAX_HISTORY = 50
 
+/** 生成导航 ID：兼容非 HTTPS 公网 IP（非安全上下文下浏览器不暴露 crypto.randomUUID） */
+function generateNavId(): string {
+  const c = globalThis.crypto
+  if (typeof c?.randomUUID === 'function') return c.randomUUID()
+  if (typeof c?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16)
+    c.getRandomValues(bytes)
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 export interface NavigationController {
   readonly routes: readonly RuntimeRoute[]
   readonly current: RuntimeLocation | null
@@ -229,7 +244,7 @@ export function createNavigationController(
     if (externalHistory) {
       entries = [location]
       index = 0
-      navId = crypto.randomUUID()
+      navId = generateNavId()
       return
     }
     if (index >= 0 && (replace || duplicated)) {
@@ -240,7 +255,7 @@ export function createNavigationController(
     entries.push(location)
     if (entries.length > MAX_HISTORY) entries.shift()
     index = entries.length - 1
-    navId = crypto.randomUUID()
+    navId = generateNavId()
   }
 
   return {
@@ -288,7 +303,7 @@ export function createNavigationController(
       if (!runGuards(location)) return { ok: false, reason: 'aborted' }
       index = next
       entries[index] = location
-      navId = crypto.randomUUID()
+      navId = generateNavId()
       notify(location, route)
       return { ok: true, location, route, duplicated: false }
     },
@@ -301,7 +316,7 @@ export function createNavigationController(
       index = entries.length - 1
       const fallback = entries[index]
       if (fallback) {
-        navId = crypto.randomUUID()
+        navId = generateNavId()
         notify(fallback, byTag(fallback.tag)!)
       }
     },

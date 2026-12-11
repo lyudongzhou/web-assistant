@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// 页面级「能力徽标」：一行小字说明本页演示了 WebAssistant 的哪些能力。
-//
-// 为什么要它：这是一个**展示应用** —— 每个页面演示什么必须写在页面上（而不是散落在注释与验收文档里），
-// 让人一眼看到「这个能力在这页被用到了」，也让 agent 的 prompt 与页面行为对得上。
+// 页面级「能力徽标」：简洁呈现本页已接入的 WebAssistant 能力面。
 defineProps<{
   /** 本页演示的能力（短标签，2-4 个字） */
   items: string[]
@@ -13,8 +10,10 @@ defineProps<{
 
 <template>
   <div class="capability">
-    <span class="label">本页演示</span>
-    <span v-for="item in items" :key="item" class="chip">{{ item }}</span>
+    <span class="label">AI 接入面</span>
+    <div class="chips">
+      <span v-for="item in items" :key="item" class="chip">{{ item }}</span>
+    </div>
     <span v-if="hint" class="hint">{{ hint }}</span>
   </div>
 </template>
@@ -24,26 +23,46 @@ defineProps<{
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--app-space-2);
-  margin: 0 0 var(--app-space-4);
-  padding: var(--app-space-2) var(--app-space-3);
-  border: 1px dashed #c7d2fe;
-  border-radius: var(--app-radius-sm);
-  background: var(--app-primary-weak);
+  gap: 8px 10px;
+  margin: 0 0 var(--app-space-5);
+  padding: 10px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-glass);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--app-shadow-xs);
   font-size: 12px;
-  color: #4338ca;
+  color: var(--app-text-secondary);
 }
 .label {
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--app-text);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .chip {
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: #fff;
-  border: 1px solid #c7d2fe;
+  background: var(--app-primary-weak);
+  color: var(--app-primary);
+  font-family: var(--app-font-mono);
+  font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 .hint {
-  color: #6366f1;
+  color: var(--app-text-muted);
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .hint {
+    margin-left: 0;
+  }
 }
 </style>

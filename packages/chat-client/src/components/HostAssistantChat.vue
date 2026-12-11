@@ -240,54 +240,60 @@ watch(
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--wa-panel-bg, #fff);
-  color: var(--wa-text, #1f2937);
+  background: transparent;
+  color: var(--wa-text, #0f172a);
 }
 .messages {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .hello {
-  margin: 18px 4px 4px;
+  margin: 14px 2px 4px;
 }
 .hello-title {
-  margin: 0 0 4px;
-  font-size: 14px;
+  margin: 0 0 6px;
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--wa-text-strong, #0f172a);
 }
 .hello-hint {
   margin: 0;
   font-size: 12px;
-  line-height: 1.7;
-  color: var(--wa-text-secondary, #6b7280);
+  line-height: 1.65;
+  color: var(--wa-text-secondary, #475569);
 }
 .suggests {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 12px;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 14px;
 }
 .suggest {
   font: inherit;
   font-size: 12px;
-  padding: 6px 10px;
-  border: 1px dashed var(--wa-border-strong, #d1d5db);
-  border-radius: var(--wa-radius-sm, 6px);
-  background: transparent;
-  color: var(--wa-text-secondary, #6b7280);
+  font-weight: 500;
+  padding: 9px 12px;
+  border: 1px solid var(--wa-border, rgba(15, 23, 42, 0.09));
+  border-radius: var(--wa-radius-sm, 10px);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--wa-text, #1e293b);
   cursor: pointer;
   text-align: left;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 .suggest:hover {
-  border-style: solid;
-  border-color: var(--wa-primary, #3b82f6);
-  color: var(--wa-primary, #3b82f6);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--wa-primary, #2563eb) 45%, transparent);
+  color: var(--wa-primary, #2563eb);
+  box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.22);
 }
 .message {
   display: flex;
@@ -297,10 +303,10 @@ watch(
 }
 .bubble {
   max-width: 88%;
-  padding: 8px 12px;
-  border-radius: var(--wa-radius, 8px);
+  padding: 9px 13px;
+  border-radius: var(--wa-radius, 14px);
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -310,63 +316,77 @@ watch(
   white-space: normal;
 }
 .message.user .bubble {
-  background: var(--wa-primary, #3b82f6);
+  background: linear-gradient(180deg, var(--wa-primary, #2563eb) 0%, color-mix(in srgb, var(--wa-primary, #2563eb) 88%, #0f172a) 100%);
   color: var(--wa-primary-contrast, #fff);
   border-bottom-right-radius: 4px;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--wa-primary, #2563eb) 45%, transparent);
 }
 .message.assistant .bubble {
-  background: var(--wa-assistant-bubble-bg, #f3f4f6);
-  border: 1px solid var(--wa-border, #e5e7eb);
+  background: var(--wa-assistant-bubble-bg, #f1f5f9);
+  border: 1px solid var(--wa-border, rgba(15, 23, 42, 0.07));
   border-bottom-left-radius: 4px;
 }
-/* 过程区 / 计划卡都固定在消息区与输入栏之间，不参与消息区的滚动 ——
-   `flex: 0 0 auto` 现在由共用壳（`PanelSection` 的 `.panel`）统一给，两条渲染面不再各写一份。 */
 .input-bar {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 8px 12px 0;
-  border-top: 1px solid var(--wa-border-light, #f3f4f6);
+  padding: 10px 14px 4px;
+  border-top: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
+  background: rgba(255, 255, 255, 0.65);
 }
 .input {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--wa-border-strong, #d1d5db);
-  border-radius: var(--wa-radius, 8px);
+  padding: 9px 12px;
+  border: 1px solid var(--wa-border-strong, rgba(15, 23, 42, 0.14));
+  border-radius: var(--wa-radius-sm, 10px);
+  background: #fff;
+  color: var(--wa-text, #0f172a);
   font: inherit;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.55;
   resize: none;
   outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .input:focus {
-  border-color: var(--wa-primary, #3b82f6);
+  border-color: var(--wa-primary, #2563eb);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wa-primary, #2563eb) 16%, transparent);
 }
 .action {
   flex: 0 0 auto;
-  padding: 8px 14px;
-  border: 1px solid var(--wa-border-strong, #d1d5db);
-  border-radius: var(--wa-radius, 8px);
-  background: var(--wa-panel-bg, #fff);
-  color: var(--wa-text-strong, #374151);
+  padding: 9px 15px;
+  border: 1px solid var(--wa-border-strong, rgba(15, 23, 42, 0.14));
+  border-radius: var(--wa-radius-sm, 10px);
+  background: #fff;
+  color: var(--wa-text-strong, #0f172a);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease;
 }
 .action.primary {
-  border-color: var(--wa-primary, #3b82f6);
-  background: var(--wa-primary, #3b82f6);
+  border-color: transparent;
+  background: var(--wa-primary, #2563eb);
   color: var(--wa-primary-contrast, #fff);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--wa-primary, #2563eb) 50%, transparent);
+}
+.action:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.action:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .action:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .foot {
   margin: 0;
-  padding: 2px 12px 6px;
+  padding: 2px 14px 8px;
   font-size: 11px;
-  color: var(--wa-text-muted, #9ca3af);
+  color: var(--wa-text-muted, #94a3b8);
+  background: rgba(255, 255, 255, 0.65);
 }
 </style>

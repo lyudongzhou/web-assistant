@@ -1,0 +1,27 @@
+# 云主机同源部署示例（Caddy 自动申请/续期 HTTPS 证书 + 原生支持 WebSocket 反代）
+#
+# 使用步骤：
+#   1. 前端构建产出 packages/demo-app/dist/ 上传到 /var/www/web-assistant/
+#   2. agent-server 通过 docker compose up -d 运行在 127.0.0.1:3000
+#   3. 把下面的 demo.example.com 换成你的域名，放到 /etc/caddy/Caddyfile 并 reload
+
+demo.example.com {
+    encode zstd gzip
+
+    # 1) WebSocket 反代到 agent-server（自动透传 X-Forwarded-For 供单 IP 限流）
+    handle /ws* {
+        reverse_proxy 127.0.0.1:3000
+    }
+
+    # 2) 健康检查（可选，方便监控探活）
+    handle /health {
+        reverse_proxy 127.0.0.1:3000
+    }
+
+    # 3) 前端静态资源（含 /wc/manifest.json）
+    handle {
+        root * /var/www/web-assistant
+        try_files {path} /index.html
+        file_server
+    }
+}

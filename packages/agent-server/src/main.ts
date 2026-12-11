@@ -6,6 +6,7 @@ import { Logger } from '@nestjs/common'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { AppModule } from './app.module.js'
 import { DirectWsAdapter } from './ws/direct-ws.adapter.js'
+import { readGuardConfig } from './gateway/guard.js'
 
 const logger = new Logger('Bootstrap')
 
@@ -48,7 +49,14 @@ async function bootstrap(): Promise<void> {
   await app.listen(Number(process.env.PORT || 3000), '0.0.0.0')
   const address = await app.getUrl()
   logger.log(`agent-server listening on ${address}`)
+  const guard = readGuardConfig()
   logger.log(`manifest: ${describeManifestSource()}`)
+  logger.log(
+    `guard: maxConn=${guard.maxConnections} maxConnPerIp=${guard.maxConnPerIp} ` +
+      `chatPerMin=${guard.chatPerMinPerIp} chatPerDay=${guard.chatPerDayPerIp} ` +
+      `maxTurns=${guard.maxTurnsPerSession} maxChars=${guard.maxInputChars} ` +
+      `maxPayload=${guard.maxPayloadBytes}B origins=${guard.allowedOrigins.length ? guard.allowedOrigins.join(',') : '*'}`,
+  )
   if (!process.env.DEEPSEEK_API_KEY) logger.warn('⚠️  未配置 DEEPSEEK_API_KEY')
 }
 

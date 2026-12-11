@@ -7,6 +7,7 @@ import type { Observable, Subscription } from 'rxjs'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer } from 'ws'
+import { isOriginAllowed, readGuardConfig } from '../gateway/guard.js'
 
 interface WsHandler {
   message: string
@@ -15,28 +16,41 @@ interface WsHandler {
 
 export class DirectWsAdapter extends AbstractWsAdapter {
   private readonly logger = new Logger(DirectWsAdapter.name)
+  private readonly guardConfig = readGuardConfig()
   private wsServer: WebSocketServer | null = null
 
   /** port=0（UNDERLYING_HTTP_SERVER_PORT）时复用主 HTTP server，noServer 模式 */
   create(port: number, options: { server?: unknown; path?: string }) {
+    const maxPayload = this.guardConfig.maxPayloadBytes > 0 ? this.guardConfig.maxPayloadBytes : undefined
     if (this.httpServer && port === 0) {
-      this.wsServer = new WebSocketServer({ noServer: true })
+      this.wsServer = new WebSocketServer({ noServer: true, ...(maxPayload ? { maxPayload } : {}) })
       this.httpServer.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-        const url = new URL(req.url || '/', `http://${req.headers.host}`)
-        if (url.pathname === (options.path || '/')) {
-          this.logger.debug(`ws upgrade accepted: ${url.pathname}`)
-          this.wsServer!.handleUpgrade(req, socket, head, (wsSocket) => {
-            this.wsServer!.emit('connection', wsSocket, req)
-          })
-        } else {
+        const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
+        if (url.pathname !== (options.path || '/')) {
           this.logger.warn(`ws upgrade rejected: ${url.pathname}（仅接受 ${options.path || '/'}）`)
           socket.destroy()
+          return
         }
+        const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined
+        if (!isOriginAllowed(origin, this.guardConfig.allowedOrigins)) {
+          this.logger.warn(`ws upgrade rejected: origin=${origin ?? '(none)'} 不在 WS_ALLOWED_ORIGINS 白名单`)
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+          socket.destroy()
+          return
+        }
+        this.logger.debug(`ws upgrade accepted: ${url.pathname}`)
+        this.wsServer!.handleUpgrade(req, socket, head, (wsSocket) => {
+          this.wsServer!.emit('connection', wsSocket, req)
+        })
       })
       return this.wsServer
     }
     this.logger.log(`ws server listening on port ${port} path ${options.path || '/'}`)
-    this.wsServer = new WebSocketServer({ port, path: options.path })
+    this.wsServer = new WebSocketServer({
+      port,
+      path: options.path,
+      ...(maxPayload ? { maxPayload } : {}),
+    })
     return this.wsServer
   }
 

@@ -1,9 +1,9 @@
 <template>
   <!-- @description 工作台：展示用户总数、订单数、成交额等指标卡与近 7 日趋势，支持按关键词高亮指标、刷新数据 -->
   <div>
-    <PageHeader title="工作台" description="只读聚合指标：打开页面即上报给 agent（调用点显式 report）">
+    <PageHeader title="工作台" description="只读聚合指标：打开页面即通过 apiBus.report() 显式上报给 AI 助手">
       <template #actions>
-        <el-button size="small" :loading="loading" @click="refresh()">刷新</el-button>
+        <el-button size="small" :loading="loading" @click="refresh()">刷新数据</el-button>
         <el-button size="small" link type="danger" @click="load('500')">模拟接口失败</el-button>
       </template>
     </PageHeader>
@@ -15,26 +15,53 @@
 
     <PageState :loading="loading" :error="error" :empty="false" @retry="load()">
       <section class="cards">
-        <el-card
+        <button
           v-for="card in visibleStats"
           :key="card.key"
-          shadow="hover"
-          :class="{ highlight: matched }"
+          type="button"
+          class="metric-card"
+          :class="{ highlight: matched, clickable: Boolean(STAT_TARGETS[card.key]) }"
           @click="onStatClick(card.key)"
         >
+          <div class="metric-top">
+            <span class="label">{{ card.label }}</span>
+            <span v-if="STAT_TARGETS[card.key]" class="metric-arrow">进入 →</span>
+          </div>
           <div class="value">{{ card.value }}</div>
-          <div class="label">{{ card.label }}</div>
-        </el-card>
+          <div class="metric-bar" aria-hidden="true">
+            <span class="metric-bar-fill"></span>
+          </div>
+        </button>
       </section>
 
       <el-card class="trend" shadow="never">
         <template #header>
-          <span class="trend-title">近 7 日趋势</span>
-          <span class="trend-time">更新于 {{ updatedAtText }}</span>
+          <div class="trend-head">
+            <div>
+              <span class="trend-title">近 7 日业务趋势</span>
+              <span class="trend-sub">订单量分布与成交额明细</span>
+            </div>
+            <span class="trend-time">更新于 {{ updatedAtText }}</span>
+          </div>
         </template>
+
+        <div v-if="trend.length" class="spark-bars" aria-label="近 7 日订单趋势图">
+          <div v-for="item in trend" :key="item.date" class="spark-col">
+            <div class="spark-track">
+              <div
+                class="spark-fill"
+                :style="{ height: `${Math.max(14, Math.round((item.orders / maxOrders) * 100))}%` }"
+              >
+                <span class="spark-val">{{ item.orders }}</span>
+              </div>
+            </div>
+            <span class="spark-date">{{ item.date.slice(5) }}</span>
+          </div>
+        </div>
+
         <el-table :data="trend" size="small">
-          <el-table-column prop="date" label="日期" width="120" />
-          <el-table-column prop="orders" label="订单数" width="100" />
+          <el-table-column prop="date" label="日期" width="130" />
+          <el-table-column prop="orders" label="订单数" width="110" />
           <el-table-column prop="gmv" label="成交额" />
         </el-table>
       </el-card>
@@ -44,10 +71,6 @@
 
 <script setup lang="ts">
 // 工作台 —— 演示「观测面：调用点显式上报」。
-//
-// agent 看到什么：本页 pull 完 /api/stats/overview 后，调用点自己挑字段 reportData('dashboard', …)。
-// 这一页**没有**声明 dataSources（对比「用户管理」页：原始响应直接上报 + 由清单里的白名单裁剪）。
-// 两种方式都合法，取舍是：边界写在代码里 vs 边界写在清单里。
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import PageHeader from '../components/PageHeader.vue'
@@ -70,8 +93,9 @@ const error = ref('')
 const overview = ref<DashboardOverview | null>(null)
 
 const trend = computed(() => overview.value?.trend ?? [])
+const maxOrders = computed(() => Math.max(1, ...trend.value.map((t) => t.orders)))
 
-/** 关键词本地态：props（控制面）与 agent 的 setKeyword() 都落到它上面上 */
+/** 关键词本地态：props（控制面）与 agent 的 setKeyword() 都落到它上面 */
 const localKeyword = ref(props.keyword)
 
 const matched = computed(() => localKeyword.value.trim().length > 0)
@@ -98,9 +122,6 @@ async function load(fail?: MockFail): Promise<void> {
   } catch (cause) {
     const message = (cause as Error).message
     error.value = message
-    // 失败也上报：否则 agent 会一直「等数据」，不知道接口已经挂了。
-    // ⚠️ 故意**不带 url**：带 url 会命中 dataSources 的字段白名单（{message} 会被裁空），
-    //    错误载荷要原样出网 —— 这也是「带不带 url」的一个实际取舍点。
     reportData('dashboard-error', { message, url: '/api/stats/overview' })
   } finally {
     loading.value = false
@@ -140,7 +161,6 @@ function openStat(key: string): { key: string; target: string; labels: string[] 
 
 defineExpose({ refresh, setKeyword, openStat })
 
-// agent 传 props.keyword 变化时同步本地关键词（控制面入口优先）
 watch(
   () => props.keyword,
   (next) => {
@@ -155,38 +175,157 @@ onMounted(() => void load())
 <style scoped>
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: var(--app-space-4);
-  margin-bottom: var(--app-space-4);
+  margin-bottom: var(--app-space-5);
 }
-.cards :deep(.el-card) {
+.metric-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 20px 22px 18px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-lg);
+  background: var(--app-surface);
+  box-shadow: var(--app-shadow-xs);
   cursor: pointer;
-  border-radius: var(--app-radius);
+  font: inherit;
+  transition: transform 0.24s var(--app-ease), box-shadow 0.24s var(--app-ease), border-color 0.2s ease;
 }
-.cards :deep(.el-card.highlight) {
+.metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--app-shadow);
+  border-color: var(--app-border-strong);
+}
+.metric-card.highlight {
   border-color: var(--app-primary);
+  box-shadow: 0 0 0 3px var(--app-primary-ring), var(--app-shadow);
 }
-.value {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--app-text);
-}
-.label {
-  margin-top: var(--app-space-2);
-  font-size: 13px;
-  color: var(--app-text-muted);
-}
-.trend :deep(.el-card__header) {
+.metric-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+}
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--app-text-secondary);
+}
+.metric-arrow {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--app-primary);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.2s ease, transform 0.2s var(--app-ease);
+}
+.metric-card.clickable:hover .metric-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+.value {
+  margin-top: 10px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text);
+}
+.metric-bar {
+  margin-top: 14px;
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+.metric-bar-fill {
+  display: block;
+  height: 100%;
+  width: 42%;
+  border-radius: 999px;
+  background: var(--app-primary);
+  opacity: 0.7;
+  transition: width 0.35s var(--app-ease);
+}
+.metric-card:hover .metric-bar-fill {
+  width: 68%;
+  opacity: 1;
+}
+.trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 .trend-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--app-text);
+}
+.trend-sub {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--app-text-muted);
 }
 .trend-time {
+  font-family: var(--app-font-mono);
   font-size: 12px;
+  color: var(--app-text-muted);
+}
+.spark-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  padding: 8px 4px 20px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--app-border);
+}
+.spark-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.spark-track {
+  width: 100%;
+  max-width: 48px;
+  height: 104px;
+  display: flex;
+  align-items: flex-end;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--app-surface-subtle);
+  border: 1px solid var(--app-border);
+}
+.spark-fill {
+  width: 100%;
+  min-height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 4px;
+  transition: height 0.45s var(--app-ease), filter 0.2s ease;
+}
+.spark-col:hover .spark-fill {
+  filter: brightness(1.08);
+}
+.spark-val {
+  font-family: var(--app-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.spark-date {
+  font-family: var(--app-font-mono);
+  font-size: 11px;
   color: var(--app-text-muted);
 }
 </style>

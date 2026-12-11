@@ -13,8 +13,8 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 
-# 私有 npm registry，可用 --build-arg 覆盖
-ARG NPM_REGISTRY=http://172.16.21.103:4873/
+# 默认走公共 npm 源；内网构建可用 --build-arg NPM_REGISTRY=http://... 覆盖
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 
 # 先设置 registry，再安装 pnpm（避免走被墙的官方源）；同时让 pnpm 也指向同一源
 RUN npm config set registry "${NPM_REGISTRY}" \

@@ -14,17 +14,24 @@ import { RpcService } from '../rpc/rpc.service.js'
 import { AgentService } from '../agent/agent.service.js'
 // 计划卡片的权威状态判定（`approvedAt` → proposed/approved）与收尾工具投影共用同一处，避免两处漂移
 import { planCardStatus } from '../agent/turnEnd.js'
+import type { IncomingMessage } from 'node:http'
 import { truncate, errorText } from '../logging.js'
+import { AbuseGuard, resolveClientIp } from './guard.js'
 
 interface ClientSocket {
   readyState: number
   send(data: string): void
+  close?(code?: number, reason?: string): void
   on(event: string, listener: (...args: unknown[]) => void): void
 }
 
 interface ConnectionState {
   /** 连接序号，仅用于日志中标识一条连接（ws socket 对象本身 String() 后无信息量） */
   id: number
+  /** 客户端 IP（用于并发连接与频率限制） */
+  ip: string
+  /** 当前会话已发起的 chat.send 轮次数 */
+  turns: number
   session?: AgentSession
 }
 
@@ -33,6 +40,7 @@ interface ConnectionState {
 export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(AgentGateway.name)
   private readonly connections = new Map<ClientSocket, ConnectionState>()
+  private readonly guard = new AbuseGuard()
   private connSeq = 0
 
   constructor(
@@ -42,10 +50,24 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @Inject(AgentService) private readonly agents: AgentService,
   ) {}
 
-  handleConnection(client: ClientSocket): void {
+  handleConnection(client: ClientSocket, req?: IncomingMessage): void {
+    const ip = resolveClientIp(req, this.guard.config.trustProxy)
+    const decision = this.guard.acquireConnection(ip)
+    if (!decision.ok) {
+      this.logger.warn(`ws rejected ip=${ip} code=${decision.code} (online=${this.connections.size})`)
+      try {
+        if (client.readyState === 1) {
+          client.send(JSON.stringify({ t: 'chat.error', message: decision.message }))
+        }
+        client.close?.(1008, decision.code)
+      } catch {
+        // 连接已关闭时忽略
+      }
+      return
+    }
     const id = ++this.connSeq
-    this.connections.set(client, { id })
-    this.logger.log(`ws connected conn#${id} (online=${this.connections.size})`)
+    this.connections.set(client, { id, ip, turns: 0 })
+    this.logger.log(`ws connected conn#${id} ip=${ip} (online=${this.connections.size})`)
   }
 
   handleDisconnect(client: ClientSocket): void {
@@ -54,7 +76,10 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
       // 会话 = 连接：断开即止损（abort 在跑的 run → 销毁会话 → 注销 RPC → 释放 agent 实例）。
       this.disposeSession(state.session.id, client)
     }
-    this.connections.delete(client)
+    if (state) {
+      this.guard.releaseConnection(state.ip)
+      this.connections.delete(client)
+    }
     this.logger.log(
       `ws disconnected conn#${state?.id ?? '?'}` +
         `${state?.session ? ` session=${state.session.id}` : ''} (online=${this.connections.size})`,
@@ -92,10 +117,11 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
     // 会话 = 连接：每次握手都新建会话，**不读取也不复用**入参 sessionId（刷新/重连即新会话）。
     // 同一连接重复 hello 时先按断开语义回收旧会话，避免留下游离会话。
-    const state = this.connections.get(client) ?? { id: ++this.connSeq }
+    const state = this.connections.get(client) ?? { id: ++this.connSeq, ip: 'unknown', turns: 0 }
     if (state.session) this.disposeSession(state.session.id, client)
     const session = this.sessions.create()
     state.session = session
+    state.turns = 0
     this.connections.set(client, state)
     this.rpc.register(session.id, client)
     this.logger.log(
@@ -135,8 +161,9 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: ClientSocket,
     @MessageBody() message: Extract<ClientMessage, { t: 'chat.send' }>,
   ): void {
+    const state = this.connections.get(client)
     const session = this.findSession(client)
-    if (!session) return
+    if (!session || !state) return
     this.logger.log(
       `chat.send session=${session.id} mode=${message.mode ?? '-'} planId=${message.planId ?? '-'} revisePlanId=${message.revisePlanId ?? '-'} stepDoneId=${message.stepDoneId ?? '-'} questionId=${message.questionId ?? '-'} text="${truncate(message.text)}"`,
     )
@@ -146,6 +173,16 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.rpc.notify(session.id, { t: 'chat.error', message: '上一轮仍在进行中，请等它结束后再发送。' })
       return
     }
+    // 公网防刷兜底：输入长度 / 单会话轮次 / 单 IP 分钟与日频率限制
+    const guardDecision = this.guard.checkAndRecordChat(state.ip, message.text ?? '', state.turns)
+    if (!guardDecision.ok) {
+      this.logger.warn(
+        `chat.send session=${session.id} ip=${state.ip} 限流拒绝 code=${guardDecision.code}`,
+      )
+      this.rpc.notify(session.id, { t: 'chat.error', message: guardDecision.message })
+      return
+    }
+    state.turns += 1
     // 回合边界的"用户回应"必须先落到 session 上，再起本轮 run —— 顺序反了会出两个问题：
     // ① 计划确认晚于本轮第一次 render → 会被 plan 门禁拦下（approvedAt 还是空的）；
     // ② 回答没记上 → 同一问题在下一轮被重复提问。
