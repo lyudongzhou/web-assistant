@@ -10,6 +10,7 @@
         pulsing: ov.aiPulse,
         maximized: ov.windowState === 'maximized',
         dragging: draggingId === ov.instanceId,
+        'is-dark': isOverlayDark,
       }"
       :style="cardStyle(ov)"
       @mousedown="bringOverlayToFront(ov.instanceId)"
@@ -63,8 +64,17 @@
         </div>
       </header>
 
+      <!-- 扩展点：若宿主通过 registerOverlayRenderer(kind, Component) 注册了自定义渲染器，优先使用 -->
+      <component
+        :is="getOverlayRenderer(ov.kind)"
+        v-if="getOverlayRenderer(ov.kind)"
+        :overlay="ov"
+        @change="onManualChange(ov)"
+        @close="closeOverlay(ov.instanceId)"
+      />
+
       <!-- 子 MCP 1：商品改价补货浮层 -->
-      <div v-if="ov.kind === 'sku-adjust'" class="ov-body">
+      <div v-else-if="ov.kind === 'sku-adjust'" class="ov-body">
         <div class="field-row">
           <label>商品名称</label>
           <el-input
@@ -369,6 +379,8 @@ import {
   type SkuAdjustOverlayState,
 } from '../mcp/overlayStore'
 import { assistantSidebarPinned } from '../stores/uiMode'
+import { isOverlayDark } from '../stores/themeStore'
+import { getOverlayRenderer } from '../mcp/overlayRegistry'
 import { loadCampaigns, loadProducts, saveCampaigns, saveProducts } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
 
@@ -550,14 +562,15 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   max-width: calc(100vw - 24px);
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.95);
+  border-radius: var(--ov-radius, 16px);
+  background: var(--ov-bg, rgba(255, 255, 255, 0.95));
+  color: var(--ov-text, var(--app-text));
   backdrop-filter: blur(22px) saturate(170%);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  box-shadow: 0 20px 48px -14px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--ov-border, rgba(15, 23, 42, 0.12));
+  box-shadow: var(--ov-shadow, 0 20px 48px -14px rgba(15, 23, 42, 0.24), 0 2px 6px rgba(15, 23, 42, 0.06));
   overflow: hidden;
-  transition: border-color 0.2s ease, box-shadow 0.22s ease;
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, background 0.22s ease;
   animation: ov-in 0.22s var(--app-ease);
 }
 .ov-card.dragging {
@@ -587,11 +600,11 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   }
 }
 .ov-card.focused {
-  border-color: var(--app-primary);
-  box-shadow: 0 0 0 3px var(--app-primary-ring), 0 20px 48px -14px rgba(37, 99, 235, 0.26);
+  border-color: var(--ov-focus-border, var(--app-primary));
+  box-shadow: 0 0 0 3px var(--app-primary-ring), var(--ov-shadow, 0 20px 48px -14px rgba(37, 99, 235, 0.26));
 }
 .ov-card.pulsing {
-  border-color: var(--app-primary);
+  border-color: var(--ov-focus-border, var(--app-primary));
   box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.24), 0 20px 50px -12px rgba(37, 99, 235, 0.32);
 }
 .ov-head {
@@ -599,8 +612,8 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   align-items: center;
   gap: 7px;
   padding: 10px 10px 10px 12px;
-  border-bottom: 1px solid var(--app-border);
-  background: rgba(248, 250, 252, 0.88);
+  border-bottom: 1px solid var(--ov-border, var(--app-border));
+  background: var(--ov-head-bg, rgba(248, 250, 252, 0.88));
 }
 .ov-head.draggable {
   cursor: grab;
@@ -623,10 +636,25 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
   min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--app-text);
+  color: var(--ov-text, var(--app-text));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ov-card.is-dark .ov-id {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+.ov-card.is-dark .ov-win-btn {
+  color: #94a3b8;
+}
+.ov-card.is-dark .ov-win-btn:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: #f8fafc;
+}
+.ov-card.is-dark .field-row label,
+.ov-card.is-dark .ov-hint {
+  color: #94a3b8;
 }
 .ov-pill {
   padding: 1px 7px;

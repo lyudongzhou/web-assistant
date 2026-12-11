@@ -1,91 +1,118 @@
-# webassistant
+# WebAssistant
 
-对话式 Web 助手：把现有项目的路由页面编译成 Web Component，由 runtime 动态路由/渲染，
-Agent 可通过对话按需推送页面。页面里的 `router.push` 与 agent 的指令汇入**同一个真相源**。
+**让整个 Web 应用，成为带 UI 的 MCP（Web-MCP Runtime）。**
 
-## 包结构
+告别只会吐大段文字与裸 JSON 的聊天机器人。WebAssistant 将现有前端路由、表单、原生弹窗与业务浮层直接暴露为 **前端 MCP 工具**——AI 负责理解意图、跨页调度、按需去噪与精准预填，人类在真实界面里直观核对、一键拍板。
 
-```
+---
+
+## 核心特性
+
+- **前端组件即 MCP 工具**：页面与浮层通过 `defineExpose` + JSDoc 直接向 Agent 暴露能力，页面 `router.push` 与 Agent 调度汇入同一个导航真相源（`NavigationController`）。
+- **双升级路径（温和 / 颠覆实时可切换）**：
+  - **温和升级（老项目零重构）**：保留原有左菜单、路由与原生弹窗/抽屉，4 步接入右下角 `<HostAssistantDock>` 即可上线。
+  - **颠覆升级（AI-Native 工作台）**：无菜单意图空间、大屏按需去噪、可拖拽多浮层并发子 MCP（`Shell + Stage + Overlay + Attention Focus` 四层模型）与右侧固定助手栏。
+- **三层渐进式 UI 定制与扩展**：
+  - **L1 换肤**：覆写 `--wa-*`（Dock）与 `--ov-*`（浮层）CSS Design Tokens，1 分钟切换暗夜/品牌风（内置全站实时「外观定制」实验室，支持一键复制生成的 CSS）。
+  - **L2 局部扩展**：`layout="dock" | "sidebar"`、`placement` 与 `#focus` / `#status` 插槽。
+  - **L3 无头重写 & 插件化浮层**：直接调用 `useWebAssistant()` 自由绘制任意 UI；浮层通过 `registerOverlayRenderer(kind, Component)` 插件化扩展，不锁死任何 UI 库。
+- **可控的回合边界**：支持 `auto` / `act` / `plan` 三档模式、交互式增量计划修订（`revise_plan`）、人工交接步骤校验（`waiting-user`）与可关闭/自动收起的问题确认卡（`ask_user`）。
+
+---
+
+## 🤖 用 AI 编程助手一键接入（Agent Skill）
+
+本仓库内置了标准 Agent Skill：[skills/webassistant-integration/SKILL.md](./skills/webassistant-integration/SKILL.md)，支持 **Claude Code / Cursor / Antigravity / Codex** 等支持 `SKILL.md` 规范的 AI 编程助手。
+
+将 Skill 集成到你的 Agent 后，只需对它说：*「帮我用 WebAssistant 给当前 Vue 项目接入 AI 助手（温和升级模式），并把商品页的编辑弹窗暴露给 AI」*，Agent 会自动完成装包、`defineExpose` 改造、`wc.pages.json` 配置、`wc-analyze` 清单生成、`<HostAssistantDock>` 挂载与代理配置。
+
+### 集成方式
+
+- **方式 A：直接复制到你的项目或全局 Skill 目录**
+  ```bash
+  # 项目级（Claude Code / Cursor / Antigravity 通用）
+  mkdir -p .agents/skills
+  cp -r path/to/webassistant/skills/webassistant-integration .agents/skills/
+
+  # 或用户全局目录
+  mkdir -p ~/.agents/skills
+  cp -r path/to/webassistant/skills/webassistant-integration ~/.agents/skills/
+  ```
+- **方式 B：通过 `npx skills` 安装（推送到 GitHub 后）**
+  ```bash
+  npx skills add lyudongzhou/web-assistant --skill webassistant-integration
+  ```
+
+---
+
+## 仓库包结构
+
+```text
 packages/
-├── protocol/         # 跳包契约：wc.pages.json / manifest v2 / SSE / page-event（纯类型，零依赖）
-├── wc-runtime-core/  # 框架无关的 runtime 定义层（不对外）：导航/加载/容器/样式/服务/事件
-├── wc-runtime-vue/   # Vue 实现 + 唤一对外门面（容器 / 页面注册 / vue-router 桥 / 服务注入）
-├── vite-plugin-wc/   # 由 wc.pages.json 驱动，把一个 framework 批次编译成容器 + 页面 bundle
-├── analyzer/         # 读 wc.pages.json + 页面源码（静态 + AI）→ manifest v2
-├── demo-app/         # 示例「老项目」：Vue3 + element-plus，含 runtime 验收台
-├── agent-server/     # Agent 后端：Cline SDK + DeepSeek，ReAct 决策 + SSE
-└── chat-client/      # 前端客户端：<WebAssistant>（容器面面板）+ <HostAssistantDock>（宿主直连悬浮窗）
+├── protocol/         # 跨包协议契约：wc.pages.json / manifest v2 / WebSocket 消息（纯类型，零依赖）
+├── wc-runtime-core/  # 框架无关运行时内核：NavigationController / 路由表同步 / 服务与事件总线
+├── wc-runtime-vue/   # Vue 3 实现与对外门面（宿主直连 host-router 桥 / 容器模式）
+├── vite-plugin-wc/   # Vite 构建插件（容器/WC 模式按 framework 批次构建）
+├── analyzer/         # CLI 工具 wc-analyze：静态 + AI 解析页面源码与 rules/*.md → manifest v2
+├── chat-client/      # 前端客户端：<HostAssistantDock> / <WebAssistant> / useWebAssistant() 无头 Hook
+├── agent-server/     # Agent 后端（NestJS + Fastify + WebSocket + 防刷限流 Guard）
+└── demo-app/         # 交互式展示站：首页 Canvas 意图空间 / 概念全景 / 工程手册 / 星河数码实战工作台
+
+skills/
+└── webassistant-integration/
+    └── SKILL.md      # 供 AI 编程助手自动接入 WebAssistant 的标准 Skill
 ```
 
-全仓 TypeScript（基线在 `tsconfig.base.json`）。
+---
 
-## 快速开始
+## 本地快速启动
+
+> 环境要求：Node.js `>= 20`、`pnpm`；在 `packages/agent-server/.env` 中配置模型 API Key（如 `DEEPSEEK_API_KEY`）。
 
 ```bash
+# 1. 安装依赖并构建共享库
 pnpm install
-pnpm build:libs      # 构建 protocol / core / vue / plugin / analyzer / chat-client
-pnpm analyze         # 生成唯一 manifest（静态 + AI）→ packages/demo-app/public/wc/manifest.json
-pnpm build:ce        # 只编译容器 + 页面为 WC（产物 packages/demo-app/dist-ce/）
-pnpm typecheck       # 全仓类型检查（tsc + vue-tsc）
-pnpm test            # core / vue / chat-client / analyzer / agent-server 单测
+pnpm build:libs
 
-# ★ 两条渲染面**共用同一份清单与 manifest**（wc.pages.json → public/wc/manifest.json）：
-#   命令只有 `analyze`（生成页面目录）+ `build:ce`（只有容器面需要的产物），没有第二遍分析。
-#   详见 openspec/changes/unify-page-manifest
+# 2. 启动 Mock API 服务（8080，供 demo-app /api 代理使用）
+pnpm preview:ce
 
-# ① 三条演示链路都在 demo-app 的宿主 SPA 里（一个端口 5173）
-pnpm dev             # → http://localhost:5173/#/dashboard（需要 mock 后端：pnpm preview:ce）
-                     #   /dashboard /users /orders /datasources /settings  业务路由 + 悬浮 dock = 用法 B（agent 直接操作宿主 router）
-                     #   /assistant  路由内嵌面板        = 用法 A（容器 / WC，页面在面板内渲染）
-                     #   /lab        能力验收室          = 探针集中地（浮层样式 / CSS-in-JS / 3D 图 / runtime 状态）
-                     #   /login      宿主自己的路由      = 登录守卫 + token（不在 manifest）
-                     #   /wc-demo.html                  = runtime 层验收台（不依赖 chat-client）
-pnpm dev:agent -- --manifest-url http://localhost:5173/wc/manifest.json   # 远程（随宿主刷新）
-pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json          # 本地文件热重载
-                     # 两种用法读的是**同一个文件** —— 只有失败行为不同：
-                     # 远程拉取失败 = 告警并沿用旧/空 manifest；本地文件不存在 = 启动即崩。
-                     # ⚠️ --manifest 的相对路径按**当前工作目录**解析，而 pnpm 跑脚本的 cwd 是
-                     #    packages/agent-server，所以写 ../demo-app/...（别写 packages/demo-app/...）
-                     # 先在 packages/agent-server/.env 配 DEEPSEEK_API_KEY；
-                     # .env 里的 MANIFEST_URL 会被命令行参数覆盖（CLI 优先）
+# 3. 启动 Agent 后端（3000，本地 manifest 热重载）
+pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json
+# 也可改用远程 manifest（随前端刷新）：
+# pnpm dev:agent -- --manifest-url http://localhost:5173/wc/manifest.json
 
-# ② 只跑 runtime / WC 产物验收（8080：mock API + 静态预览，不含宿主 SPA）
-pnpm preview:ce      # → http://localhost:8080/ （= wc-demo.html）
+# 4. 启动前端演示站（5173）
+pnpm dev
 ```
 
-## 部署（公开 demo：Cloudflare Pages + Render）
+打开浏览器访问 `http://localhost:5173/`：
+- **首页**：Canvas 交互粒子星图 + AI 意图入口 + 三大核心模块
+- **01 · 概念全景**：Web-MCP 四层架构模型与双升级路径
+- **02 · 工程手册**：包安装、老项目 4 步改造、Manifest v2、部署防刷、样式定制与无头扩展
+- **03 · 在线实战**：星河数码店铺后台，实时对比「温和升级（左菜单 + 原生弹窗）」与「颠覆升级（无菜单 + 去噪 + 多浮层子 MCP）」，右上角可打开「外观定制」实时换肤并复制 CSS Token
 
+### 常用开发命令
+
+```bash
+pnpm analyze      # 根据 wc.pages.json 与源码重新生成 packages/demo-app/public/wc/manifest.json
+pnpm typecheck    # 全仓 TypeScript / vue-tsc 类型检查
+pnpm test         # 运行各核心包单元测试（core / vue / chat-client / analyzer / agent-server / demo-app）
+pnpm build:demo   # 构建可部署的前端静态产物
 ```
-浏览器 ──► Cloudflare Pages（静态 dist/ + /api 的 Pages Function，同源）
-       ──► wss://<agent-server 域名>/ws      ← 跨域，构建期由 VITE_WS_BASE 注入
-Render ─► agent-server（GHCR 镜像 · Docker · WebSocket）
-            MANIFEST_URL = https://<pages 域名>/wc/manifest.json
-```
 
-一条命令产出可部署的静态包：`pnpm build:demo` → `packages/demo-app/dist/`。
-推送到 `main` 后由 GitHub Actions 自动发布（`.github/workflows/`）。
-账号、密钥、一次性设置与排错见 [docs/DEPLOY.md](./docs/DEPLOY.md)。
+---
 
-## 核心机制（一页版）
+## 生产部署与防刷
 
-1. **一个 framework 批次 = 一次构建**：容器（`containers/vue.js`）与页面（`pages/*.js`）必须同批构建，
-   才能共享同一份框架实例（Vite 共享 chunk）；这是页面 CE 能继承容器 provide 的前提。
-2. **依赖二分**：runtime 自有（vue / vue-router / element-plus）在构建期进 bundle；
-   外层传入（request / t / token / state）运行时经 `services` 注入，**必须框架无关**。
-3. **唤一真相源**：core 的 `NavigationController`；agent `navigate()` 与页面 `router.push()` 都汇入它
-   （vue-router 桥的三个机制：路由表同步 / guard 前移 / `applying` 计数器防回环）。
-4. **隔离边界**：每个容器 WC 自己的 shadow root；业务页面用 `shadowRoot:false` 渲染在其中。
-   UI 库浮层 teleport 到 body 是已知泄漏点 → `lightDomStyles` 补一份光 DOM 样式。
-5. **props 走 property**：core 把 `params` + 声明 props + 直传 props 归一后下发，对象不能经 attribute。
-6. **一份清单、两条渲染面**：`wc.pages.json` → **一份** `manifest.json`（容器形状）。容器面（用法 A）读其中的
-   `containers` / `pages[].bundle`；宿主直连面（用法 B）只读页面目录，WC 资产由 core 归一化为空
-   （`forHostSurface`）。因此没有第二份清单、也没有第二次分析命令。
-7. **模式与回合边界**：`act` / `plan` / `auto`（默认，服务端判：显式 > 启发式 > 模型自判）。
-   复杂任务先 `propose_plan` 出计划卡 → 用户确认 → 分轮推进；信息不足时 `ask_user` 弹问题卡。
-   计划卡上的「修改计划」是**交互式增量修订**（`chat.send` 带 `revisePlanId` → `revise_plan`
-   按 `step.id` 合并，`planId` 不变、进度不丢、改完需重新确认）；想推倒重来才用「重新生成计划」。
-   三件事（计划确认 / 提问 / 进度交接）共用一套"收尾工具 + 下一次 `chat.send`"的回合边界，
-   因此单轮步数用尽**只是"暂停"**（可继续），不再是一条红色错误。详见
-   [PROJECT.md §6.10](./PROJECT.md) 与 [docs/agent-session.md §4.6 / §4.7](./docs/agent-session.md)。
+- 后端 `agent-server` 为无状态 Node.js / Docker 服务（提供 `/ws` 与 `/health`），内置连接数、单 IP 并发、分钟/天级频控、单会话轮数、单条消息字数与 `WS_ALLOWED_ORIGINS` 来源校验。
+- 仓库根目录提供 [deploy.sh](./deploy.sh)、[.env.deploy.example](./.env.deploy.example)、[deploy/nginx.conf.example](./deploy/nginx.conf.example) 与 [deploy/Caddyfile.example](./deploy/Caddyfile.example)。
+- 完整部署步骤、环境变量与排查见 [docs/DEPLOY.md](./docs/DEPLOY.md) 与在线站点的「工程手册 → 06 Agent 部署与防刷」。
 
-详细设计与踩坑记录见 [PROJECT.md](./PROJECT.md)；各包契约见各自 README。
+---
+
+## 更多文档
+
+- 架构设计与演进记录：[PROJECT.md](./PROJECT.md)
+- 会话与回合边界设计：[docs/agent-session.md](./docs/agent-session.md)
+- 部署指南：[docs/DEPLOY.md](./docs/DEPLOY.md)

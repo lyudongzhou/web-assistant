@@ -61,7 +61,13 @@
       @cancel-plan="emit('cancel-plan')"
       @step-done="emit('step-done', $event)"
     />
-    <AskCardView v-if="ask" :ask="ask" :disabled="loading" @answer="onAnswer" />
+    <AskCardView
+      v-if="ask"
+      :ask="ask"
+      :disabled="loading"
+      @answer="onAnswer"
+      @dismiss="emit('dismiss-ask')"
+    />
 
     <ModeSwitch v-if="showModeSwitch" :mode="mode" @change="emit('change-mode', $event)" />
 
@@ -173,6 +179,8 @@ const emit = defineEmits<{
   'step-done': [stepId: string]
   /** 问题卡选项被点：宿主把它转成一次带 questionId 的发送 */
   answer: [text: string, questionId: string]
+  /** 关闭已回答的问题卡 */
+  'dismiss-ask': []
   /** 模式切换（宿主把它记下来，下一轮随 send 带上） */
   'change-mode': [mode: AgentMode]
 }>()
@@ -284,7 +292,7 @@ watch(
   padding: 9px 12px;
   border: 1px solid var(--wa-border, rgba(15, 23, 42, 0.09));
   border-radius: var(--wa-radius-sm, 10px);
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--wa-surface, rgba(255, 255, 255, 0.85));
   color: var(--wa-text, #1e293b);
   cursor: pointer;
   text-align: left;
@@ -334,7 +342,7 @@ watch(
   gap: 8px;
   padding: 10px 14px 4px;
   border-top: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
-  background: rgba(255, 255, 255, 0.65);
+  background: var(--wa-input-bar-bg, rgba(255, 255, 255, 0.65));
 }
 .input {
   flex: 1;
@@ -342,7 +350,7 @@ watch(
   padding: 9px 12px;
   border: 1px solid var(--wa-border-strong, rgba(15, 23, 42, 0.14));
   border-radius: var(--wa-radius-sm, 10px);
-  background: #fff;
+  background: var(--wa-input-bg, #fff);
   color: var(--wa-text, #0f172a);
   font: inherit;
   font-size: 13px;
@@ -389,6 +397,6 @@ watch(
   padding: 2px 14px 8px;
   font-size: 11px;
   color: var(--wa-text-muted, #94a3b8);
-  background: rgba(255, 255, 255, 0.65);
+  background: var(--wa-input-bar-bg, rgba(255, 255, 255, 0.65));
 }
 </style>

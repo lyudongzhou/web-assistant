@@ -20,7 +20,17 @@
     </header>
 
     <el-table :data="filtered" border>
-      <el-table-column prop="name" label="商品名称" min-width="200" />
+      <el-table-column label="商品名称" min-width="240">
+        <template #default="{ row }">
+          <div class="prod-cell">
+            <img v-if="row.image" :src="row.image" :alt="row.name" class="prod-thumb" loading="lazy" />
+            <div class="prod-meta">
+              <span class="prod-name">{{ row.name }}</span>
+              <span v-if="row.discountTag" class="prod-tag">{{ row.discountTag }}</span>
+            </div>
+          </div>
+        </template>
+      </el-table-column>
       <el-table-column prop="sku" label="SKU" width="115" />
       <el-table-column prop="category" label="类目" width="105" />
       <el-table-column label="售价" width="95">
@@ -275,6 +285,46 @@ onMounted(() => reportSnapshot())
   font-family: var(--app-font-mono);
   font-weight: 600;
   color: var(--app-danger);
+}
+.prod-cell {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 2px 0;
+}
+.prod-thumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #f8fafc;
+  flex: 0 0 auto;
+  transition: transform 0.22s var(--app-ease), box-shadow 0.22s ease;
+}
+.prod-cell:hover .prod-thumb {
+  transform: scale(1.08);
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.16);
+}
+.prod-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.prod-name {
+  font-weight: 600;
+  color: var(--app-text);
+  line-height: 1.35;
+}
+.prod-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--app-primary);
+  font-size: 10.5px;
+  font-weight: 600;
 }
 .ai-banner {
   display: flex;

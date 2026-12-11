@@ -2,12 +2,17 @@
   <!-- @description Web-MCP 核心概念页：讲清什么是 Web-MCP、与传统后端 MCP 的差异、Shell+Stage+Overlay+AttentionFocus 四层架构、温和/颠覆双升级路径以及人机协同安全边界；支持 AI 按主题聚焦展示 -->
   <div class="concept-page">
     <header class="page-head">
-      <div class="head-meta">
-        <span class="eyebrow">01 · 核心概念</span>
-        <h1>什么是 Web-MCP？</h1>
-        <p class="lead">
-          把前端页面与业务浮层本身变成「带可视化界面的 MCP 工具」。对话负责理解意图、去噪聚焦与预填数据，真实 UI 负责直观核对与人工拍板。
-        </p>
+      <div class="head-hero-grid">
+        <div class="head-meta">
+          <span class="eyebrow">01 · 核心概念</span>
+          <h1>什么是 Web-MCP？</h1>
+          <p class="lead">
+            把前端页面与业务浮层本身变成「带可视化界面的 MCP 工具」。对话负责理解意图、去噪聚焦与预填数据，真实 UI 负责直观核对与人工拍板。
+          </p>
+        </div>
+        <div class="head-art" aria-hidden="true">
+          <img src="/images/orb-concept.jpg" alt="" class="head-art-img" />
+        </div>
       </div>
 
       <div class="topic-pills" role="tablist" aria-label="概念主题筛选">
@@ -264,6 +269,31 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.head-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.65fr);
+  align-items: center;
+  gap: 24px;
+}
+.head-art {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  box-shadow: 0 18px 40px -18px rgba(37, 99, 235, 0.24);
+  background: #eff6ff;
+  aspect-ratio: 16 / 9;
+}
+.head-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+@media (max-width: 760px) {
+  .head-hero-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .eyebrow {
   display: inline-block;

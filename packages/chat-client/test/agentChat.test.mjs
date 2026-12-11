@@ -203,3 +203,41 @@ test('跨轮：上一轮的步骤不会吃掉这一轮的文本（流式游标�
   assert.equal(chat.trace.value[0].settled, true)
 })
 
+test('问题卡：未回答时在 chat.done 后保留；回答后可手动关闭，且在本轮 chat.done 后自动收起', () => {
+  const socket = stubSocket()
+  const chat = makeChat(socket)
+
+  // 第 1 轮：服务端提问并结束本轮 → 未回答的问题卡必须保留
+  chat.send('帮我改价')
+  chat._handleServerMessage({
+    t: 'chat.ask',
+    questionId: 'q-1',
+    question: '要改哪个商品？',
+    options: ['耳机', '键盘'],
+    askedAt: 1,
+  })
+  chat._handleServerMessage({ t: 'chat.done', steps: 1 })
+  assert.equal(chat.ask.value?.message.questionId, 'q-1')
+  assert.equal(chat.ask.value?.answer, undefined)
+
+  // 第 2 轮：用户回答问题 → 回答中显示已回答，本轮 chat.done 后自动消失
+  chat.sendWith('耳机', { questionId: 'q-1' })
+  assert.equal(chat.ask.value?.answer, '耳机')
+  chat._handleServerMessage({ t: 'chat.text', delta: '已打开耳机改价弹窗', channel: 'text' })
+  chat._handleServerMessage({ t: 'chat.done', steps: 1 })
+  assert.equal(chat.ask.value, null)
+
+  // 若用户在回答进行中或出错后手动点关闭，也能立刻清掉
+  chat._handleServerMessage({
+    t: 'chat.ask',
+    questionId: 'q-2',
+    question: '确认折扣吗？',
+    options: ['确认'],
+    askedAt: 2,
+  })
+  chat.sendWith('确认', { questionId: 'q-2' })
+  assert.equal(chat.ask.value?.answer, '确认')
+  chat.dismissAsk()
+  assert.equal(chat.ask.value, null)
+})
+

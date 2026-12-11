@@ -53,6 +53,7 @@
         @cancel-plan="cancelPlan()"
         @step-done="onStepDone"
         @answer="onAnswer"
+        @dismiss-ask="dismissAsk()"
         @change-mode="onModeChange"
       />
 
@@ -162,6 +163,7 @@ const {
   revisePlan,
   replan,
   cancelPlan,
+  dismissAsk,
   mode,
   plan,
   ask,

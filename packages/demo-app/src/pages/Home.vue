@@ -1,76 +1,108 @@
 <template>
-  <!-- @description 首页极简意图空间：无传统导航菜单，中央输入框直连 AI 助手，周围悬浮飘动概念/用法/实战三大主题泡泡与直达快捷泡泡（内置人性化滚动字幕，点击零等待直达） -->
+  <!-- @description 首页极简意图空间：交互式 Canvas 粒子流光背景 + 中央 AI 意图输入框 + 3D 空间光感主题卡片与快捷直达胶囊 -->
   <section class="intent-space">
-    <!-- 背景柔和光晕 -->
-    <div class="ambient-glow g1" aria-hidden="true"></div>
-    <div class="ambient-glow g2" aria-hidden="true"></div>
-
-    <!-- 中央核心区：极简标语 + 意图输入框 -->
+    <!-- 中央核心区：极简标语 + 流光意图输入框 -->
     <div class="center-stage">
       <div class="brand-pill">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>WebAssistant · 前端 Web-MCP 工作台</span>
+        <span>WebAssistant · 前端组件级 MCP 运行时</span>
+        <span class="pill-divider" aria-hidden="true"></span>
+        <span class="pill-ver">Web-MCP</span>
       </div>
 
-      <h1 class="headline">把你的 Web 页面，变成带 UI 的 MCP</h1>
+      <h1 class="headline">
+        让整个 Web 应用，成为<span class="headline-accent">带 UI 的 MCP</span>
+      </h1>
       <p class="subtitle">
-        没有传统菜单栏。你可以直接在下方输入想问的问题或想做的事，也可以点击漂浮的泡泡<strong>零等待直达</strong>。
+        告别只会吐文字与裸 JSON 的聊天机器人。将现有路由、表单与浮层直接暴露为前端 MCP 工具——<strong>AI 负责跨页调度、按需去噪与精准预填</strong>，人类在真实界面里直观核对、一键拍板。
       </p>
 
-      <form class="composer" @submit.prevent="submitPrompt">
-        <input
-          v-model="draft"
-          class="composer-input"
-          type="text"
-          :placeholder="activePlaceholder"
-          aria-label="告诉 WebAssistant 你想了解什么或做什么"
-        />
-        <button class="composer-btn" type="submit" :disabled="!draft.trim()">
-          <span>发给 AI</span>
-          <span aria-hidden="true">→</span>
-        </button>
-      </form>
+      <div class="composer-shell">
+        <form class="composer" @submit.prevent="submitPrompt">
+          <span class="composer-spark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2.5L14.6 9.4L21.5 12L14.6 14.6L12 21.5L9.4 14.6L2.5 12L9.4 9.4L12 2.5Z"
+                fill="url(#wa-spark-grad)"
+              />
+              <defs>
+                <linearGradient id="wa-spark-grad" x1="2.5" y1="2.5" x2="21.5" y2="21.5">
+                  <stop stop-color="#2563eb" />
+                  <stop offset="0.55" stop-color="#06b6d4" />
+                  <stop offset="1" stop-color="#6366f1" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <input
+            v-model="draft"
+            class="composer-input"
+            type="text"
+            :placeholder="activePlaceholder"
+            aria-label="告诉 WebAssistant 你想了解什么或做什么"
+          />
+          <button class="composer-btn" type="submit" :disabled="!draft.trim()">
+            <span>发给 AI</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+        </form>
+      </div>
     </div>
 
-    <!-- 三大悬浮主题泡泡（带人性化滚动字幕，点击零等待直达） -->
-    <div class="orb-stage" aria-label="三大核心入口泡泡">
+    <!-- 三大 3D 空间悬浮主题卡片（定制 3D 玻璃视觉 + 鼠标聚光灯 + 微倾斜视差 + 滚动字幕） -->
+    <div class="orb-stage" aria-label="三大核心入口卡片">
       <button
         v-for="(orb, idx) in PRIMARY_ORBS"
         :key="orb.id"
         type="button"
         class="orb-card"
         :class="[orb.theme, `float-${idx + 1}`]"
+        @pointermove="onCardMove($event, orb.id)"
+        @pointerleave="onCardLeave(orb.id)"
+        :style="cardStyles[orb.id]"
         @click="goRoute(orb.to)"
       >
-        <div class="orb-top">
-          <span class="orb-step">{{ orb.step }}</span>
-          <span class="orb-chip">{{ orb.chip }}</span>
+        <div class="card-spotlight" aria-hidden="true"></div>
+
+        <!-- 定制 3D 玻璃材质视觉画框 -->
+        <div class="orb-visual">
+          <img :src="orb.image" :alt="orb.title" class="orb-img" loading="eager" />
+          <div class="orb-visual-overlay" aria-hidden="true"></div>
+          <div class="orb-badges">
+            <span class="orb-step">{{ orb.step }}</span>
+            <span class="orb-chip">{{ orb.chip }}</span>
+          </div>
         </div>
 
-        <h2 class="orb-title">{{ orb.title }}</h2>
-        <p class="orb-desc">{{ orb.desc }}</p>
+        <div class="orb-body">
+          <h2 class="orb-title">{{ orb.title }}</h2>
+          <p class="orb-desc">{{ orb.desc }}</p>
 
-        <!-- 人性化滚动字幕 -->
-        <div class="ticker" aria-live="off">
-          <Transition name="ticker-slide" mode="out-in">
-            <span :key="`${orb.id}-${tickerIndex % orb.lines.length}`" class="ticker-line">
-              {{ orb.lines[tickerIndex % orb.lines.length] }}
-            </span>
-          </Transition>
+          <!-- 人性化滚动字幕 -->
+          <div class="ticker" aria-live="off">
+            <Transition name="ticker-slide" mode="out-in">
+              <span :key="`${orb.id}-${tickerIndex % orb.lines.length}`" class="ticker-line">
+                {{ orb.lines[tickerIndex % orb.lines.length] }}
+              </span>
+            </Transition>
+          </div>
+
+          <div class="orb-footer">
+            <span class="orb-enter">{{ orb.cta }}</span>
+            <span class="orb-arrow" aria-hidden="true">→</span>
+          </div>
         </div>
-
-        <span class="orb-enter">{{ orb.cta }} →</span>
       </button>
     </div>
 
-    <!-- 底部轻盈悬浮快捷小泡泡（直达高频子章节，零等待） -->
-    <div class="mini-orbs" aria-label="高频直达快捷泡泡">
+    <!-- 底部轻盈悬浮快捷小胶囊（直达高频子章节，零等待） -->
+    <div class="mini-orbs" aria-label="高频直达快捷入口">
       <button
         v-for="(mini, idx) in QUICK_ORBS"
         :key="mini.label"
         type="button"
         class="mini-orb"
-        :style="{ animationDelay: `${idx * 0.45}s` }"
+        :style="{ animationDelay: `${idx * 0.4}s` }"
         @click="goRoute(mini.to)"
       >
         <span class="mini-dot" :class="mini.tone" aria-hidden="true"></span>
@@ -81,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { triggerAssistantPrompt } from '../utils/assistantTrigger'
 import {
@@ -99,6 +131,7 @@ interface PrimaryOrb {
   step: string
   chip: string
   theme: 'concept' | 'usage' | 'playground'
+  image: string
   title: string
   desc: string
   lines: string[]
@@ -110,12 +143,37 @@ const router = useRouter()
 const draft = ref('')
 const tickerIndex = ref(0)
 
+const cardStyles = reactive<Record<string, Record<string, string>>>({})
+
+function onCardMove(e: PointerEvent, id: string): void {
+  const el = e.currentTarget as HTMLElement | null
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const px = (e.clientX - rect.left) / rect.width
+  const py = (e.clientY - rect.top) / rect.height
+  const rx = (0.5 - py) * 7
+  const ry = (px - 0.5) * 8
+  cardStyles[id] = {
+    '--mx': `${(px * 100).toFixed(1)}%`,
+    '--my': `${(py * 100).toFixed(1)}%`,
+    '--spot-opacity': '1',
+    transform: `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-6px) scale(1.012)`,
+  }
+}
+
+function onCardLeave(id: string): void {
+  cardStyles[id] = {
+    '--spot-opacity': '0',
+    transform: '',
+  }
+}
+
 const PLACEHOLDERS = [
-  '你可以问我：什么是 Web-MCP，和传统后端 MCP 有什么区别？',
-  '你可以问我：老项目怎么零重构接入，要装哪些包？',
-  '你可以问我：Agent Server 怎么部署和做公网防刷？',
-  '你可以让我：打开经营总览只看差评预警和库存告急',
-  '你可以让我：原地建一个满 300 减 50 的耳机大促活动',
+  '试试直接指挥 AI：打开经营总览，只保留差评预警和库存告急',
+  '试试跨页预填：建一个周末满 300 减 50 的耳机大促活动，预算 5 万',
+  '试试并发多浮层：在旁边同时开两个改价补货浮层，降噪耳机补到 500 件',
+  '问架构：Web-MCP 和传统后端 MCP 的本质区别是什么？',
+  '问工程：老项目如何 4 步零侵入接入，怎么定制 Dock 与浮层样式？',
 ]
 
 const activePlaceholder = computed(() => PLACEHOLDERS[tickerIndex.value % PLACEHOLDERS.length])
@@ -123,47 +181,50 @@ const activePlaceholder = computed(() => PLACEHOLDERS[tickerIndex.value % PLACEH
 const PRIMARY_ORBS: PrimaryOrb[] = [
   {
     id: 'concept',
-    step: '01 · 概念泡泡',
-    chip: '1 分钟看懂',
+    step: '01 · 架构范式',
+    chip: '核心理念',
     theme: 'concept',
-    title: '什么是 Web-MCP？',
-    desc: '前端组件即工具：四层运行时架构、双升级路径与人机安全边界。',
+    image: '/images/orb-concept.jpg',
+    title: '为什么是 Web-MCP？',
+    desc: '从纯文本工具调用到「UI 即工具」：四层前端运行时模型、双升级路径与人机安全边界。',
     lines: [
-      '💬 你可以问我：Web-MCP 和传统 MCP 有啥区别？',
-      '💬 你可以问我：Shell + Stage + Overlay 怎么协作？',
-      '💬 你可以问我：多浮层并发时注意力焦点怎么工作？',
+      '💬 Web-MCP 和传统后端 MCP 的本质差异在哪？',
+      '💬 Shell + Stage + Overlay 四层运行时如何协同？',
+      '💬 多浮层并发操作时，双向注意力焦点怎么工作？',
     ],
-    cta: '进入概念全景',
+    cta: '探索架构全景',
     to: { name: 'ConceptStudio' },
   },
   {
     id: 'usage',
-    step: '02 · 用法泡泡',
-    chip: '完整工程手册',
+    step: '02 · 工程手册',
+    chip: '接入与扩展',
     theme: 'usage',
-    title: '怎么接入与部署？',
-    desc: '包安装、老项目 4 步改造、新项目规范、Manifest v2、分析器与部署防刷。',
+    image: '/images/orb-usage.jpg',
+    title: '接入、定制与生产部署',
+    desc: '老项目 4 步零重构接入、Manifest v2 自动分析、主题/无头深度定制与公网防刷部署。',
     lines: [
-      '💬 你可以问我：老项目怎么不拆弹窗 4 步零侵入接入？',
-      '💬 你可以问我：wc-analyze 怎么自动生成 manifest？',
-      '💬 你可以问我：Agent Server 怎么配 Nginx 和防刷限流？',
+      '💬 老项目不拆原有弹窗，如何 4 步零侵入上线？',
+      '💬 如何改 Dock / 浮层皮肤，或用无头 Hook 重写 UI？',
+      '💬 Agent Server 如何配合 Nginx 做公网限流防刷？',
     ],
-    cta: '打开用法指南',
+    cta: '阅读工程手册',
     to: { name: 'UsageDocs' },
   },
   {
     id: 'playground',
-    step: '03 · 实战泡泡',
-    chip: '真实可交互',
+    step: '03 · 实战沙盒',
+    chip: '双形态可交互',
     theme: 'playground',
-    title: '在线实战工作台',
-    desc: '进入「星河数码店铺后台」，亲手对比温和升级（原生弹窗）与颠覆升级（多浮层）。',
+    image: '/images/orb-playground.jpg',
+    title: '双形态在线演练台',
+    desc: '在真实业务工作台里，实时对比「老项目温和升级（原生弹窗）」与「无菜单多浮层颠覆形态」。',
     lines: [
-      '✨ 你可以让我：只看差评预警和库存告急，藏起其他模块',
-      '✨ 你可以让我：在旁边同时开两个改价补货浮层',
-      '✨ 你可以让我：跨页弹开原生抽屉填满 12 项大促配置',
+      '✨ 一句话动态去噪：只看差评预警和库存告急',
+      '✨ 不切走主舞台，并排弹开多个子 MCP 任务浮层',
+      '✨ 跨页调度原生抽屉，自动算好并预填 12 项大促配置',
     ],
-    cta: '进入实战演练',
+    cta: '启动在线沙盒',
     to: { name: 'PlaygroundHub' },
   },
 ]
@@ -174,6 +235,7 @@ const QUICK_ORBS: { label: string; tone: 'blue' | 'teal' | 'amber'; to: RouteLoc
   { label: '老项目改造 4 步', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'legacy' } } },
   { label: 'Manifest v2 结构', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
   { label: 'Agent 部署与防刷', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'deploy' } } },
+  { label: '样式定制与无头扩展', tone: 'blue', to: { name: 'UsageDocs', query: { section: 'customize' } } },
   { label: '直接体验颠覆多浮层', tone: 'amber', to: { name: 'PlaygroundHub', query: { mode: 'disruptive' } } },
   { label: '直接体验温和原生弹窗', tone: 'amber', to: { name: 'PlaygroundHub', query: { mode: 'gentle' } } },
 ]
@@ -219,105 +281,170 @@ defineExpose({
 <style scoped>
 .intent-space {
   position: relative;
-  min-height: calc(100vh - 110px);
-  max-width: 1100px;
+  min-height: calc(100vh - 104px);
+  max-width: 1140px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 34px;
-  padding: 18px 0 36px;
+  gap: 32px;
+  padding: 14px 0 42px;
 }
-.ambient-glow {
-  position: fixed;
-  pointer-events: none;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.42;
-  z-index: 0;
-}
-.ambient-glow.g1 {
-  width: 420px;
-  height: 420px;
-  top: 8%;
-  left: 10%;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.24), transparent 70%);
-}
-.ambient-glow.g2 {
-  width: 380px;
-  height: 380px;
-  bottom: 8%;
-  right: 12%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.2), transparent 70%);
-}
+
 .center-stage {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 720px;
+  max-width: 760px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
+
 .brand-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 13px;
+  padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid var(--app-border);
-  box-shadow: var(--app-shadow-xs);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  box-shadow: 0 4px 16px -6px rgba(37, 99, 235, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   font-size: 12px;
   font-weight: 600;
   color: var(--app-text-secondary);
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
+
 .pulse-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--app-primary);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
+  animation: pulse-ring 2.4s ease-in-out infinite;
 }
+
+@keyframes pulse-ring {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(6, 182, 212, 0.08);
+  }
+}
+
+.pill-divider {
+  width: 1px;
+  height: 11px;
+  background: rgba(15, 23, 42, 0.14);
+}
+
+.pill-ver {
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+
 .headline {
   margin: 0;
-  font-size: clamp(30px, 4.5vw, 44px);
-  font-weight: 780;
+  font-size: clamp(32px, 4.8vw, 48px);
+  font-weight: 800;
   letter-spacing: -0.04em;
-  line-height: 1.16;
+  line-height: 1.15;
   color: var(--app-text);
 }
-.subtitle {
-  margin: 14px 0 0;
-  font-size: 14.5px;
-  line-height: 1.7;
-  color: var(--app-text-secondary);
+
+.headline-accent {
+  background: linear-gradient(120deg, #2563eb 0%, #0891b2 45%, #4f46e5 85%, #2563eb 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 7s linear infinite;
 }
+
+@keyframes text-shimmer {
+  to {
+    background-position: 220% center;
+  }
+}
+
+.subtitle {
+  margin: 16px 0 0;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--app-text-secondary);
+  max-width: 680px;
+}
+
 .subtitle strong {
   color: var(--app-text);
-  font-weight: 600;
+  font-weight: 650;
 }
+
+/* 流光边框命令输入框 */
+.composer-shell {
+  position: relative;
+  margin-top: 26px;
+  width: 100%;
+  padding: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    120deg,
+    rgba(37, 99, 235, 0.28),
+    rgba(6, 182, 212, 0.24),
+    rgba(99, 102, 241, 0.22),
+    rgba(37, 99, 235, 0.28)
+  );
+  background-size: 200% 200%;
+  box-shadow:
+    0 22px 48px -18px rgba(37, 99, 235, 0.22),
+    0 4px 14px -4px rgba(15, 23, 42, 0.08);
+  transition: transform 0.22s var(--app-ease), box-shadow 0.22s ease;
+  animation: border-flow 6s ease infinite;
+}
+
+.composer-shell:focus-within {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 4px rgba(37, 99, 235, 0.14),
+    0 26px 56px -16px rgba(37, 99, 235, 0.3);
+}
+
+@keyframes border-flow {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
 .composer {
-  margin-top: 24px;
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 7px 7px 20px;
+  gap: 10px;
+  padding: 7px 7px 7px 18px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(20px);
-  border: 1px solid var(--app-border-strong);
-  box-shadow: 0 18px 42px -16px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px) saturate(180%);
 }
-.composer:focus-within {
-  border-color: var(--app-primary);
-  box-shadow: 0 0 0 4px var(--app-primary-ring), 0 20px 44px -16px rgba(37, 99, 235, 0.22);
+
+.composer-spark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  opacity: 0.9;
 }
+
 .composer-input {
   flex: 1;
   min-width: 0;
@@ -328,144 +455,261 @@ defineExpose({
   font-size: 14.5px;
   color: var(--app-text);
 }
+
 .composer-input::placeholder {
   color: var(--app-text-muted);
 }
+
 .composer-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 11px 20px;
+  padding: 11px 22px;
   border: 0;
   border-radius: 999px;
-  background: #0f172a;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
   color: #fff;
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.16s var(--app-ease), background 0.16s ease, opacity 0.16s ease;
+  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.45);
+  transition: transform 0.18s var(--app-ease), background 0.18s ease, box-shadow 0.18s ease, opacity 0.16s ease;
 }
+
 .composer-btn:hover:not(:disabled) {
-  background: var(--app-primary);
+  background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
   transform: translateY(-1px);
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.48);
 }
+
+.composer-btn:hover:not(:disabled) .btn-arrow {
+  transform: translateX(2px);
+}
+
+.btn-arrow {
+  transition: transform 0.18s var(--app-ease);
+}
+
 .composer-btn:disabled {
-  opacity: 0.35;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
-/* 三大悬浮主题泡泡 */
+/* 三大 3D 空间主题卡片 */
 .orb-stage {
   position: relative;
   z-index: 1;
   width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 20px;
 }
+
 .orb-card {
+  --mx: 50%;
+  --my: 50%;
+  --spot-opacity: 0;
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 22px 22px 20px;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
   border-radius: 24px;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(22px) saturate(160%);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(22px) saturate(170%);
   color: var(--app-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 14px 36px -18px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: transform 0.26s var(--app-ease), border-color 0.2s ease, box-shadow 0.26s ease;
+  box-shadow:
+    0 18px 42px -20px rgba(15, 23, 42, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: transform 0.24s var(--app-ease), border-color 0.22s ease, box-shadow 0.26s ease;
+  will-change: transform;
 }
-.orb-card.concept {
-  background: linear-gradient(155deg, rgba(239, 246, 255, 0.92), rgba(255, 255, 255, 0.9));
+
+.card-spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: var(--spot-opacity);
+  background: radial-gradient(
+    320px circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.55),
+    transparent 65%
+  );
+  transition: opacity 0.24s ease;
 }
-.orb-card.usage {
-  background: linear-gradient(155deg, rgba(236, 253, 245, 0.9), rgba(255, 255, 255, 0.92));
-}
-.orb-card.playground {
-  background: linear-gradient(155deg, rgba(255, 247, 237, 0.92), rgba(255, 255, 255, 0.92));
-}
+
 .float-1 {
-  animation: orb-float 6.8s ease-in-out infinite;
+  animation: orb-float 7.2s ease-in-out infinite;
 }
 .float-2 {
-  animation: orb-float 7.6s ease-in-out infinite -2.1s;
+  animation: orb-float 8s ease-in-out infinite -2.4s;
 }
 .float-3 {
-  animation: orb-float 6.4s ease-in-out infinite -4.2s;
+  animation: orb-float 6.8s ease-in-out infinite -4.6s;
 }
+
 .orb-card:hover {
   animation-play-state: paused;
-  transform: translateY(-6px) scale(1.012);
-  border-color: rgba(37, 99, 235, 0.36);
-  box-shadow: 0 24px 48px -18px rgba(37, 99, 235, 0.22);
+  border-color: rgba(37, 99, 235, 0.32);
+  box-shadow:
+    0 28px 56px -20px rgba(37, 99, 235, 0.22),
+    0 6px 18px -6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
+
+.orb-card.usage:hover {
+  border-color: rgba(5, 150, 105, 0.34);
+  box-shadow:
+    0 28px 56px -20px rgba(5, 150, 105, 0.2),
+    0 6px 18px -6px rgba(15, 23, 42, 0.08);
+}
+
+.orb-card.playground:hover {
+  border-color: rgba(217, 119, 6, 0.36);
+  box-shadow:
+    0 28px 56px -20px rgba(217, 119, 6, 0.22),
+    0 6px 18px -6px rgba(15, 23, 42, 0.08);
+}
+
 @keyframes orb-float {
   0%, 100% {
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-7px);
+    transform: translateY(-6px);
   }
 }
-.orb-top {
+
+.orb-visual {
+  position: relative;
   width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: linear-gradient(145deg, #eff6ff, #f8fafc);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+.orb-card.usage .orb-visual {
+  background: linear-gradient(145deg, #ecfdf5, #f8fafc);
+}
+
+.orb-card.playground .orb-visual {
+  background: linear-gradient(145deg, #fff7ed, #f8fafc);
+}
+
+.orb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s var(--app-ease);
+}
+
+.orb-card:hover .orb-img {
+  transform: scale(1.06);
+}
+
+.orb-visual-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0) 58%,
+    rgba(255, 255, 255, 0.65) 100%
+  );
+  pointer-events: none;
+}
+
+.orb-badges {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  z-index: 1;
 }
+
 .orb-step {
-  font-size: 11.5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  font-size: 11px;
   font-weight: 700;
   color: var(--app-primary);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
+
 .orb-card.usage .orb-step {
   color: #059669;
 }
+
 .orb-card.playground .orb-step {
   color: #d97706;
 }
+
 .orb-chip {
-  padding: 2px 9px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.055);
-  color: var(--app-text-secondary);
-  font-size: 11px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 10.5px;
   font-weight: 600;
 }
+
+.orb-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px 18px;
+}
+
 .orb-title {
-  margin: 2px 0 0;
+  margin: 0;
   font-size: 18px;
-  font-weight: 720;
+  font-weight: 740;
   letter-spacing: -0.02em;
   color: var(--app-text);
 }
+
 .orb-desc {
   margin: 0;
   font-size: 12.8px;
   line-height: 1.62;
   color: var(--app-text-secondary);
 }
+
 .ticker {
   width: 100%;
   min-height: 44px;
-  margin-top: 4px;
-  padding: 9px 12px;
+  margin-top: 2px;
+  padding: 8px 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  background: rgba(248, 250, 252, 0.85);
+  border: 1px solid rgba(15, 23, 42, 0.06);
   display: flex;
   align-items: center;
   overflow: hidden;
 }
+
 .ticker-line {
   display: block;
   font-size: 12px;
@@ -473,34 +717,78 @@ defineExpose({
   color: #334155;
   font-weight: 500;
 }
+
 .ticker-slide-enter-active,
 .ticker-slide-leave-active {
   transition: opacity 0.32s ease, transform 0.32s ease;
 }
+
 .ticker-slide-enter-from {
   opacity: 0;
   transform: translateY(8px);
 }
+
 .ticker-slide-leave-to {
   opacity: 0;
   transform: translateY(-8px);
 }
-.orb-enter {
+
+.orb-footer {
   margin-top: auto;
   padding-top: 4px;
-  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.8px;
   font-weight: 650;
   color: var(--app-text);
-  opacity: 0.78;
-  transition: opacity 0.16s ease, transform 0.16s var(--app-ease), color 0.16s ease;
 }
+
+.orb-enter {
+  opacity: 0.82;
+  transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.orb-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--app-text);
+  transition: transform 0.2s var(--app-ease), background 0.2s ease, color 0.2s ease;
+}
+
 .orb-card:hover .orb-enter {
   opacity: 1;
   color: var(--app-primary);
-  transform: translateX(3px);
 }
 
-/* 底部高频直达小泡泡 */
+.orb-card.usage:hover .orb-enter {
+  color: #059669;
+}
+
+.orb-card.playground:hover .orb-enter {
+  color: #d97706;
+}
+
+.orb-card:hover .orb-arrow {
+  transform: translateX(3px);
+  background: var(--app-primary);
+  color: #fff;
+}
+
+.orb-card.usage:hover .orb-arrow {
+  background: #059669;
+}
+
+.orb-card.playground:hover .orb-arrow {
+  background: #d97706;
+}
+
+/* 底部高频直达小胶囊 */
 .mini-orbs {
   position: relative;
   z-index: 1;
@@ -510,30 +798,35 @@ defineExpose({
   gap: 10px;
   flex-wrap: wrap;
 }
+
 .mini-orb {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 14px;
+  padding: 7px 15px;
   border-radius: 999px;
-  border: 1px solid var(--app-border);
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(14px);
   color: var(--app-text-secondary);
   font: inherit;
   font-size: 12.2px;
-  font-weight: 550;
+  font-weight: 560;
   cursor: pointer;
-  box-shadow: var(--app-shadow-xs);
-  animation: mini-bob 5.4s ease-in-out infinite;
-  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  animation: mini-bob 5.6s ease-in-out infinite;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s var(--app-ease), box-shadow 0.18s ease, background 0.18s ease;
 }
+
 .mini-orb:hover {
   animation-play-state: paused;
+  background: rgba(255, 255, 255, 0.96);
   border-color: rgba(37, 99, 235, 0.36);
   color: var(--app-primary);
   transform: translateY(-2px);
+  box-shadow: 0 10px 22px -8px rgba(37, 99, 235, 0.24);
 }
+
 @keyframes mini-bob {
   0%, 100% {
     transform: translateY(0);
@@ -542,21 +835,29 @@ defineExpose({
     transform: translateY(-3px);
   }
 }
+
 .mini-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
 }
+
 .mini-dot.blue {
   background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
+
 .mini-dot.teal {
   background: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
 }
+
 .mini-dot.amber {
   background: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15);
 }
-@media (max-width: 900px) {
+
+@media (max-width: 920px) {
   .orb-stage {
     grid-template-columns: 1fr;
   }
@@ -566,11 +867,15 @@ defineExpose({
     animation: none;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .float-1,
   .float-2,
   .float-3,
-  .mini-orb {
+  .mini-orb,
+  .pulse-dot,
+  .headline-accent,
+  .composer-shell {
     animation: none;
   }
 }

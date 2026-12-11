@@ -12,6 +12,8 @@ import {
   beginPlanRevision,
   beginStepCompletion,
   cancelPlanRevision,
+  clearAnsweredAsk,
+  clearAskCard,
   createTurnState,
   describeMode,
   describeStepStatus,
@@ -121,6 +123,20 @@ test('applyAsk：新问题覆盖旧问题（一次只问一个）', () => {
   assert.equal(state.ask?.message.questionId, 'q-2')
   assert.equal(state.ask?.answer, undefined)
   assert.equal(pendingQuestionId(state), 'q-2')
+})
+
+test('clearAskCard / clearAnsweredAsk：已回答的问题卡可主动关闭，也会在新回合/结束时自动清掉；未回答的保留', () => {
+  const pending = applyAsk(createTurnState(), askMsg())
+  // 未回答时 clearAnsweredAsk 不动
+  assert.equal(clearAnsweredAsk(pending), pending)
+  // 主动关闭可清掉
+  assert.equal(clearAskCard(pending).ask, null)
+
+  // 已回答后 clearAnsweredAsk 清掉
+  const answered = answerAskCard(pending, '张三', 'q-1')
+  assert.equal(answered.ask?.answer, '张三')
+  assert.equal(clearAnsweredAsk(answered).ask, null)
+  assert.equal(clearAskCard(answered).ask, null)
 })
 
 test('MODE_OPTIONS：三档齐全且含 auto（交给服务端判定）', () => {

@@ -3,8 +3,19 @@
        点选项即回答（chat.send 带 questionId）；也可以直接在输入框里打字 —— 两条路等价。 -->
   <div class="ask-card" :class="{ answered }">
     <div class="question">
-      <span class="badge">{{ answered ? '已回答' : '需要你确认' }}</span>
-      {{ ask.message.question }}
+      <div class="question-text">
+        <span class="badge">{{ answered ? '已回答' : '需要你确认' }}</span>
+        {{ ask.message.question }}
+      </div>
+      <button
+        v-if="answered"
+        class="dismiss"
+        type="button"
+        title="关闭已回答的问题卡"
+        @click="emit('dismiss')"
+      >
+        ×
+      </button>
     </div>
     <div v-if="!answered" class="options">
       <button
@@ -36,6 +47,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'answer', text: string, questionId: string): void
+  (e: 'dismiss'): void
 }>()
 
 const answered = computed(() => props.ask.answer !== undefined)
@@ -57,8 +69,32 @@ const answered = computed(() => props.ask.answer !== undefined)
   opacity: 0.92;
 }
 .question {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 600;
   color: var(--wa-text-strong, #374151);
+}
+.question-text {
+  flex: 1;
+  min-width: 0;
+}
+.dismiss {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--wa-text-muted, #94a3b8);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dismiss:hover {
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--wa-text-strong, #0f172a);
 }
 .badge {
   margin-right: 6px;

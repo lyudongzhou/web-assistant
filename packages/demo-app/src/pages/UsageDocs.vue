@@ -25,7 +25,7 @@
 
       <div class="toc-foot">
         <button v-if="focusedSection !== 'all'" type="button" class="toc-reset" @click="resetView()">
-          显示全部 7 个章节
+          显示全部 {{ SECTIONS.length }} 个章节
         </button>
         <RouterLink class="toc-go" :to="{ name: 'PlaygroundHub' }">去实战工作台试一试 →</RouterLink>
       </div>
@@ -348,6 +348,78 @@
         </div>
       </section>
 
+      <!-- 8. 样式定制与无头扩展 -->
+      <section v-if="showSection('customize')" id="sec-customize" class="doc-card">
+        <div class="sec-head">
+          <span class="sec-num">08</span>
+          <div>
+            <h2>样式定制与无头扩展（Dock 与浮层）</h2>
+            <p>
+              无论是想让助手窗口贴合你的企业品牌色，还是用 Ant Design / Tailwind 重写气泡与浮层，都按「换肤 → 插槽 → 无头重写」三层渐进开放。
+            </p>
+          </div>
+        </div>
+
+        <div class="focus-banner">
+          <span class="focus-tag">实时体验</span>
+          <span>点击右侧按钮立刻切换 Dock（<code>--wa-*</code>）与浮层（<code>--ov-*</code>）主题、圆角与宽度，并一键复制 CSS。</span>
+          <button type="button" class="focus-reset" @click="openThemeCustomizer()">🎨 打开外观定制面板 →</button>
+        </div>
+
+        <div class="pipeline">
+          <div class="pipe-step">
+            <span class="pipe-k">L1 · CSS Design Tokens</span>
+            <p>覆写 <code>--wa-primary</code>、<code>--wa-panel-bg</code>、<code>--wa-head-bg</code>、<code>--wa-radius-lg</code>、<code>--wa-dock-width</code> 等变量即可 1 分钟零代码换肤。</p>
+          </div>
+          <div class="pipe-step">
+            <span class="pipe-k">L2 · Props &amp; Slots</span>
+            <p>通过 <code>layout="dock | sidebar"</code>、<code>placement</code> 切换停靠形态，通过 <code>#focus</code> / <code>#status</code> 插槽嵌入宿主业务条。</p>
+          </div>
+          <div class="pipe-step">
+            <span class="pipe-k">L3 · Headless Hook</span>
+            <p>直接调 <code>useWebAssistant()</code> + 独立子组件，把 AI 放进 Cmd+K 命令面板、顶部搜索框或完全自定义气泡。</p>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>① L1 覆写 CSS Token（Dock + 浮层联动换肤）</span>
+            <button type="button" class="copy-btn" @click="copyCode('custom-tokens', CODE.customTokens)">
+              {{ copiedKey === 'custom-tokens' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.customTokens }}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>② L3 无头模式：用 useWebAssistant() 自己画 UI（零绑定内置 Dock）</span>
+            <button type="button" class="copy-btn" @click="copyCode('custom-headless', CODE.customHeadless)">
+              {{ copiedKey === 'custom-headless' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.customHeadless }}</code></pre>
+        </div>
+
+        <div class="step-box">
+          <strong>③ 改浮层样式 &amp; 插件化扩展新浮层（Overlay）</strong>
+          <p>
+            子 MCP 浮层（<code>OverlayHost.vue</code>）本身就是宿主业务组件，框架只约定状态上报协议，不锁死任何 UI 库。
+            你可以直接覆写 <code>--ov-*</code> 皮肤变量，或调用 <code>registerOverlayRenderer(kind, Component)</code> 无侵入注册新的业务浮层类型：
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>插件化注册自定义子 MCP 浮层渲染器（overlayRegistry.ts）</span>
+            <button type="button" class="copy-btn" @click="copyCode('custom-overlay', CODE.customOverlay)">
+              {{ copiedKey === 'custom-overlay' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.customOverlay }}</code></pre>
+        </div>
+      </section>
+
       <footer class="next-bar">
         <div>
           <strong>文档看完了？</strong>
@@ -362,6 +434,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { openThemeCustomizer } from '../stores/themeStore'
 
 export type DocSectionId =
   | 'all'
@@ -372,6 +445,7 @@ export type DocSectionId =
   | 'analyzer'
   | 'deploy'
   | 'troubleshoot'
+  | 'customize'
 
 const SECTIONS: { id: Exclude<DocSectionId, 'all'>; num: string; title: string }[] = [
   { id: 'packages', num: '01', title: '包生态与安装' },
@@ -381,6 +455,7 @@ const SECTIONS: { id: Exclude<DocSectionId, 'all'>; num: string; title: string }
   { id: 'analyzer', num: '05', title: '自动化分析工具' },
   { id: 'deploy', num: '06', title: 'Agent 部署与防刷' },
   { id: 'troubleshoot', num: '07', title: '检查清单与排查' },
+  { id: 'customize', num: '08', title: '样式定制与扩展' },
 ]
 
 const CODE = {
@@ -390,6 +465,36 @@ pnpm add -D @webassistant/analyzer
 
 # 克隆仓库本地启动后端 Agent Server（或使用 Docker 镜像）
 pnpm --filter agent-server dev`,
+
+  customTokens: `:root {
+  /* 1. 定制 Dock（<HostAssistantDock> 消费 --wa-*） */
+  --wa-primary: #38bdf8;
+  --wa-panel-bg: rgba(15, 23, 42, 0.94);
+  --wa-head-bg: rgba(30, 41, 59, 0.85);
+  --wa-text: #f1f5f9;
+  --wa-radius-lg: 20px;
+  --wa-dock-width: 440px;
+
+  /* 2. 定制浮层（OverlayHost 消费 --ov-*） */
+  --ov-bg: rgba(15, 23, 42, 0.94);
+  --ov-focus-border: #38bdf8;
+  --ov-radius: 16px;
+}`,
+
+  customHeadless: `import { useWebAssistant } from '@webassistant/chat-client'
+
+// 不使用内置 Dock，完全用你自己的 UI（例如 Cmd+K 面板或自定义侧栏）
+const { messages, loading, plan, ask, send, confirmPlan, dismissAsk } = useWebAssistant({
+  wsBase: '/ws',
+  createRuntime,
+  services,
+})`,
+
+  customOverlay: `import { registerOverlayRenderer } from './mcp/overlayRegistry'
+import MyCustomAuditCard from './components/MyCustomAuditCard.vue'
+
+// 无需改动 OverlayHost.vue，直接插件化注册任意新浮层组件（可用任意 UI 库编写）
+registerOverlayRenderer('audit-approval', MyCustomAuditCard)`,
 
   legacyExpose: `<script setup lang="ts">
 // 保留你原有的 <el-table> 和 <el-drawer>，无需拆弹窗外壳
@@ -609,9 +714,9 @@ function resetView(): { restored: true } {
 }
 
 defineExpose({
-  /** 聚焦展示某个用法章节（packages / legacy / new-spec / manifest / analyzer / deploy / troubleshoot / all） */
+  /** 聚焦展示某个用法章节（packages / legacy / new-spec / manifest / analyzer / deploy / troubleshoot / customize / all） */
   focusSection,
-  /** 恢复展示全部 7 个用法章节 */
+  /** 恢复展示全部 8 个用法章节 */
   resetView,
 })
 </script>

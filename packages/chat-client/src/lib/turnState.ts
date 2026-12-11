@@ -219,6 +219,18 @@ export function answerAskCard(state: TurnState, answer: string, questionId?: str
   return { ...state, ask: { ...card, answer } }
 }
 
+/** 主动移除当前问题卡（用户点右上角关闭已回答的问题卡） */
+export function clearAskCard(state: TurnState): TurnState {
+  if (!state.ask) return state
+  return { ...state, ask: null }
+}
+
+/** 自动清掉已回答的问题卡（本轮结束或发起新消息时调用；未回答的问题卡保留） */
+export function clearAnsweredAsk(state: TurnState): TurnState {
+  if (!state.ask || state.ask.answer === undefined) return state
+  return { ...state, ask: null }
+}
+
 /** 当前是否在等用户回答（决定 `send()` 要不要带上 questionId） */
 export function pendingQuestionId(state: TurnState): string | undefined {
   const card = state.ask

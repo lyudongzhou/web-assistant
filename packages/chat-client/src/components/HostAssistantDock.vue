@@ -64,6 +64,7 @@
         @cancel-plan="cancelPlan()"
         @step-done="onStepDone"
         @answer="onAnswer"
+        @dismiss-ask="dismissAsk()"
         @change-mode="onModeChange"
       />
     </section>
@@ -171,6 +172,7 @@ const {
   revisePlan,
   replan,
   cancelPlan,
+  dismissAsk,
   cancel,
   startNewSession,
   wsStatus,
@@ -488,7 +490,7 @@ defineExpose({ openPanel, sendPrompt })
   gap: 8px;
   padding: 11px 14px;
   border-bottom: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
-  background: rgba(248, 250, 252, 0.72);
+  background: var(--wa-head-bg, rgba(248, 250, 252, 0.72));
 }
 .head.draggable {
   cursor: grab;
@@ -606,11 +608,11 @@ defineExpose({ openPanel, sendPrompt })
   align-items: center;
   gap: 9px;
   padding: 11px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--wa-toggle-border, rgba(255, 255, 255, 0.14));
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
+  background: var(--wa-toggle-bg, rgba(15, 23, 42, 0.9));
   backdrop-filter: blur(16px);
-  color: #f8fafc;
+  color: var(--wa-toggle-text, #f8fafc);
   font: inherit;
   font-size: 13px;
   font-weight: 500;

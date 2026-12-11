@@ -130,6 +130,8 @@ export interface UseWebAssistantReturn {
   /** 重新生成计划（推倒重来） */
   replan: () => void
   cancelPlan: (plan?: PlanCard) => void
+  /** 关闭当前问题卡 */
+  dismissAsk: () => void
   /** 以指定模式发一轮（ModeSwitch 用） */
   sendWithMode: (mode: AgentMode, input: string) => void
   cancel: () => void
@@ -317,6 +319,7 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     revisePlan,
     replan,
     cancelPlan,
+    dismissAsk,
     sendWithMode,
     cancel,
     reset,
@@ -391,6 +394,7 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     revisePlan,
     replan,
     cancelPlan,
+    dismissAsk,
     sendWithMode,
     mode,
     plan,

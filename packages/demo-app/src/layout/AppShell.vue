@@ -5,6 +5,8 @@
 import { computed, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import OverlayHost from '../components/OverlayHost.vue'
+import HomeCanvasBg from '../components/HomeCanvasBg.vue'
+import ThemeCustomizer from '../components/ThemeCustomizer.vue'
 import { setFocus, setStageMeta, switchLayoutMode } from '../mcp/overlayStore'
 import { assistantSidebarPinned, upgradeMode, type UpgradeMode } from '../stores/uiMode'
 
@@ -57,6 +59,9 @@ watch(
     class="shell"
     :class="[showGentleSidebar ? 'gentle' : 'disruptive', { 'has-right-sidebar': assistantSidebarPinned }]"
   >
+    <!-- 全局常驻 Canvas 动效层：首页 full 饱满呈现，内页平滑过渡为 subtle 克制氛围，切页不闪烁 -->
+    <HomeCanvasBg :intensity="isHome ? 'full' : 'subtle'" />
+
     <!-- 温和升级模式（仅在实战业务区）：经典左侧导航菜单（左 Menu） -->
     <aside v-if="showGentleSidebar" class="sidebar" aria-label="传统后台主菜单">
       <RouterLink class="side-brand" :to="{ name: 'PlaygroundHub' }">
@@ -112,7 +117,7 @@ watch(
     </aside>
 
     <div class="workspace">
-      <header class="topbar">
+      <header class="topbar" :class="{ 'is-home': isHome }">
         <div class="topbar-left">
           <template v-if="showGentleSidebar">
             <h2 class="topbar-title">{{ currentTitle }}</h2>
@@ -157,6 +162,8 @@ watch(
             </button>
           </div>
 
+          <ThemeCustomizer />
+
           <a
             class="github-btn"
             href="https://github.com/lyudongzhou/web-assistant"
@@ -187,6 +194,8 @@ watch(
 
 <style scoped>
 .shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   display: flex;
   transition: padding-right 0.22s var(--app-ease, ease);
@@ -204,11 +213,14 @@ watch(
   flex: 0 0 232px;
   position: sticky;
   top: 0;
+  z-index: 2;
   height: 100vh;
   display: flex;
   flex-direction: column;
   padding: 16px 12px;
-  background: var(--app-surface);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
   border-right: 1px solid var(--app-border);
 }
 .side-brand {
@@ -308,10 +320,15 @@ watch(
   justify-content: space-between;
   gap: 14px;
   padding: 0 26px;
-  background: rgba(246, 247, 249, 0.8);
+  background: rgba(246, 247, 249, 0.72);
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   border-bottom: 1px solid var(--app-border);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+.topbar.is-home {
+  background: rgba(255, 255, 255, 0.45);
+  border-bottom-color: rgba(15, 23, 42, 0.045);
 }
 .topbar-left,
 .topbar-right {
@@ -342,9 +359,9 @@ watch(
   width: 28px;
   height: 28px;
   border-radius: 9px;
-  background: #0f172a;
+  background: linear-gradient(135deg, #0f172a 0%, #2563eb 100%);
   color: #fff;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.34);
 }
 .brand-text {
   font-size: 14px;

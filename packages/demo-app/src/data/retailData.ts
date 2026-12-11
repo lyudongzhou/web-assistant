@@ -10,6 +10,7 @@ export interface RetailProduct {
   sales7d: number
   status: '库存告急' | '正常在售'
   discountTag?: string
+  image?: string
 }
 
 export interface RetailOrder {
@@ -37,12 +38,12 @@ export interface RetailCampaign {
 }
 
 export const INITIAL_PRODUCTS: RetailProduct[] = [
-  { id: 'p1', sku: 'SKU-HP-01', name: '星河降噪耳机 Pro', category: '音频耳机', price: 899, stock: 12, sales7d: 184, status: '库存告急', discountTag: '热销爆款' },
-  { id: 'p2', sku: 'SKU-KB-02', name: '极光三模机械键盘', category: '键鼠外设', price: 499, stock: 8, sales7d: 132, status: '库存告急', discountTag: '满减适用' },
-  { id: 'p3', sku: 'SKU-PB-03', name: '磁吸快充移动电源 10000mAh', category: '移动电源', price: 169, stock: 5, sales7d: 268, status: '库存告急' },
-  { id: 'p4', sku: 'SKU-MN-04', name: '4K 便携护眼副屏 15.6寸', category: '显示设备', price: 1299, stock: 64, sales7d: 45, status: '正常在售' },
-  { id: 'p5', sku: 'SKU-HP-05', name: '开放式运动蓝牙耳机 Air', category: '音频耳机', price: 399, stock: 142, sales7d: 96, status: '正常在售' },
-  { id: 'p6', sku: 'SKU-MS-06', name: '轻量人体工学无线鼠标', category: '键鼠外设', price: 249, stock: 88, sales7d: 74, status: '正常在售' },
+  { id: 'p1', sku: 'SKU-HP-01', name: '星河降噪耳机 Pro', category: '音频耳机', price: 899, stock: 12, sales7d: 184, status: '库存告急', discountTag: '热销爆款', image: '/images/prod-headphones.jpg' },
+  { id: 'p2', sku: 'SKU-KB-02', name: '极光三模机械键盘', category: '键鼠外设', price: 499, stock: 8, sales7d: 132, status: '库存告急', discountTag: '满减适用', image: '/images/prod-keyboard.jpg' },
+  { id: 'p3', sku: 'SKU-PB-03', name: '磁吸快充移动电源 10000mAh', category: '移动电源', price: 169, stock: 5, sales7d: 268, status: '库存告急', image: '/images/prod-powerbank.jpg' },
+  { id: 'p4', sku: 'SKU-MN-04', name: '4K 便携护眼副屏 15.6寸', category: '显示设备', price: 1299, stock: 64, sales7d: 45, status: '正常在售', image: '/images/prod-monitor.jpg' },
+  { id: 'p5', sku: 'SKU-HP-05', name: '开放式运动蓝牙耳机 Air', category: '音频耳机', price: 399, stock: 142, sales7d: 96, status: '正常在售', image: '/images/prod-headphones.jpg' },
+  { id: 'p6', sku: 'SKU-MS-06', name: '轻量人体工学无线鼠标', category: '键鼠外设', price: 249, stock: 88, sales7d: 74, status: '正常在售', image: '/images/prod-keyboard.jpg' },
 ]
 
 export const INITIAL_ORDERS: RetailOrder[] = [
@@ -76,7 +77,10 @@ const KEY_CAMPAIGNS = 'wa_retail_campaigns_v1'
 export function loadProducts(): RetailProduct[] {
   try {
     const raw = localStorage.getItem(KEY_PRODUCTS)
-    return raw ? (JSON.parse(raw) as RetailProduct[]) : structuredClone(INITIAL_PRODUCTS)
+    if (!raw) return structuredClone(INITIAL_PRODUCTS)
+    const parsed = JSON.parse(raw) as RetailProduct[]
+    const imgById = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p.image]))
+    return parsed.map((p) => (p.image ? p : { ...p, image: imgById.get(p.id) }))
   } catch {
     return structuredClone(INITIAL_PRODUCTS)
   }

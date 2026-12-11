@@ -50,7 +50,13 @@
       @cancel-plan="emit('cancel-plan')"
       @step-done="emit('step-done', $event)"
     />
-    <AskCardView v-if="ask" :ask="ask" :disabled="loading" @answer="onAnswer" />
+    <AskCardView
+      v-if="ask"
+      :ask="ask"
+      :disabled="loading"
+      @answer="onAnswer"
+      @dismiss="emit('dismiss-ask')"
+    />
     <ModeSwitch v-if="showModeSwitch" :mode="mode" @change="emit('change-mode', $event)" />
 
     <form class="input-bar" @submit.prevent="submit">
@@ -148,6 +154,8 @@ const emit = defineEmits<{
   (event: 'step-done', stepId: string): void
   /** 问题卡选项被点 */
   (event: 'answer', text: string, questionId: string): void
+  /** 关闭已回答的问题卡 */
+  (event: 'dismiss-ask'): void
   /** 模式切换 */
   (event: 'change-mode', mode: AgentMode): void
 }>()

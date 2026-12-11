@@ -30,6 +30,8 @@ import {
   beginPlanRevision as beginPlanRevisionState,
   beginStepCompletion as beginStepCompletionState,
   cancelPlanRevision as cancelPlanRevisionState,
+  clearAnsweredAsk,
+  clearAskCard,
   clearFinishedPlan,
   clearPlanCard,
   createTurnState,
@@ -131,6 +133,8 @@ export interface UseAgentChatReturn {
   replan: () => void
   /** 主动放弃/终止当前计划（或关闭已完成的计划卡），不清空历史对话 */
   cancelPlan: (plan?: PlanCard) => void
+  /** 关闭/移除当前问题卡（如用户手动关闭已回答的问题卡） */
+  dismissAsk: () => void
   /** 切换模式并立刻以新模式发一轮（ModeSwitch 用） */
   sendWithMode: (mode: AgentMode, input: string) => void
   /** 取消当前 agent run */
@@ -222,6 +226,8 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
         turn.value = settlePlanRevision(turn.value)
         // 人工步骤的"正在校验"同理：不清的话按钮会一直禁用，用户没法重试
         turn.value = settleStepCompletion(turn.value)
+        // 已回答的问题卡在本轮结束后自动收起（本轮新下发的未回答问题卡 answer 为 undefined，不受影响）
+        turn.value = clearAnsweredAsk(turn.value)
         // 结束当前流：下一次 chat.text 另起一条消息
         // （server 主动推送的欢迎语等在「上一轮结束后」到达，必须另起气泡而不是追加）
         endStreams()
@@ -326,6 +332,8 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     loading.value = true
     endStreams()
     turnDurationMs.value = undefined
+    turn.value = clearFinishedPlan(turn.value)
+    turn.value = clearAnsweredAsk(turn.value)
     // 正在等回答时，用户直接打字 = 回答那个问题：带上 questionId 让服务端把问题标记为已回答
     //（不带也能被服务端认下，但带上才能让"旧问题卡"与"新任务"区分开）
     const questionId = pendingQuestionId(turn.value)
@@ -359,6 +367,8 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     }
     if (chatOptions.questionId) {
       turn.value = answerAskCard(turn.value, message, chatOptions.questionId)
+    } else {
+      turn.value = clearAnsweredAsk(turn.value)
     }
     socket.sendChat(message, chatOptions)
     return true
@@ -456,6 +466,11 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     turn.value = clearPlanCard(turn.value)
   }
 
+  /** 手动关闭当前问题卡（不影响对话历史） */
+  function dismissAsk(): void {
+    turn.value = clearAskCard(turn.value)
+  }
+
   /** 切换模式并立刻发一轮（用户在 ModeSwitch 上选完模式后说一句） */
   function sendWithMode(mode: AgentMode, input: string): void {
     sendWith(input, { mode })
@@ -536,6 +551,7 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     revisePlan,
     replan,
     cancelPlan,
+    dismissAsk,
     sendWithMode,
     cancel,
     reset,
