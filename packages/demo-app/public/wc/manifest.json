@@ -1,573 +1,114 @@
 {
   "version": 2,
-  "containers": {
-    "vue": {
-      "bundle": "containers/vue.js",
-      "tagName": "runtime-vue"
-    }
-  },
+  "containers": {},
   "pages": [
     {
-      "tag": "app-dashboard",
-      "name": "Dashboard",
-      "path": "/dashboard",
-      "title": "工作台",
+      "tag": "config-center",
+      "name": "ConfigCenter",
+      "path": "/config",
+      "title": "配置中心（配置扁平化）",
       "framework": "vue",
-      "bundle": "pages/appDashboard.js",
-      "params": [],
-      "props": [
-        {
-          "name": "keyword",
-          "type": "String",
-          "description": "指标关键词（agent 通过 props 传入：只展示名字里含该词的指标卡）"
-        }
-      ],
-      "events": [
-        "stat-click"
-      ],
-      "emits": [
-        {
-          "name": "stat-click",
-          "description": "点击某张指标卡时触发，用于通知外部打开对应列表页。"
-        }
-      ],
-      "exposes": [
-        {
-          "name": "refresh",
-          "signature": "() => Promise<number>",
-          "description": "agent 可调用（只读）：重新拉取指标并上报，返回指标条数"
-        },
-        {
-          "name": "setKeyword",
-          "signature": "(keyword: string) => { keyword: string; labels: string[] }",
-          "description": "agent 可调用（视图操作）：设置指标关键词（等价于 agent 传 props.keyword），返回当前展示的指标卡"
-        },
-        {
-          "name": "openStat",
-          "signature": "(key: string) => { key: string; target: string; labels: string[] }",
-          "description": "agent 可调用（导航）：打开某张指标卡对应的列表页（等价于点指标卡），返回目标路由名"
-        }
-      ],
-      "description": "工作台页面展示用户总数、订单数、成交额等核心指标卡与近 7 日趋势，支持按关键词筛选高亮指标并刷新数据。",
-      "keywords": [
-        "工作台",
-        "指标卡",
-        "数据概览",
-        "趋势",
-        "刷新",
-        "关键词筛选",
-        "统计"
-      ],
-      "exampleQueries": [
-        "帮我看看工作台的数据概览",
-        "刷新一下工作台的指标数据",
-        "只看成交额相关的指标卡",
-        "打开用户总数指标对应的列表页"
-      ],
-      "dataSources": [
-        {
-          "match": "/api/stats/overview",
-          "description": "工作台的指标卡与近 7 日趋势（页面已自行挑字段，未做额外裁剪）",
-          "primaryKey": "key"
-        }
-      ]
-    },
-    {
-      "tag": "user-list",
-      "name": "UserList",
-      "path": "/users",
-      "title": "用户管理",
-      "framework": "vue",
-      "bundle": "pages/userList.js",
-      "params": [],
-      "props": [
-        {
-          "name": "keyword",
-          "type": "String",
-          "description": "搜索关键词（agent 通过 props 传入过滤条件）"
-        }
-      ],
-      "events": [
-        "search",
-        "delete",
-        "page-change",
-        "create"
-      ],
-      "emits": [
-        {
-          "name": "search",
-          "description": "触发搜索时发出，携带当前搜索关键词。"
-        },
-        {
-          "name": "delete",
-          "description": "删除某个用户时发出，携带被删除用户的标识。"
-        },
-        {
-          "name": "page-change",
-          "description": "分页变化时发出，携带新的页码信息。"
-        },
-        {
-          "name": "create",
-          "description": "新增用户提交时发出，携带新用户表单数据。"
-        }
-      ],
-      "exposes": [
-        {
-          "name": "refresh",
-          "signature": "(keywordText?: string) => Promise<number>",
-          "description": "agent 可调用（只读）：重新拉取列表（可带关键词覆盖搜索框），返回本次条数"
-        },
-        {
-          "name": "setKeyword",
-          "signature": "(kw: string) => Promise<number>",
-          "description": "agent 可调用（视图操作）：设置筛选关键词并立即查询（等价于在搜索框输入后点搜索）"
-        },
-        {
-          "name": "setPage",
-          "signature": "(next: number) => { page: number; pageCount: number; rowCount: number }",
-          "description": "agent 可调用（视图操作）：跳到指定页（等价于点分页器页码；越界会收敛到首/末页），返回分页快照"
-        },
-        {
-          "name": "nextPage",
-          "signature": "() => { page: number; pageCount: number; rowCount: number }",
-          "description": "agent 可调用（视图操作）：下一页（等价于点分页器「下一页」；已在末页时停在原页）"
-        },
-        {
-          "name": "prevPage",
-          "signature": "() => { page: number; pageCount: number; rowCount: number }",
-          "description": "agent 可调用（视图操作）：上一页（等价于点分页器「上一页」；已在首页时停在原页）"
-        },
-        {
-          "name": "openDetail",
-          "signature": "(id: string | number) => { target: string; id: string }",
-          "description": "agent 可调用（导航）：打开某个用户的详情页（等价于点行内「详情」）；不在列表里就报错，让 agent 自己调整筛选"
-        },
-        {
-          "name": "openCreateDialog",
-          "signature": "(preset?: { name?: string; email?: string; role?: \"管理员\" | \"普通用户\" | \"访客\" }) => { ui: string; open: boolean; form: { name: string; email: string; role: \"管理员\" | \"普通用户\" | \"访客\" } }",
-          "description": "agent 可调用（只预填、不提交）：打开「新增用户」弹窗并用 preset 预填，返回表单快照 —— 只打开、不落库，提交仍由用户点「确定」（submitCreate 未 expose）"
-        }
-      ],
-      "description": "用户管理页：展示用户列表，支持按姓名/邮箱搜索、分页浏览、查看详情、删除与新增用户。",
-      "keywords": [
-        "用户列表",
-        "用户管理",
-        "搜索用户",
-        "分页",
-        "查看详情",
-        "删除用户",
-        "新增用户"
-      ],
-      "exampleQueries": [
-        "帮我查一下用户列表",
-        "搜索邮箱包含 test 的用户",
-        "翻到下一页看看",
-        "打开新增用户弹窗"
-      ],
-      "dataSources": [
-        {
-          "match": "/api/users",
-          "fields": [
-            "id",
-            "name",
-            "role"
-          ],
-          "maxRows": 6,
-          "primaryKey": "id",
-          "description": "用户列表（最多 6 行；只暴露 id/name/role，邮箱不出网）—— agent 据此取 id 再打开详情页"
-        }
-      ]
-    },
-    {
-      "tag": "user-detail",
-      "name": "UserDetail",
-      "path": "/users/:id",
-      "title": "用户详情",
-      "framework": "vue",
-      "bundle": "pages/userDetail.js",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ],
-      "props": [
-        {
-          "name": "id",
-          "type": "Any",
-          "description": "用户 id（agent 直传；不给则读当前路由参数）"
-        }
-      ],
-      "events": [
-        "save"
-      ],
-      "emits": [
-        {
-          "name": "save",
-          "description": "用户点击保存后触发，携带当前编辑后的用户资料"
-        }
-      ],
-      "exposes": [
-        {
-          "name": "refresh",
-          "signature": "() => Promise<{ id: string; name: string; role: string }>",
-          "description": "agent 可调用（只读）：重新拉取当前用户资料，返回 id / name / role（email 不出网，与数据源清单同口径）"
-        },
-        {
-          "name": "backToList",
-          "signature": "() => string",
-          "description": "agent 可调用（导航）：回用户列表（直接 push，比「返回」按钮更确定，不受 history 顺序影响）"
-        },
-        {
-          "name": "fillEditForm",
-          "signature": "(preset?: { name?: string; email?: string; role?: \"管理员\" | \"普通用户\" | \"访客\" }) => { ui: string; open: boolean; form: { name: string; email: string; role: \"管理员\" | \"普通用户\" | \"访客\" } }",
-          "description": "agent 可调用（只预填、不提交）：把 preset 填进资料表单（以当前值为底，只覆盖显式传入的字段），返回表单快照 —— 写入仍由用户点「保存」（save 未 expose）"
-        }
-      ],
-      "description": "用户详情页：按 id 展示并编辑单个用户的姓名、邮箱、角色，支持保存",
-      "keywords": [
-        "用户详情",
-        "编辑用户",
-        "用户资料",
-        "保存用户",
-        "用户角色",
-        "用户邮箱",
-        "用户姓名"
-      ],
-      "exampleQueries": [
-        "查看用户详情",
-        "编辑这个用户的姓名和邮箱",
-        "把用户角色改成管理员",
-        "保存用户资料"
-      ],
-      "dataSources": [
-        {
-          "match": "/api/users/",
-          "fields": [
-            "id",
-            "name",
-            "role"
-          ],
-          "primaryKey": "id",
-          "description": "单个用户的详情（保存后的结果也会按同样字段回报）"
-        }
-      ]
-    },
-    {
-      "tag": "order-list",
-      "name": "OrderList",
-      "path": "/orders",
-      "title": "订单管理",
-      "framework": "vue",
-      "bundle": "pages/orderList.js",
-      "params": [],
-      "props": [
-        {
-          "name": "status",
-          "type": "String",
-          "description": "订单状态筛选（agent 可通过 props 传）"
-        },
-        {
-          "name": "userId",
-          "type": "Any",
-          "description": "只看某个用户的订单（agent 从用户页带过来）"
-        }
-      ],
-      "events": [
-        "filter",
-        "view"
-      ],
-      "emits": [
-        {
-          "name": "filter",
-          "description": "当筛选条件变化时触发，通知外部筛选已更新。"
-        },
-        {
-          "name": "view",
-          "description": "当用户查看某条订单详情时触发，通知外部查看操作。"
-        }
-      ],
-      "exposes": [
-        {
-          "name": "setStatus",
-          "signature": "(next: string) => Promise<number>",
-          "description": "agent 可调用（视图操作）：设置状态筛选并重新查询，返回条数"
-        },
-        {
-          "name": "refresh",
-          "signature": "() => Promise<number>",
-          "description": "agent 可调用（只读）：重新拉取列表，返回条数"
-        },
-        {
-          "name": "openDetail",
-          "signature": "(orderId: string) => Promise<{ opened: boolean; id: string; status: string }>",
-          "description": "agent 可调用（只读）：打开某张订单的详情抽屉（等价于点行内「详情」；会再读一次单条接口），返回抽屉状态"
-        }
-      ],
-      "description": "订单管理页，用于查看订单列表，可按状态筛选、按用户过滤，并查看订单详情。",
-      "keywords": [
-        "订单管理",
-        "订单列表",
-        "状态筛选",
-        "用户订单",
-        "订单详情",
-        "订单查询"
-      ],
-      "exampleQueries": [
-        "帮我看看所有待处理的订单",
-        "筛选出已完成的订单",
-        "查看用户张三的订单",
-        "打开订单 12345 的详情"
-      ],
-      "dataSources": [
-        {
-          "match": "/api/orders",
-          "fields": [
-            "id",
-            "customer",
-            "userId",
-            "amount",
-            "status"
-          ],
-          "maxRows": 8,
-          "primaryKey": "id",
-          "description": "订单列表（最多 8 行）—— userId 可与用户页的 id 对上，用于跨页导航"
-        }
-      ]
-    },
-    {
-      "tag": "datasource-admin",
-      "name": "DatasourceAdmin",
-      "path": "/datasources",
-      "title": "数据源管理",
-      "framework": "vue",
-      "bundle": "pages/datasourceAdmin.js",
-      "params": [
-        {
-          "name": "keyword",
-          "type": "string",
-          "in": "query",
-          "description": "按名称过滤（URL 查询参数 keyword；agent 传 params.keyword → runtime 下发成 ?keyword=…）"
-        }
-      ],
-      "props": [
-        {
-          "name": "sources",
-          "type": "{ id: number; name: string; host: string; port: number; tags: string[]; enabled: boolean; status: \"active\" | \"disabled\"; kind: \"mysql\" | \"redis\"; owner: null | { id: number; displayName: string } }[]",
-          "description": "外部可注入数据源列表；不传则从接口拉取"
-        },
-        {
-          "name": "owner",
-          "type": "{ id: number; displayName: string }",
-          "description": "负责人信息（演示嵌套自定义类型展开）"
-        },
-        {
-          "name": "onlyEnabled",
-          "type": "boolean",
-          "description": "只展示启用中的数据源"
-        }
-      ],
-      "events": [
-        "submit",
-        "select"
-      ],
-      "emits": [
-        {
-          "name": "submit",
-          "payloadType": "[payload: { name: string; host: string; port?: number; status?: \"active\" | \"disabled\"; options?: Record<string, string>; owner?: { id: number; displayName: string } }]",
-          "description": "提交新建数据源（成功落库后触发）"
-        },
-        {
-          "name": "select",
-          "payloadType": "[source: { id: number; name: string; host: string; port: number; tags: string[]; enabled: boolean; status: \"active\" | \"disabled\"; kind: \"mysql\" | \"redis\"; owner: null | { id: number; displayName: string } }]",
-          "description": "选中某条数据源"
-        }
-      ],
-      "exposes": [
-        {
-          "name": "refresh",
-          "signature": "() => Promise<number>",
-          "description": "agent 可调用（只读）：重新拉取列表，返回条数"
-        },
-        {
-          "name": "openCreateDialog",
-          "signature": "(preset?: { name?: string; host?: string; port?: number }) => { ui: string; open: boolean; form: { name: string; host: string; port: number } }",
-          "description": "agent 可调用（只预填、不提交）：打开「新增数据源」弹窗并用 preset 预填，返回表单快照 —— 只打开、不落库，提交仍由用户点「确定」（save / onSubmit 未 expose）"
-        }
-      ],
-      "description": "数据源管理页：展示数据源列表，支持按名称过滤、带 token 自检请求与新增数据源。",
-      "keywords": [
-        "数据源管理",
-        "数据源列表",
-        "新增数据源",
-        "自检",
-        "启用状态",
-        "负责人",
-        "过滤"
-      ],
-      "exampleQueries": [
-        "打开数据源管理页面",
-        "帮我看看有哪些数据源",
-        "新增一个 MySQL 数据源",
-        "只显示启用中的数据源"
-      ],
-      "rules": [
-        {
-          "name": "datasource-admin-guard",
-          "instructions": "- 该页只做只读查询与新增：不要删除或停用数据源。\n- 新增数据源走 openCreateDialog(preset)：打开弹窗并预填参数（可先用 refresh() 确认当前列表，避免重复创建），然后请用户点「确定」提交。\n- 本页没有给 agent 的保存通道（save / onSubmit 未暴露）：不要向用户承诺「已保存」，只能说「已填好，请确认」。"
-        }
-      ],
-      "dataSources": [
-        {
-          "match": "/api/datasources",
-          "fields": [
-            "id",
-            "name",
-            "host",
-            "port",
-            "status",
-            "kind"
-          ],
-          "maxRows": 10,
-          "primaryKey": "id",
-          "description": "数据源列表（不含负责人明细）"
-        }
-      ]
-    },
-    {
-      "tag": "site-settings",
-      "name": "Settings",
-      "path": "/settings",
-      "title": "站点设置",
-      "framework": "vue",
-      "bundle": "pages/siteSettings.js",
       "params": [],
       "props": [],
       "events": [],
       "exposes": [
         {
-          "name": "refresh",
-          "signature": "() => Promise<{ siteName: string; locale: \"zh-CN\" | \"en-US\"; notify: boolean }>",
-          "description": "agent 可调用（只读）：重新拉取站点设置，返回可编辑项快照"
+          "name": "switchTab",
+          "signature": "(tab: \"traffic\" | \"sync\" | \"alerts\") => { activeTab: \"traffic\" | \"sync\" | \"alerts\" }",
+          "description": "切换配置中心的标签页（traffic | sync | alerts）"
         },
         {
-          "name": "fillSettingsForm",
-          "signature": "(preset?: { siteName?: string; locale?: \"zh-CN\" | \"en-US\"; notify?: boolean }) => { ui: string; open: boolean; form: { siteName: string; locale: \"zh-CN\" | \"en-US\"; notify: boolean } }",
-          "description": "agent 可调用（只预填、不提交）：把 preset 填进设置表单（以当前值为底，只覆盖显式传入的字段），返回表单快照 —— 语言即时生效但不写后端，保存仍由用户点「保存」（save 未 expose）"
+          "name": "openRateLimitDrawer",
+          "signature": "(preset?: { service?: string; targetPath?: string; limitType?: \"单 IP\" | \"单用户\" | \"全局\"; qpsLimit?: number; burst?: number; statusCode?: number; enableCircuitBreaker?: boolean; errorRateThreshold?: number; breakDurationSec?: number; note?: string }) => { ui: string; open: boolean; form: { service: string; targetPath: string; limitType: \"单 IP\" | \"单用户\" | \"全局\"; qpsLimit: number; burst: number; statusCode: number; enableCircuitBreaker: boolean; errorRateThreshold: number; breakDurationSec: number; note: string } }",
+          "description": "一步穿透「流量治理 → 新建限流抽屉 → 高级熔断折叠组」并预填全部参数（不提交）"
+        },
+        {
+          "name": "prefillSyncPipeline",
+          "signature": "(preset?: { name?: string; sourceDb?: string; sourceTable?: string; targetWarehouse?: string; mode?: \"cdc-realtime\" | \"micro-batch\" | \"daily-full\"; concurrency?: number; batchSize?: number; retryCount?: number; avoidPeakHours?: boolean; maskFields?: string; maskStrategy?: \"mask\" | \"sha256\" | \"none\"; lagThresholdSec?: number; alertChannel?: \"飞书\" | \"钉钉\" | \"邮件\" }) => { ui: string; activeTab: \"traffic\" | \"sync\" | \"alerts\"; form: { name: string; sourceDb: string; sourceTable: string; targetWarehouse: string; mode: \"cdc-realtime\" | \"micro-batch\" | \"daily-full\"; concurrency: number; batchSize: number; retryCount: number; avoidPeakHours: boolean; maskFields: string; maskStrategy: \"mask\" | \"sha256\" | \"none\"; lagThresholdSec: number; alertChannel: \"\" | \"飞书\" | \"钉钉\" | \"邮件\" } }",
+          "description": "切换到「实时数据同步」标签页并一次性预填 3 大分组的 12 项复杂配置（不启动任务）"
+        },
+        {
+          "name": "getSummary",
+          "signature": "() => { rateLimitRulesCount: number; syncPipelinesCount: number; activeTab: \"traffic\" | \"sync\" | \"alerts\" }",
+          "description": "读取当前配置中心的规则与任务摘要并上报"
         }
       ],
-      "description": "站点设置页，用于编辑站点名称、界面语言和通知开关，并演示登录守卫与宿主状态同步。",
+      "description": "配置中心页面，用于管理流量治理限流规则、实时数据同步任务与告警渠道配置，支持 AI 一步穿透预填参数并由人工确认保存。",
       "keywords": [
-        "站点设置",
-        "站点名称",
-        "语言切换",
-        "通知开关",
-        "保存设置",
-        "登录守卫"
+        "配置中心",
+        "流量治理",
+        "限流规则",
+        "实时数据同步",
+        "告警渠道",
+        "熔断配置",
+        "AI 预填"
       ],
       "exampleQueries": [
-        "帮我打开站点设置页面",
-        "把站点名称改成我的博客",
-        "把界面语言切换成英文",
-        "关闭站点的通知提醒"
+        "帮我新建一条限流规则，QPS 限制 100，开启高级熔断",
+        "给订单库到数仓的同步任务预填好参数，用 CDC 实时模式",
+        "看一下当前配置中心有多少条限流规则和同步任务",
+        "切换到告警渠道标签页配置飞书通知"
       ]
     },
     {
-      "tag": "capability-lab",
-      "name": "Lab",
-      "path": "/lab",
-      "title": "能力验收室",
+      "tag": "insights-view",
+      "name": "InsightsView",
+      "path": "/insights",
+      "title": "全景诊断（展示扁平化）",
       "framework": "vue",
-      "bundle": "pages/capabilityLab.js",
       "params": [],
       "props": [],
       "events": [],
-      "description": "能力验收室：集中演示容器隔离下才会暴露的问题（浮层样式、CSS-in-JS 注入、3D 图谱）",
-      "keywords": [
-        "能力验收室",
-        "容器隔离",
-        "浮层样式",
-        "CSS-in-JS",
-        "3D 图谱",
-        "演示",
-        "问题排查"
-      ],
-      "exampleQueries": [
-        "能力验收室是做什么的？",
-        "容器隔离下浮层样式会有什么问题？",
-        "怎么演示 CSS-in-JS 注入问题？",
-        "3D 图谱在容器隔离下怎么展示？"
-      ]
-    },
-    {
-      "tag": "query-params-demo",
-      "name": "QueryParamsDemo",
-      "path": "/query-params",
-      "title": "查询参数示例",
-      "framework": "vue",
-      "bundle": "pages/queryParamsDemo.js",
-      "params": [
+      "exposes": [
         {
-          "name": "keyword",
-          "type": "string",
-          "in": "query",
-          "description": "按名称搜索（string）：`String(...)` + `|| ''` 兜底 → analyzer 推断为 string"
+          "name": "focusModules",
+          "signature": "(modules: \"sla\" | \"latency\" | \"cost\" | \"logs\" | \"nodes\" | \"changes\"[]) => { focused: \"sla\" | \"latency\" | \"cost\" | \"logs\" | \"nodes\" | \"changes\"[]; hiddenCount: number }",
+          "description": "只聚焦展示指定的模块（可选：sla / latency / cost / logs / nodes / changes），隐藏其余无关模块"
         },
         {
-          "name": "page",
-          "type": "number",
-          "in": "query",
-          "description": "页码（number）：`Number(...)` + `|| 1` → analyzer 推断为 number（agent 传数字也会被收口成 query 字符串）"
+          "name": "focusAbnormalNodes",
+          "signature": "(options?: { columns?: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[]; region?: string }) => { nodes: { name: string; region: string; status: string; cpu: string; memory: string; p99: number; errorRate: string; version: string }[]; columns: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[] }",
+          "description": "聚焦异常/高延迟节点：收起无关模块、只保留节点表并可同时裁剪表格列"
         },
         {
-          "name": "sort",
-          "type": "string",
-          "in": "query",
-          "description": "排序字段（取值域：id | name；方括号字面量键 route.query['sort']）"
+          "name": "setNodeColumns",
+          "signature": "(columns: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[]) => { columns: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[] }",
+          "description": "裁剪集群节点表要显示的列（name / region / status / cpu / memory / p99 / errorRate / version）"
         },
         {
-          "name": "from",
-          "type": "string",
-          "in": "query",
-          "description": "来源标记（string）：外部链接 / agent 标注带进来，走别名读 `q.from`"
+          "name": "resetView",
+          "signature": "() => { restored: true }",
+          "description": "恢复完整 6 模块与全部 8 列"
         },
         {
-          "name": "tab",
-          "type": "string",
-          "in": "query",
-          "description": "当前选中的标签页标识（string），用于切换页面内的不同视图或分类。"
-        },
-        {
-          "name": "status",
-          "type": "string",
-          "in": "query",
-          "description": "状态筛选条件（string），用于按记录状态过滤列表数据。"
+          "name": "refresh",
+          "signature": "() => { modules: number; abnormalNodes: number }",
+          "description": "重新上报当前全景视图数据"
         }
       ],
-      "props": [],
-      "events": [],
-      "description": "查询参数示例页：从 URL 查询参数读取关键词、页码、排序等条件，进行筛选、排序和翻页，并把状态写回 URL。",
+      "description": "全景诊断页面，集中展示 SLA 指标、延迟趋势、资源成本、异常日志、节点健康与变更审计，并支持按需聚焦模块、裁剪节点表列和定位异常节点。",
       "keywords": [
-        "查询参数",
-        "URL 参数",
-        "筛选",
-        "排序",
-        "翻页",
-        "搜索",
-        "状态同步"
+        "全景诊断",
+        "SLA 指标",
+        "延迟趋势",
+        "资源成本",
+        "异常日志",
+        "节点健康",
+        "变更审计",
+        "聚焦异常节点"
       ],
       "exampleQueries": [
-        "按名称搜索并翻到第 2 页",
-        "按 id 排序查看列表",
-        "把当前筛选条件同步到 URL 查询参数",
-        "从外部链接带 from 标记进入页面"
+        "帮我看看全景诊断，只保留 SLA 和延迟趋势",
+        "把节点表裁剪成只看名称、状态和 p99",
+        "聚焦一下异常节点，顺便隐藏无关模块",
+        "恢复完整视图并刷新当前诊断数据"
       ]
     }
   ],
   "rules": [
     {
-      "name": "domain-conventions",
-      "instructions": "- 本项目运行在演示环境，禁止把演示数据描述成真实生产数据。\n- 涉及「数据源」的诉求，统一打开数据源管理页（/datasources）。\n- 用户提到「3D 图谱」「关系图」时，打开能力验收室（/lab）：该页集中了浮层样式 / CSS-in-JS / 3D 图谱等能力探针。\n- 「站点设置」需要登录；未登录时先引导登录（/login 是宿主自己的页面，不在页面目录里）。\n- 面向用户的回答里不要输出页面自定义元素标签（如 <datasource-admin>），直接用中文页面名。\n- agent 只做「打开 / 预填 / 翻页 / 筛选 / 导航」这类操作：保存、新增、删除等会写后端的动作一律由用户在页面上确认，不得代用户提交（这类方法也不会出现在可调用方法里）。"
+      "name": "showcase-domain-rules",
+      "instructions": "# WebAssistant 演示场景业务规则\n\n这是一个演示「下一代对话式前端」的体验站点，核心展示两个方向：**配置扁平化**（`config-center`）与 **展示扁平化**（`insights-view`）。所有数据均为演示数据，请勿描述为生产环境真实数据。\n\n## 一、配置扁平化（`config-center`）规则\n\n1. **限流与熔断配置（一步穿透）**：\n   - 当用户要配置限流、QPS、429、熔断等策略时，先 `render('config-center')`，再直接调用 `call_page_method(page: 'config-center', name: 'openRateLimitDrawer', args: [{ service, targetPath, limitType, qpsLimit, statusCode, enableCircuitBreaker, ... }])`。\n   - **安全红线**：你绝不能宣称「已保存」或尝试调用不存在的保存方法。预填完成后，清晰告知用户你已穿透 4 层 UI 并填好参数，请用户在右侧抽屉中核对后点击「确认保存规则」（若在 plan 模式下，使用 `handoff_step` 交回用户）。\n2. **实时数据同步配置（缺参追问 + 整套翻译）**：\n   - 当用户要求配置数据同步且提到了延迟告警，但**没有明确指定告警通知渠道**（可选：`飞书`、`钉钉`、`邮件`）时，**先调用 `ask_user`** 向用户确认通知渠道，提供选项 `['飞书', '钉钉', '邮件']`，不要自己瞎猜。\n   - 用户选好渠道（或一开始就给了渠道）后，`render('config-center')` 并调用 `call_page_method(page: 'config-center', name: 'prefillSyncPipeline', args: [{ name, sourceDb, sourceTable, targetWarehouse, mode, maskFields, maskStrategy, lagThresholdSec, alertChannel, ... }])`。\n   - 预填完成后提醒用户核对 3 组配置并点击「启动同步任务」。\n\n## 二、展示扁平化（`insights-view`）规则\n\n1. **按需聚焦模块（去噪裁剪）**：\n   - `insights-view` 默认包含 6 个模块：`sla`（SLA 指标）、`latency`（延迟趋势）、`cost`（资源费用/账单）、`logs`（异常错误日志）、`nodes`（节点健康表）、`changes`（变更审计）。\n   - 当用户说「只看费用和异常日志」「隐藏无关模块」「只关心某几块」时，先 `render('insights-view')`，再立即调用 `call_page_method(page: 'insights-view', name: 'focusModules', args: [['cost', 'logs']])`（按用户关心的模块传参），并用简洁 Markdown 总结聚焦后的核心数据。\n2. **异常节点与列裁剪**：\n   - 当用户要求「只看高延迟/异常节点」或指定表格只留某几列时，`render('insights-view')` 后立即调用 `call_page_method(page: 'insights-view', name: 'focusAbnormalNodes', args: [{ columns: ['name', 'region', 'p99'] }])`（列 ID 可选：`name`、`region`、`status`、`cpu`、`memory`、`p99`、`errorRate`、`version`）。\n3. **恢复全量视图**：\n   - 当用户要求「恢复完整视图」「全部显示」时，调用 `resetView()`。"
     }
   ]
 }

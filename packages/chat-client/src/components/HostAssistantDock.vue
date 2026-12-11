@@ -256,6 +256,20 @@ function onStepDone(stepId: string): void {
 function onAnswer(text: string, questionId: string): void {
   sendWith(text, { questionId })
 }
+
+/** 供宿主页面（如极简首页意图气泡）展开面板并直接发起一轮对话 */
+function openPanel(): void {
+  open.value = true
+}
+
+function sendPrompt(text: string): void {
+  const trimmed = text.trim()
+  if (!trimmed) return
+  open.value = true
+  onSend(trimmed)
+}
+
+defineExpose({ openPanel, sendPrompt })
 </script>
 
 
