@@ -3,78 +3,10 @@
   "containers": {},
   "pages": [
     {
-      "tag": "config-center",
-      "name": "ConfigCenter",
-      "path": "/config",
-      "title": "配置中心（配置扁平化）",
-      "framework": "vue",
-      "params": [],
-      "props": [],
-      "events": [],
-      "exposes": [
-        {
-          "name": "switchTab",
-          "signature": "(tab: \"traffic\" | \"sync\" | \"alerts\") => { activeTab: \"traffic\" | \"sync\" | \"alerts\" }",
-          "description": "切换配置中心的标签页（traffic | sync | alerts）"
-        },
-        {
-          "name": "openRateLimitDrawer",
-          "signature": "(preset?: { service?: string; targetPath?: string; limitType?: \"单 IP\" | \"单用户\" | \"全局\"; qpsLimit?: number; burst?: number; statusCode?: number; enableCircuitBreaker?: boolean; errorRateThreshold?: number; breakDurationSec?: number; note?: string }) => { ui: string; open: boolean; form: { service: string; targetPath: string; limitType: \"单 IP\" | \"单用户\" | \"全局\"; qpsLimit: number; burst: number; statusCode: number; enableCircuitBreaker: boolean; errorRateThreshold: number; breakDurationSec: number; note: string } }",
-          "description": "一步穿透「流量治理 → 新建限流抽屉 → 高级熔断折叠组」并预填全部参数（不提交）"
-        },
-        {
-          "name": "prefillSyncPipeline",
-          "signature": "(preset?: { name?: string; sourceDb?: string; sourceTable?: string; targetWarehouse?: string; mode?: \"cdc-realtime\" | \"micro-batch\" | \"daily-full\"; concurrency?: number; batchSize?: number; retryCount?: number; avoidPeakHours?: boolean; maskFields?: string; maskStrategy?: \"mask\" | \"sha256\" | \"none\"; lagThresholdSec?: number; alertChannel?: \"飞书\" | \"钉钉\" | \"邮件\" }) => { ui: string; activeTab: \"traffic\" | \"sync\" | \"alerts\"; form: { name: string; sourceDb: string; sourceTable: string; targetWarehouse: string; mode: \"cdc-realtime\" | \"micro-batch\" | \"daily-full\"; concurrency: number; batchSize: number; retryCount: number; avoidPeakHours: boolean; maskFields: string; maskStrategy: \"mask\" | \"sha256\" | \"none\"; lagThresholdSec: number; alertChannel: \"\" | \"飞书\" | \"钉钉\" | \"邮件\" } }",
-          "description": "切换到「实时数据同步」标签页并一次性预填 3 大分组的 12 项复杂配置（不启动任务）"
-        },
-        {
-          "name": "getSummary",
-          "signature": "() => { rateLimitRulesCount: number; syncPipelinesCount: number; activeTab: \"traffic\" | \"sync\" | \"alerts\" }",
-          "description": "读取当前配置中心的规则与任务摘要并上报"
-        },
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"rate-limit\" | \"log-inspector\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"rate-limit\" | \"log-inspector\"; title: string; state: { service: string; targetPath: string; limitType: \"单 IP\" | \"单用户\" | \"全局\"; qpsLimit: number; statusCode: number; enableCircuitBreaker: boolean; saved?: boolean } | { serviceFilter: string; levelFilter: \"\" | \"ERROR\" | \"WARN\" } }",
-          "description": "打开独立子 MCP 浮层（rate-limit / log-inspector），不离开当前配置页"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "更新指定浮层子 MCP（缺省 instanceId 作用于当前对话焦点）"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定浮层子 MCP"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"rate-limit\" | \"log-inspector\"; title: string; state: unknown }[] }",
-          "description": "列出当前所有浮层子 MCP 与注意力焦点"
-        }
-      ],
-      "description": "配置中心页面，集中管理流量治理限流规则、实时数据同步任务与告警渠道，并支持 AI 一步穿透预填参数、浮层子面板操作与摘要上报。",
-      "keywords": [
-        "配置中心",
-        "限流规则",
-        "熔断",
-        "数据同步",
-        "告警渠道",
-        "标签页切换",
-        "浮层面板"
-      ],
-      "exampleQueries": [
-        "帮我打开配置中心看看限流规则",
-        "新建一条限流规则并开启高级熔断",
-        "把实时同步任务的 12 项配置都预填好",
-        "当前有哪些浮层面板，关掉限流那个"
-      ]
-    },
-    {
-      "tag": "insights-view",
-      "name": "InsightsView",
-      "path": "/insights",
-      "title": "全景诊断（展示扁平化）",
+      "tag": "store-overview",
+      "name": "StoreOverview",
+      "path": "/overview",
+      "title": "经营总览（展示扁平化）",
       "framework": "vue",
       "params": [],
       "props": [],
@@ -82,38 +14,33 @@
       "exposes": [
         {
           "name": "focusModules",
-          "signature": "(modules: \"sla\" | \"latency\" | \"cost\" | \"logs\" | \"nodes\" | \"changes\"[]) => { focused: \"sla\" | \"latency\" | \"cost\" | \"logs\" | \"nodes\" | \"changes\"[]; hiddenCount: number }",
-          "description": "只聚焦展示指定的模块（可选：sla / latency / cost / logs / nodes / changes），隐藏其余无关模块"
+          "signature": "(modules: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]) => { focused: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
+          "description": "只聚焦展示指定的经营板块（kpi / trend / reviews / stock / channels / activities），隐藏其余无关模块"
         },
         {
-          "name": "focusAbnormalNodes",
-          "signature": "(options?: { columns?: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[]; region?: string }) => { nodes: { name: string; region: string; status: string; cpu: string; memory: string; p99: number; errorRate: string; version: string }[]; columns: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[] }",
-          "description": "聚焦异常/高延迟节点：收起无关模块、只保留节点表并可同时裁剪表格列"
-        },
-        {
-          "name": "setNodeColumns",
-          "signature": "(columns: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[]) => { columns: \"name\" | \"region\" | \"status\" | \"cpu\" | \"memory\" | \"p99\" | \"errorRate\" | \"version\"[] }",
-          "description": "裁剪集群节点表要显示的列（name / region / status / cpu / memory / p99 / errorRate / version）"
+          "name": "focusLowStock",
+          "signature": "(options?: { columns?: \"stock\" | \"name\" | \"sku\" | \"category\" | \"price\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; }[] }",
+          "description": "聚焦库存告急商品，并可裁剪表格列（name / sku / category / price / stock / sales7d / status）"
         },
         {
           "name": "resetView",
-          "signature": "() => { restored: true }",
-          "description": "恢复完整 6 模块与全部 8 列"
+          "signature": "() => { restored: boolean }",
+          "description": "恢复完整 6 大经营板块与全部列"
         },
         {
           "name": "refresh",
-          "signature": "() => { modules: number; abnormalNodes: number }",
-          "description": "重新上报当前全景视图数据"
+          "signature": "() => { lowStockCount: number; reviewAlertsCount: number }",
+          "description": "刷新并上报当前经营总览数据"
         },
         {
           "name": "openOverlay",
-          "signature": "(input: { kind: \"rate-limit\" | \"log-inspector\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"rate-limit\" | \"log-inspector\"; title: string; state: { service: string; targetPath: string; limitType: \"单 IP\" | \"单用户\" | \"全局\"; qpsLimit: number; statusCode: number; enableCircuitBreaker: boolean; saved?: boolean } | { serviceFilter: string; levelFilter: \"\" | \"ERROR\" | \"WARN\" } }",
-          "description": "打开一个独立子 MCP 浮层（支持同时开多个：rate-limit 限流浮层 / log-inspector 日志浮层）"
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
+          "description": "打开子 MCP 浮层（sku-adjust 商品改价补货 / refund-care 客诉退款补偿）"
         },
         {
           "name": "updateOverlay",
           "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "更新指定子 MCP 浮层（不传 instanceId 时默认作用于当前对话焦点浮层）"
+          "description": "更新指定子 MCP 浮层（不传 instanceId 时默认作用于当前焦点浮层）"
         },
         {
           "name": "closeOverlay",
@@ -122,33 +49,215 @@
         },
         {
           "name": "listOverlays",
-          "signature": "() => { focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"rate-limit\" | \"log-inspector\"; title: string; state: unknown }[] }",
-          "description": "查看当前所有活着的浮层子 MCP 与注意力焦点"
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
+          "description": "列出当前所有活着的浮层子 MCP 与注意力焦点"
+        },
+        {
+          "name": "setLayoutMode",
+          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
+          "description": "Shell Ambient MCP：切换温和升级（gentle，左菜单）或颠覆升级（disruptive，无菜单）"
         }
       ],
-      "description": "全景诊断页面，集中展示 SLA 指标、延迟趋势、资源成本、错误日志、节点健康和变更审计，并支持 AI 按需聚焦模块、裁剪节点表列和打开限流/日志浮层。",
+      "description": "店铺经营总览页，集中展示核心成交指标、近7日趋势、差评预警、库存告急、渠道流量与店铺动态，并支持按需聚焦模块、裁剪商品列、打开改价补货或客诉补偿浮层。",
       "keywords": [
-        "全景诊断",
-        "SLA 指标",
-        "延迟趋势",
-        "节点健康",
-        "异常节点",
-        "限流浮层",
-        "日志浮层",
-        "变更审计"
+        "经营总览",
+        "库存告急",
+        "差评预警",
+        "成交指标",
+        "渠道流量",
+        "改价补货",
+        "客诉补偿",
+        "模块聚焦"
       ],
       "exampleQueries": [
-        "帮我看一下当前集群的全景诊断情况",
-        "只聚焦异常节点，并只显示名称、区域和错误率列",
-        "打开一个限流浮层，把 QPS 限制调到 100",
-        "恢复完整视图并刷新数据"
+        "帮我看下店铺今天的经营总览",
+        "只看库存告急的商品，把价格和库存列出来",
+        "打开商品改价补货浮层",
+        "把无关模块隐藏，只保留核心成交指标和近7日趋势"
+      ]
+    },
+    {
+      "tag": "campaign-center",
+      "name": "CampaignCenter",
+      "path": "/campaigns",
+      "title": "营销活动配置（配置扁平化）",
+      "framework": "vue",
+      "params": [],
+      "props": [],
+      "events": [],
+      "exposes": [
+        {
+          "name": "prefillCampaign",
+          "signature": "(preset?: { name?: string; category?: string; threshold?: number; discount?: number; perUserLimit?: number; budget?: number; stackableWithVip?: boolean; notifyChannel?: \"短信\" | \"站内信\" | \"微信服务通知\" }) => { prefilled: boolean; form: { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"\" | \"短信\" | \"站内信\" | \"微信服务通知\" } }",
+          "description": "一次性预填 3 大分组的营销活动参数（不代点发布）"
+        },
+        {
+          "name": "getSummary",
+          "signature": "() => { campaignsCount: number; campaigns: { id: string; name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; status: \"进行中\" | \"待开始\"; }[] }",
+          "description": "获取已发布活动数量及活动列表摘要。"
+        },
+        {
+          "name": "openOverlay",
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
+          "description": "打开指定类型的叠加层（SKU 调整或退款关怀）并返回实例信息。"
+        },
+        {
+          "name": "updateOverlay",
+          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
+          "description": "更新指定叠加层实例的状态数据。"
+        },
+        {
+          "name": "closeOverlay",
+          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
+          "description": "关闭指定叠加层实例，返回关闭结果与剩余数量。"
+        },
+        {
+          "name": "listOverlays",
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
+          "description": "列出当前所有叠加层及布局模式、焦点信息。"
+        },
+        {
+          "name": "setLayoutMode",
+          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
+          "description": "设置叠加层布局模式（温和或干扰式）并返回侧栏可见状态。"
+        }
+      ],
+      "description": "营销活动配置中心，用于配置大促满减活动规则并查看已发布活动列表，支持 AI 预填参数、人工确认发布及叠加层管理。",
+      "keywords": [
+        "营销活动",
+        "满减配置",
+        "活动发布",
+        "预填参数",
+        "叠加层",
+        "活动列表"
+      ],
+      "exampleQueries": [
+        "帮我预填一个满减活动，门槛 200 减 30",
+        "查看当前已发布的营销活动列表",
+        "打开 SKU 调整叠加层并设置布局模式",
+        "把活动触达渠道改成微信服务通知"
+      ]
+    },
+    {
+      "tag": "product-list",
+      "name": "ProductList",
+      "path": "/products",
+      "title": "商品与库存管理",
+      "framework": "vue",
+      "params": [],
+      "props": [],
+      "events": [],
+      "exposes": [
+        {
+          "name": "filterProducts",
+          "signature": "(options?: { keyword?: string; onlyLowStock?: boolean }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; }[] }",
+          "description": "按关键词或是否仅看库存告急筛选商品列表"
+        },
+        {
+          "name": "openOverlay",
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
+          "description": "打开改价补货或售后处理浮层并返回浮层实例信息"
+        },
+        {
+          "name": "updateOverlay",
+          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
+          "description": "按实例 ID 更新指定浮层的内容或状态"
+        },
+        {
+          "name": "closeOverlay",
+          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
+          "description": "关闭指定浮层，未指定时关闭当前聚焦浮层"
+        },
+        {
+          "name": "listOverlays",
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
+          "description": "列出当前所有浮层及其布局模式和聚焦项"
+        },
+        {
+          "name": "setLayoutMode",
+          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
+          "description": "切换浮层布局模式为温和或强干扰"
+        }
+      ],
+      "description": "展示全店数码商品的售价、库存与 7 日销量，支持按关键词、类目和库存告急筛选，并可打开改价补货或售后处理浮层。",
+      "keywords": [
+        "商品管理",
+        "库存",
+        "售价",
+        "销量",
+        "库存告急",
+        "改价补货",
+        "筛选商品"
+      ],
+      "exampleQueries": [
+        "帮我看看哪些商品库存告急了",
+        "把耳机类商品按销量筛出来",
+        "给这个商品改个价并补点库存",
+        "打开改价补货浮层"
+      ]
+    },
+    {
+      "tag": "store-orders",
+      "name": "StoreOrders",
+      "path": "/orders",
+      "title": "订单与售后管理",
+      "framework": "vue",
+      "params": [],
+      "props": [],
+      "events": [],
+      "exposes": [
+        {
+          "name": "filterOrders",
+          "signature": "(options?: { keyword?: string; onlyAbnormal?: boolean }) => { count: number; orders: { id: string; customerName: string; vipLevel: \"黑金 VIP\" | \"黄金会员\" | \"普通会员\"; productName: string; amount: number; logisticsStatus: \"卡滞 72h\" | \"卡滞 52h\" | \"申请退款\" | \"派送中\" | \"已签收\"; city: string; createdAt: string; }[] }",
+          "description": "按客户姓名/订单号/是否仅看异常筛选订单列表"
+        },
+        {
+          "name": "openOverlay",
+          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }",
+          "description": "打开售后补偿或 SKU 调整浮层并返回实例信息"
+        },
+        {
+          "name": "updateOverlay",
+          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
+          "description": "更新指定浮层实例的状态内容"
+        },
+        {
+          "name": "closeOverlay",
+          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
+          "description": "关闭指定浮层实例或全部浮层"
+        },
+        {
+          "name": "listOverlays",
+          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } }[] }",
+          "description": "列出当前所有浮层及其布局与焦点信息"
+        },
+        {
+          "name": "setLayoutMode",
+          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
+          "description": "切换浮层布局模式（温和或干扰式）"
+        }
+      ],
+      "description": "查看和管理客户订单与售后，支持按客户或异常状态筛选订单，并打开售后补偿浮层处理物流异常。",
+      "keywords": [
+        "订单管理",
+        "售后补偿",
+        "物流异常",
+        "会员等级",
+        "订单筛选",
+        "退款处理"
+      ],
+      "exampleQueries": [
+        "帮我看看林知夏那个卡滞72小时的订单",
+        "筛选出所有物流异常的订单",
+        "给这个客户打开售后补偿浮层",
+        "按客户姓名查一下订单"
       ]
     }
   ],
   "rules": [
     {
-      "name": "showcase-domain-rules",
-      "instructions": "# WebAssistant 演示场景业务规则\n\n这是一个演示「下一代对话式前端」的体验站点，核心展示两个方向：**配置扁平化**（`config-center`）与 **展示扁平化**（`insights-view`）。所有数据均为演示数据，请勿描述为生产环境真实数据。\n\n## 一、配置扁平化（`config-center`）规则\n\n1. **限流与熔断配置（一步穿透）**：\n   - 当用户要配置限流、QPS、429、熔断等策略时，先 `render('config-center')`，再直接调用 `call_page_method(page: 'config-center', name: 'openRateLimitDrawer', args: [{ service, targetPath, limitType, qpsLimit, statusCode, enableCircuitBreaker, ... }])`。\n   - **安全红线**：你绝不能宣称「已保存」或尝试调用不存在的保存方法。预填完成后，清晰告知用户你已穿透 4 层 UI 并填好参数，请用户在右侧抽屉中核对后点击「确认保存规则」（若在 plan 模式下，使用 `handoff_step` 交回用户）。\n2. **实时数据同步配置（缺参追问 + 整套翻译）**：\n   - 当用户要求配置数据同步且提到了延迟告警，但**没有明确指定告警通知渠道**（可选：`飞书`、`钉钉`、`邮件`）时，**先调用 `ask_user`** 向用户确认通知渠道，提供选项 `['飞书', '钉钉', '邮件']`，不要自己瞎猜。\n   - 用户选好渠道（或一开始就给了渠道）后，`render('config-center')` 并调用 `call_page_method(page: 'config-center', name: 'prefillSyncPipeline', args: [{ name, sourceDb, sourceTable, targetWarehouse, mode, maskFields, maskStrategy, lagThresholdSec, alertChannel, ... }])`。\n   - 预填完成后提醒用户核对 3 组配置并点击「启动同步任务」。\n\n## 二、展示扁平化（`insights-view`）规则\n\n1. **按需聚焦模块（去噪裁剪）**：\n   - `insights-view` 默认包含 6 个模块：`sla`（SLA 指标）、`latency`（延迟趋势）、`cost`（资源费用/账单）、`logs`（异常错误日志）、`nodes`（节点健康表）、`changes`（变更审计）。\n   - 当用户说「只看费用和异常日志」「隐藏无关模块」「只关心某几块」时，先 `render('insights-view')`，再立即调用 `call_page_method(page: 'insights-view', name: 'focusModules', args: [['cost', 'logs']])`（按用户关心的模块传参），并用简洁 Markdown 总结聚焦后的核心数据。\n2. **异常节点与列裁剪**：\n   - 当用户要求「只看高延迟/异常节点」或指定表格只留某几列时，`render('insights-view')` 后立即调用 `call_page_method(page: 'insights-view', name: 'focusAbnormalNodes', args: [{ columns: ['name', 'region', 'p99'] }])`（列 ID 可选：`name`、`region`、`status`、`cpu`、`memory`、`p99`、`errorRate`、`version`）。\n3. **恢复全量视图**：\n   - 当用户要求「恢复完整视图」「全部显示」时，调用 `resetView()`。\n\n## 三、多浮层子 MCP（Overlay）与注意力焦点（Attention Focus）规则\n\n本站点演示「1 个主舞台（Stage，绑定路由）+ 0~N 个浮层子 MCP（Overlay，可并发打开）+ 双向注意力焦点」架构：\n\n1. **同时打开多个子 MCP 浮层**：\n   - `insights-view` 与 `config-center` 均暴露了 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`。\n   - 当用户说「在旁边开一个/两个限流浮层」「边看异常节点边配限流」「在旁边开一个日志速查浮层」时，先 `render` 到主舞台页面（如 `insights-view`），再按需多次调用 `openOverlay({ kind: 'rate-limit' | 'log-inspector', title, preset })` —— **不要切走当前主舞台**。\n   - 每次 `openOverlay` 会返回唯一的 `instanceId`（如 `ov-1`、`ov-2`）。\n2. **严格遵守「当前对话焦点（`currentFocus`）」**：\n   - 观察快照 `active-mcp-tree` 会实时上报 `currentFocus: { id, label, kind }` 以及当前屏幕上所有活着的 `overlays`。\n   - 当用户说「把当前这个的 QPS 改成 350」「开启熔断」「只看 ERROR 日志」等**未明确点名目标**的指令时：\n     - 若 `currentFocus.id` 是某个浮层（如 `ov-1`），**直接作用于该焦点浮层**：调用 `updateOverlay(currentFocus.id, patch)`（或 `updateOverlay(undefined, patch)`），绝不要改动其他浮层。\n     - 若 `currentFocus.id === 'global'` 且存在多个同类浮层、用户又未点名是哪一个，使用 `ask_user` 询问用户要修改哪一个浮层（列出各个浮层的标题与 `instanceId`）。\n   - 如果用户明确点名了某个浮层（例如「把订单服务那个改成 100」），即使焦点在别处，也按名称匹配对应 `instanceId` 调用 `updateOverlay(instanceId, patch)`。\n3. **关闭浮层**：\n   - 用户说「关掉这个浮层 / 关掉 ov-1」时，调用 `closeOverlay(instanceId)`。"
+      "name": "retail-workbench-rules",
+      "instructions": "# 星河数码店铺工作台 · 业务与前端 MCP 协作规则\n\n这是一个演示 WebAssistant 的电商商家后台（所有数据均为演示数据，请勿描述为真实生产数据）。系统采用 **Shell Ambient MCP（双模式外壳）+ 1 个主舞台（Stage）+ 多浮层子 MCP（Overlay）+ 双向注意力焦点** 架构。\n\n## 一、Shell Ambient MCP（双升级模式切换）\n\n- 所有页面都暴露了 `setLayoutMode('gentle' | 'disruptive')`：\n  - 当用户说「切到温和升级模式」「把左侧菜单显示出来」「看看传统后台的样子」时，调用 `setLayoutMode('gentle')`。\n  - 当用户说「切到颠覆模式」「把左侧菜单收起来」「切到无菜单模式」时，调用 `setLayoutMode('disruptive')`。\n\n## 二、展示扁平化（`store-overview` 经营总览）\n\n- 默认包含 6 个模块：`kpi`（核心指标）、`trend`（7日趋势）、`reviews`（差评预警）、`stock`（库存告急清单）、`channels`（渠道流量）、`activities`（店铺动态）。\n- 当用户说「太乱了，我只看差评预警和库存告急」时，先 `render('store-overview')`，再调用 `focusModules(['reviews', 'stock'])`。\n- 当用户说「只看库存告急的商品」或指定精简列时，调用 `focusLowStock({ columns })`（可选列：`name`、`sku`、`category`、`price`、`stock`、`sales7d`、`status`）。\n- 用户要看全部时调用 `resetView()`。\n\n## 三、配置扁平化（`campaign-center` 营销活动）\n\n- 当用户要新建满减/大促活动但**未说明客户通知渠道**（可选：`短信`、`站内信`、`微信服务通知`）时，先用 `ask_user` 追问通知渠道，提供选项 `['短信', '站内信', '微信服务通知']`，不要瞎猜。\n- 拿到通知渠道后，`render('campaign-center')` 并调用 `prefillCampaign({ name, category, threshold, discount, perUserLimit, budget, stackableWithVip, notifyChannel })`。\n- **资金安全红线**：绝不宣称「已发布」，必须提醒商家核对预算与叠加规则后点击「确认发布活动」。\n\n## 四、多浮层子 MCP（Overlay）与注意力焦点\n\n- 所有业务页均暴露 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`，支持并发打开两类子 MCP 浮层：\n  - `sku-adjust`（商品改价补货浮层：`{ productName, price, stock, discountTag }`）\n  - `refund-care`（客诉退款补偿浮层：`{ customerName, orderId, vipLevel, solution, couponAmount, note }`）\n- **延迟赔付政策**：物流卡滞超过 48 小时，黑金 VIP 补偿 ¥100 券、黄金会员 ¥50、普通会员 ¥20；涉及资金补偿一律预填后由人工点「确认发出补偿」。\n- **严格遵守注意力焦点（`active-mcp-tree` 里的 `currentFocus`）**：\n  - 用户说「把这个库存改成 500」「价格改成 799」等未点名目标的指令时：若 `currentFocus.id` 是某个浮层（如 `ov-1`），直接调用 `updateOverlay(currentFocus.id, patch)`，不要改动其他浮层。\n  - 若 `currentFocus.id === 'global'` 且存在多个同类浮层、用户又未点名，用 `ask_user` 询问具体改哪一个浮层。\n  - 用户明确点名商品名/客户名时，按对应 `instanceId` 修改。"
     }
   ]
 }

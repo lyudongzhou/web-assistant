@@ -1,9 +1,12 @@
 <template>
   <section class="home">
+    <!-- 1. 把系统是干嘛的讲清楚 -->
     <div class="hero">
-      <h1 class="headline">不用翻菜单，直接说你想做什么</h1>
+      <p class="kicker">WebAssistant · 前端 MCP 演示站（示例业务：星河数码店铺后台）</p>
+      <h1 class="headline">让现有 Web 系统，平滑进化为 AI 原生工作台</h1>
       <p class="subtitle">
-        将深层嵌套配置压平为一句话，把信息过载的大页裁剪为你此刻关心的视图。
+        无需推倒重写老页面，把每个 Vue 页面和业务浮层变成带 UI 界面的前端 MCP。
+        你可以先用<strong>温和升级</strong>零成本上线，再一键体验<strong>颠覆升级</strong>的无菜单意图流。
       </p>
 
       <form class="composer" @submit.prevent="submitPrompt">
@@ -11,110 +14,110 @@
           v-model="draft"
           class="composer-input"
           type="text"
-          placeholder="例如：给支付网关加一条每秒 200 次的限流，或只看费用和异常日志…"
+          placeholder="直接说你想干嘛：比如“只看差评预警和库存告急”或“建一个满 300 减 50 的耳机大促”…"
           aria-label="告诉助手你想做什么"
         />
         <button class="composer-btn" type="submit" :disabled="!draft.trim()">
-          <span>开始对话</span>
+          <span>让 AI 执行</span>
           <span aria-hidden="true">→</span>
         </button>
       </form>
     </div>
 
-    <div class="pillars">
-      <div class="pillar">
-        <div class="pillar-head">
-          <span class="pillar-index">01</span>
-          <div>
-            <h2 class="pillar-title">配置扁平化</h2>
-            <p class="pillar-desc">一句话穿透多层 Tab 与嵌套抽屉，自动翻译并预填复杂参数，提交交给你确认。</p>
-          </div>
+    <!-- 2. 两种升级路径可视化对比（由 Shell Ambient MCP 驱动，一键切换） -->
+    <div class="mode-cards">
+      <div class="mode-card" :class="{ active: upgradeMode === 'gentle' }">
+        <div class="mode-head">
+          <span class="mode-num">路径 A</span>
+          <h2>温和升级模式（传统后台 + AI 助手）</h2>
         </div>
-        <div class="bubbles">
-          <button
-            v-for="item in configBubbles"
-            :key="item.prompt"
-            type="button"
-            class="bubble"
-            @click="runBubble(item.prompt)"
-          >
-            <span class="bubble-tag">{{ item.tag }}</span>
-            <span class="bubble-text">“{{ item.prompt }}”</span>
-            <span class="bubble-go" aria-hidden="true">→</span>
+        <p class="mode-desc">
+          保留老项目熟悉的<strong>左菜单 + 上标题 + 中内容</strong>结构，只在右下角挂一个 AI 对话浮窗。
+          老系统几乎零重构，业务人员零学习成本即可用对话跳页、查数、预填表单。
+        </p>
+        <div class="mode-actions">
+          <button type="button" class="mode-cta" @click="enterGentleMode">
+            {{ upgradeMode === 'gentle' ? '正在体验温和模式 → 去经营总览' : '切换为温和升级模式体验 →' }}
           </button>
         </div>
       </div>
 
-      <div class="pillar">
-        <div class="pillar-head">
-          <span class="pillar-index">02</span>
-          <div>
-            <h2 class="pillar-title">展示扁平化</h2>
-            <p class="pillar-desc">面对 6 大模块、8 列大表的重型诊断页，按需隐藏无关噪音，只呈现你关心的内容。</p>
-          </div>
+      <div class="mode-card" :class="{ active: upgradeMode === 'disruptive' }">
+        <div class="mode-head">
+          <span class="mode-num primary">路径 B</span>
+          <h2>颠覆升级模式（无菜单 · 意图驱动）</h2>
         </div>
-        <div class="bubbles">
-          <button
-            v-for="item in displayBubbles"
-            :key="item.prompt"
-            type="button"
-            class="bubble"
-            @click="runBubble(item.prompt)"
-          >
-            <span class="bubble-tag">{{ item.tag }}</span>
-            <span class="bubble-text">“{{ item.prompt }}”</span>
-            <span class="bubble-go" aria-hidden="true">→</span>
+        <p class="mode-desc">
+          收起传统左侧菜单，用<strong>一句话压平复杂大促配置、动态去噪聚焦大屏</strong>，
+          并在主屏旁同时唤起多个子 MCP 浮层，通过双向注意力焦点精准操控。
+        </p>
+        <div class="mode-actions">
+          <button type="button" class="mode-cta primary" @click="enterDisruptiveMode">
+            {{ upgradeMode === 'disruptive' ? '当前正在体验颠覆模式 · 点下方剧本开试' : '切换为颠覆升级模式 →' }}
           </button>
         </div>
       </div>
     </div>
 
-    <p class="footnote">
-      点击任意气泡将自动唤起右下角 AI 助手并驱动真实页面 · 也可以点击顶栏手动对比传统复杂界面
-    </p>
+    <!-- 3. 告诉用户进来具体能干嘛（4 个全民秒懂的一键体验剧本） -->
+    <div class="scenarios">
+      <div class="sec-head">
+        <h2>你可以立刻试这 4 件事</h2>
+        <span>点任意气泡，自动唤起右下角 AI 助手并在真实页面中执行</span>
+      </div>
+
+      <div class="bubble-grid">
+        <button
+          v-for="item in scenarios"
+          :key="item.prompt"
+          type="button"
+          class="bubble"
+          @click="runBubble(item.prompt)"
+        >
+          <div class="bubble-top">
+            <span class="bubble-tag">{{ item.tag }}</span>
+            <span class="bubble-sub">{{ item.what }}</span>
+          </div>
+          <p class="bubble-text">“{{ item.prompt }}”</p>
+          <span class="bubble-go" aria-hidden="true">立即体验 →</span>
+        </button>
+      </div>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { triggerAssistantPrompt } from '../utils/assistantTrigger'
+import { switchLayoutMode } from '../mcp/overlayStore'
+import { upgradeMode } from '../stores/uiMode'
 
-interface IntentBubble {
-  tag: string
-  prompt: string
-}
-
-const configBubbles: IntentBubble[] = [
-  {
-    tag: '主舞台 + 多浮层 MCP',
-    prompt: '打开全景诊断只看异常节点，同时在旁边开两个限流浮层：支付网关（200 QPS）和订单服务（150 QPS）',
-  },
-  {
-    tag: '穿透 4 层抽屉',
-    prompt: '给支付网关加一条单 IP 每秒 200 次的限流，触发后返回 429 并开启熔断',
-  },
-  {
-    tag: '追问 + 12 项预填',
-    prompt: '把订单表实时同步到数仓，手机号做脱敏，延迟超过 10 秒告警',
-  },
-]
-
-const displayBubbles: IntentBubble[] = [
-  {
-    tag: '模块级去噪',
-    prompt: '全景页太乱了，我只想看资源费用和异常日志',
-  },
-  {
-    tag: '列裁剪 + 异常聚焦',
-    prompt: '只看高延迟的异常节点，表格只留节点名、区域和 P99',
-  },
-  {
-    tag: '跨浮层日志对照',
-    prompt: '打开配置中心，并在旁边开一个日志速查浮层，只看支付网关的 ERROR',
-  },
-]
-
+const router = useRouter()
 const draft = ref('')
+
+const scenarios = [
+  {
+    tag: '多浮层 MCP + 注意力焦点',
+    what: '边看预警边并排改两款商品',
+    prompt: '打开经营总览只看库存告急，同时在旁边开两个改价补货浮层：降噪耳机（补到 500 件）和机械键盘（补到 300 件）',
+  },
+  {
+    tag: '配置扁平化 + 缺参追问',
+    what: '一句话配齐 12 项大促活动',
+    prompt: '帮我建一个周末限时满 300 减 50 的耳机大促活动，预算 5 万，每人限领 2 张，不和会员折扣叠加',
+  },
+  {
+    tag: '展示扁平化 · 大屏去噪',
+    what: '6 大板块只留你关心的 2 块',
+    prompt: '经营总览太乱了，今天我只看差评预警和库存告急，其他都藏起来',
+  },
+  {
+    tag: '跨页推理 + 资金安全红线',
+    what: '查异常订单并预填 VIP 补偿单',
+    prompt: '查一下林知夏的异常订单，并在旁边开一张售后补偿浮层，按黑金 VIP 规则预填 100 元补偿券',
+  },
+]
 
 function runBubble(prompt: string): void {
   triggerAssistantPrompt(prompt)
@@ -126,28 +129,43 @@ function submitPrompt(): void {
   triggerAssistantPrompt(value)
   draft.value = ''
 }
+
+function enterGentleMode(): void {
+  switchLayoutMode('gentle')
+  void router.push({ name: 'StoreOverview' })
+}
+
+function enterDisruptiveMode(): void {
+  switchLayoutMode('disruptive')
+}
 </script>
 
 <style scoped>
 .home {
-  max-width: 960px;
+  max-width: 1020px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 44px;
+  gap: 36px;
 }
 .hero {
-  width: 100%;
-  max-width: 680px;
+  max-width: 720px;
+  margin: 0 auto;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
+.kicker {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--app-primary);
+  letter-spacing: 0.01em;
+}
 .headline {
   margin: 0;
-  font-size: clamp(28px, 4.4vw, 42px);
+  font-size: clamp(28px, 4.2vw, 40px);
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.18;
@@ -156,12 +174,15 @@ function submitPrompt(): void {
 .subtitle {
   margin: 14px 0 0;
   font-size: 15px;
-  line-height: 1.7;
+  line-height: 1.75;
   color: var(--app-text-secondary);
-  max-width: 540px;
+}
+.subtitle strong {
+  color: var(--app-text);
+  font-weight: 600;
 }
 .composer {
-  margin-top: 28px;
+  margin-top: 24px;
   width: 100%;
   display: flex;
   align-items: center;
@@ -214,67 +235,119 @@ function submitPrompt(): void {
   opacity: 0.35;
   cursor: not-allowed;
 }
-.pillars {
-  width: 100%;
+.mode-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  gap: 18px;
 }
-.pillar {
+.mode-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.72);
+  gap: 12px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(16px);
   border: 1px solid var(--app-border);
   box-shadow: var(--app-shadow-xs);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.pillar-head {
+.mode-card.active {
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08), var(--app-shadow-xs);
+}
+.mode-head {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
 }
-.pillar-index {
-  flex: 0 0 auto;
-  font-family: var(--app-font-mono);
-  font-size: 12px;
+.mode-num {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--app-text-secondary);
+  font-size: 11px;
   font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 8px;
+}
+.mode-num.primary {
   background: var(--app-primary-weak);
   color: var(--app-primary);
-  margin-top: 2px;
 }
-.pillar-title {
+.mode-head h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.mode-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--app-text-secondary);
+  flex: 1;
+}
+.mode-desc strong {
+  color: var(--app-text);
+  font-weight: 600;
+}
+.mode-cta {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-strong);
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s var(--app-ease);
+}
+.mode-cta:hover {
+  border-color: var(--app-primary);
+  color: var(--app-primary);
+  transform: translateY(-1px);
+}
+.mode-cta.primary {
+  border-color: transparent;
+  background: var(--app-primary-weak);
+  color: var(--app-primary);
+  font-weight: 600;
+}
+.scenarios {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sec-head h2 {
   margin: 0;
   font-size: 16px;
   font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--app-text);
+  letter-spacing: -0.015em;
 }
-.pillar-desc {
-  margin: 4px 0 0;
+.sec-head span {
   font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--app-text-secondary);
+  color: var(--app-text-muted);
 }
-.bubbles {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.bubble-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 .bubble {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  width: 100%;
-  padding: 14px 36px 14px 16px;
-  border: 1px solid var(--app-border);
+  gap: 8px;
+  padding: 16px 18px;
   border-radius: 16px;
+  border: 1px solid var(--app-border);
   background: var(--app-surface);
   color: var(--app-text);
   font: inherit;
@@ -288,43 +361,46 @@ function submitPrompt(): void {
   border-color: rgba(37, 99, 235, 0.38);
   box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.24);
 }
+.bubble-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .bubble-tag {
-  font-family: var(--app-font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--app-primary);
-  background: var(--app-primary-weak);
   padding: 2px 8px;
   border-radius: 999px;
+  background: var(--app-primary-weak);
+  color: var(--app-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bubble-sub {
+  font-size: 11.5px;
+  color: var(--app-text-muted);
 }
 .bubble-text {
+  margin: 0;
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1.55;
   color: var(--app-text);
 }
 .bubble-go {
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  transform: translateY(-50%) translateX(-4px);
-  font-size: 14px;
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--app-primary);
-  opacity: 0;
-  transition: opacity 0.18s ease, transform 0.18s var(--app-ease);
+  opacity: 0.78;
+  transition: opacity 0.16s ease, transform 0.16s var(--app-ease);
 }
 .bubble:hover .bubble-go {
   opacity: 1;
-  transform: translateY(-50%) translateX(0);
+  transform: translateX(2px);
 }
-.footnote {
-  margin: 0;
-  font-size: 12px;
-  color: var(--app-text-muted);
-  text-align: center;
-}
-@media (max-width: 780px) {
-  .pillars {
+@media (max-width: 820px) {
+  .mode-cards,
+  .bubble-grid {
     grid-template-columns: 1fr;
   }
 }

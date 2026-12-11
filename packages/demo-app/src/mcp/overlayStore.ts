@@ -1,28 +1,34 @@
-// Active MCP Tree 与双向注意力焦点（Stage + 多 Overlay 子 MCP）。
+// Active MCP Tree + Shell Ambient MCP + 双向注意力焦点。
 //
-// 职责：
-//  1. 管理屏幕上同时活着的 0~N 个 Overlay 子 MCP 实例（每个分配唯一 instanceId，如 ov-1 / ov-2）
-//  2. 维护当前对话焦点 focusId（'global' | 'stage' | 'ov-xxx'），实现“点击浮窗 ↔ 助手焦点栏”双向同步
-//  3. 任何变更实时通过 apiBus.report('active-mcp-tree', ...) 同步给 agent-server，供 LLM 指代消歧
+// 统一管理：
+//  1. Shell Ambient MCP：应用外壳的「温和升级（gentle，左菜单）」与「颠覆升级（disruptive，无菜单）」双模式
+//  2. Stage MCP：当前主舞台页面（对应真实路由，永远 1 个）
+//  3. Overlay MCPs：0~N 个并发原子子浮层（商品调价补货 sku-adjust / 客诉退款补偿 refund-care）
+//  4. Attention Focus：屏幕浮窗 ↔ 助手焦点栏双向同步，实时上报给 agent-server
 import { computed, reactive, ref } from 'vue'
 import { reportData } from '../utils/httpClient'
+import { upgradeMode, setUpgradeMode, type UpgradeMode } from '../stores/uiMode'
 
-export type OverlayKind = 'rate-limit' | 'log-inspector'
+export type OverlayKind = 'sku-adjust' | 'refund-care'
 export type OverlayScope = 'stage' | 'session'
 
-export interface RateLimitOverlayState {
-  service: string
-  targetPath: string
-  limitType: '单 IP' | '单用户' | '全局'
-  qpsLimit: number
-  statusCode: number
-  enableCircuitBreaker: boolean
+export interface SkuAdjustOverlayState {
+  productName: string
+  sku: string
+  price: number
+  stock: number
+  discountTag: string
   saved?: boolean
 }
 
-export interface LogInspectorOverlayState {
-  serviceFilter: string
-  levelFilter: '' | 'ERROR' | 'WARN'
+export interface RefundCareOverlayState {
+  customerName: string
+  orderId: string
+  vipLevel: string
+  solution: '加急补发 + 优惠券' | '仅退款不退货' | '退货退款 + 运费险'
+  couponAmount: number
+  note: string
+  saved?: boolean
 }
 
 export interface OverlayInstance {
@@ -31,7 +37,7 @@ export interface OverlayInstance {
   title: string
   scope: OverlayScope
   aiPulse: boolean
-  state: RateLimitOverlayState | LogInspectorOverlayState
+  state: SkuAdjustOverlayState | RefundCareOverlayState
 }
 
 export interface OpenOverlayInput {
@@ -47,6 +53,9 @@ export const focusId = ref<string>('stage')
 export const currentStageTitle = ref<string>('首页')
 export const currentStageTag = ref<string>('home')
 
+/** 简单的领域变更版本号（浮层保存后自增，主舞台列表可响应刷新） */
+export const domainMutationVersion = ref(0)
+
 let seq = 0
 
 export const focusedOverlay = computed(
@@ -60,9 +69,13 @@ export const focusLabel = computed(() => {
   return ov ? `${ov.title} (${ov.instanceId})` : `主舞台 · ${currentStageTitle.value}`
 })
 
-/** 把当前屏幕上活着的 MCP 树与注意力焦点上报给 agent-server */
+/** 上报完整 Active MCP Tree（含外壳双模式、主舞台、浮层列表与当前注意力焦点） */
 export function reportActiveMcpTree(): void {
   reportData('active-mcp-tree', {
+    shell: {
+      layoutMode: upgradeMode.value,
+      sidebarVisible: upgradeMode.value === 'gentle',
+    },
     stage: {
       tag: currentStageTag.value,
       title: currentStageTitle.value,
@@ -87,11 +100,17 @@ export function reportActiveMcpTree(): void {
   })
 }
 
+/** Shell Ambient MCP 动作：切换「温和升级（左菜单）」或「颠覆升级（无菜单）」 */
+export function switchLayoutMode(mode: UpgradeMode): { layoutMode: UpgradeMode; sidebarVisible: boolean } {
+  setUpgradeMode(mode)
+  reportActiveMcpTree()
+  return { layoutMode: mode, sidebarVisible: mode === 'gentle' }
+}
+
 export function setStageMeta(tag: string, title: string): void {
   const changed = currentStageTag.value !== tag
   currentStageTag.value = tag
   currentStageTitle.value = title
-  // 切换主舞台时，自动回收 scope === 'stage' 的临时子 MCP（保留 session 跨页常驻浮层）
   if (changed) {
     for (let i = overlays.length - 1; i >= 0; i -= 1) {
       if (overlays[i].scope === 'stage') {
@@ -115,36 +134,50 @@ function pulseOverlay(ov: OverlayInstance): void {
   }, 1500)
 }
 
-/** 打开一个新的子 MCP 浮层（支持同时打开多个，返回唯一 instanceId） */
+/** 打开一个独立子 MCP 浮层（支持同时打开多个，返回唯一 instanceId） */
 export function openOverlay(input: OpenOverlayInput): {
   instanceId: string
   kind: OverlayKind
   title: string
-  state: RateLimitOverlayState | LogInspectorOverlayState
+  state: SkuAdjustOverlayState | RefundCareOverlayState
 } {
   const id = `ov-${++seq}`
   const preset = input.preset ?? {}
-  let state: RateLimitOverlayState | LogInspectorOverlayState
+  let state: SkuAdjustOverlayState | RefundCareOverlayState
   let defaultTitle: string
 
-  if (input.kind === 'rate-limit') {
-    const service = typeof preset.service === 'string' && preset.service ? preset.service : '支付网关'
-    defaultTitle = `${service}限流`
+  if (input.kind === 'sku-adjust') {
+    const productName =
+      typeof preset.productName === 'string' && preset.productName ? preset.productName : '星河降噪耳机 Pro'
+    const skuMap: Record<string, { sku: string; price: number; stock: number }> = {
+      降噪耳机: { sku: 'SKU-HP-01', price: 899, stock: 12 },
+      机械键盘: { sku: 'SKU-KB-02', price: 499, stock: 8 },
+      充电宝: { sku: 'SKU-PB-03', price: 169, stock: 5 },
+      显示器: { sku: 'SKU-MN-04', price: 1299, stock: 64 },
+    }
+    const matched = Object.entries(skuMap).find(([k]) => productName.includes(k))?.[1]
+    defaultTitle = `${productName}·改价补货`
     state = {
-      service,
-      targetPath: typeof preset.targetPath === 'string' ? preset.targetPath : service.includes('支付') ? '/api/pay/*' : '/api/*',
-      limitType: (preset.limitType as RateLimitOverlayState['limitType']) || '单 IP',
-      qpsLimit: typeof preset.qpsLimit === 'number' ? preset.qpsLimit : 200,
-      statusCode: typeof preset.statusCode === 'number' ? preset.statusCode : 429,
-      enableCircuitBreaker: typeof preset.enableCircuitBreaker === 'boolean' ? preset.enableCircuitBreaker : false,
+      productName,
+      sku: typeof preset.sku === 'string' ? preset.sku : matched?.sku ?? 'SKU-CUSTOM',
+      price: typeof preset.price === 'number' ? preset.price : matched?.price ?? 599,
+      stock: typeof preset.stock === 'number' ? preset.stock : matched?.stock ?? 200,
+      discountTag: typeof preset.discountTag === 'string' ? preset.discountTag : '大促直降',
       saved: false,
     }
   } else {
-    const serviceFilter = typeof preset.serviceFilter === 'string' ? preset.serviceFilter : ''
-    defaultTitle = serviceFilter ? `${serviceFilter}日志` : '实时日志速查'
+    const customerName =
+      typeof preset.customerName === 'string' && preset.customerName ? preset.customerName : '林知夏'
+    defaultTitle = `${customerName}·售后补偿`
     state = {
-      serviceFilter,
-      levelFilter: (preset.levelFilter as LogInspectorOverlayState['levelFilter']) || '',
+      customerName,
+      orderId: typeof preset.orderId === 'string' ? preset.orderId : 'ORD-2026-8842',
+      vipLevel: typeof preset.vipLevel === 'string' ? preset.vipLevel : '黑金 VIP',
+      solution:
+        (preset.solution as RefundCareOverlayState['solution']) || '加急补发 + 优惠券',
+      couponAmount: typeof preset.couponAmount === 'number' ? preset.couponAmount : 100,
+      note: typeof preset.note === 'string' ? preset.note : '物流延迟超 48h，按黑金 VIP 规则优先补偿',
+      saved: false,
     }
   }
 
@@ -168,7 +201,7 @@ export function openOverlay(input: OpenOverlayInput): {
   }
 }
 
-/** 更新指定子 MCP 浮层的状态（instanceId 不传时默认作用于当前焦点浮层） */
+/** 更新指定子 MCP 浮层（不传 instanceId 时默认作用于当前对话焦点浮层） */
 export function updateOverlay(
   instanceId: string | undefined,
   patch: Record<string, unknown>,
@@ -184,8 +217,11 @@ export function updateOverlay(
     }
   }
   Object.assign(target.state, patch)
-  if (typeof patch.service === 'string' && patch.service && target.kind === 'rate-limit') {
-    target.title = `${patch.service}限流`
+  if (target.kind === 'sku-adjust' && typeof patch.productName === 'string' && patch.productName) {
+    target.title = `${patch.productName}·改价补货`
+  }
+  if (target.kind === 'refund-care' && typeof patch.customerName === 'string' && patch.customerName) {
+    target.title = `${patch.customerName}·售后补偿`
   }
   focusId.value = target.instanceId
   pulseOverlay(target)
@@ -212,10 +248,11 @@ export function closeOverlay(instanceId?: string): { closed: string | null; rema
   return { closed: targetId, remaining: overlays.length }
 }
 
-/** 列出当前所有活着的浮层子 MCP 与焦点 */
-export function listOverlays(): { focusId: string; focusLabel: string; overlays: Array<{ instanceId: string; kind: OverlayKind; title: string; state: unknown }> } {
+/** 列出当前所有活着的浮层子 MCP、外壳模式与焦点 */
+export function listOverlays() {
   reportActiveMcpTree()
   return {
+    layoutMode: upgradeMode.value,
     focusId: focusId.value,
     focusLabel: focusLabel.value,
     overlays: overlays.map((ov) => ({
@@ -225,4 +262,8 @@ export function listOverlays(): { focusId: string; focusLabel: string; overlays:
       state: { ...ov.state },
     })),
   }
+}
+
+export function notifyDomainMutated(): void {
+  domainMutationVersion.value += 1
 }

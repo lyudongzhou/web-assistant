@@ -1,5 +1,5 @@
 <template>
-  <!-- 多浮层子 MCP 宿主：支持同时挂载多个 Overlay 实例，点击任意浮窗即切换对话焦点 -->
+  <!-- 多浮层子 MCP 宿主：支持并发打开多个原子浮窗（改价补货 / 客诉退款补偿），点击即切换对话焦点 -->
   <div v-if="overlays.length" class="overlay-rack" aria-label="已打开的子 MCP 浮层">
     <article
       v-for="ov in overlays"
@@ -16,136 +16,147 @@
         <strong class="ov-title">{{ ov.title }}</strong>
         <span v-if="ov.aiPulse" class="ov-pill ai">AI 已调整</span>
         <span v-else-if="focusId === ov.instanceId" class="ov-pill focus">当前焦点</span>
-        <button
-          type="button"
-          class="ov-close"
-          title="关闭浮层"
-          @click.stop="closeOverlay(ov.instanceId)"
-        >
-          ×
-        </button>
+        <button type="button" class="ov-close" title="关闭浮层" @click.stop="closeOverlay(ov.instanceId)">×</button>
       </header>
 
-      <!-- 子 MCP 类型 1：限流策略原子浮层 -->
-      <div v-if="ov.kind === 'rate-limit'" class="ov-body">
+      <!-- 子 MCP 1：商品改价补货浮层 -->
+      <div v-if="ov.kind === 'sku-adjust'" class="ov-body">
         <div class="field-row">
-          <label>目标服务</label>
+          <label>商品名称</label>
           <el-input
-            v-model="(ov.state as RateLimitOverlayState).service"
-            size="small"
-            @change="onManualChange(ov)"
-          />
-        </div>
-        <div class="field-row">
-          <label>匹配路径</label>
-          <el-input
-            v-model="(ov.state as RateLimitOverlayState).targetPath"
+            v-model="(ov.state as SkuAdjustOverlayState).productName"
             size="small"
             @change="onManualChange(ov)"
           />
         </div>
         <div class="field-grid">
           <div class="field-row">
-            <label>限流维度</label>
-            <el-select
-              v-model="(ov.state as RateLimitOverlayState).limitType"
-              size="small"
-              style="width: 100%"
-              @change="onManualChange(ov)"
-            >
-              <el-option label="单 IP" value="单 IP" />
-              <el-option label="单用户" value="单用户" />
-              <el-option label="全局" value="全局" />
-            </el-select>
-          </div>
-          <div class="field-row">
-            <label>QPS 阈值</label>
+            <label>售价 (¥)</label>
             <el-input-number
-              v-model="(ov.state as RateLimitOverlayState).qpsLimit"
+              v-model="(ov.state as SkuAdjustOverlayState).price"
               size="small"
               :min="1"
-              :max="100000"
+              :max="99999"
+              controls-position="right"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            />
+          </div>
+          <div class="field-row">
+            <label>库存 (件)</label>
+            <el-input-number
+              v-model="(ov.state as SkuAdjustOverlayState).stock"
+              size="small"
+              :min="0"
+              :max="99999"
               controls-position="right"
               style="width: 100%"
               @change="onManualChange(ov)"
             />
           </div>
         </div>
-        <div class="field-grid">
-          <div class="field-row">
-            <label>状态码</label>
-            <el-input-number
-              v-model="(ov.state as RateLimitOverlayState).statusCode"
-              size="small"
-              :min="400"
-              :max="599"
-              controls-position="right"
-              style="width: 100%"
-              @change="onManualChange(ov)"
-            />
-          </div>
-          <div class="field-row">
-            <label>自动熔断</label>
-            <el-switch
-              v-model="(ov.state as RateLimitOverlayState).enableCircuitBreaker"
-              size="small"
-              active-text="开"
-              inactive-text="关"
-              @change="onManualChange(ov)"
-            />
-          </div>
+        <div class="field-row">
+          <label>营销标签</label>
+          <el-input
+            v-model="(ov.state as SkuAdjustOverlayState).discountTag"
+            size="small"
+            placeholder="如：大促直降 / 现货速发"
+            @change="onManualChange(ov)"
+          />
         </div>
 
         <footer class="ov-foot">
           <span class="ov-hint">
-            {{ (ov.state as RateLimitOverlayState).saved ? '已生效并同步配置中心' : '人工确认后生效' }}
+            {{ (ov.state as SkuAdjustOverlayState).saved ? '已同步更新商品库' : '核对后点击确认生效' }}
           </span>
           <el-button
             type="primary"
             size="small"
-            :disabled="(ov.state as RateLimitOverlayState).saved"
-            @click.stop="saveRateLimitOverlay(ov)"
+            :disabled="(ov.state as SkuAdjustOverlayState).saved"
+            @click.stop="saveSkuOverlay(ov)"
           >
-            {{ (ov.state as RateLimitOverlayState).saved ? '已保存' : '确认保存' }}
+            {{ (ov.state as SkuAdjustOverlayState).saved ? '已生效' : '确认调价补货' }}
           </el-button>
         </footer>
       </div>
 
-      <!-- 子 MCP 类型 2：实时日志速查原子浮层 -->
+      <!-- 子 MCP 2：客诉退款补偿浮层 -->
       <div v-else class="ov-body">
-        <div class="log-filters">
-          <el-input
-            v-model="(ov.state as LogInspectorOverlayState).serviceFilter"
-            size="small"
-            placeholder="按服务筛选（如 支付网关）"
-            clearable
-            @input="onManualChange(ov)"
-          />
+        <div class="field-grid">
+          <div class="field-row">
+            <label>客户姓名</label>
+            <el-input
+              v-model="(ov.state as RefundCareOverlayState).customerName"
+              size="small"
+              @change="onManualChange(ov)"
+            />
+          </div>
+          <div class="field-row">
+            <label>会员等级</label>
+            <el-input
+              v-model="(ov.state as RefundCareOverlayState).vipLevel"
+              size="small"
+              @change="onManualChange(ov)"
+            />
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field-row">
+            <label>关联订单</label>
+            <el-input
+              v-model="(ov.state as RefundCareOverlayState).orderId"
+              size="small"
+              @change="onManualChange(ov)"
+            />
+          </div>
+          <div class="field-row">
+            <label>补偿券金额 (¥)</label>
+            <el-input-number
+              v-model="(ov.state as RefundCareOverlayState).couponAmount"
+              size="small"
+              :min="0"
+              :max="2000"
+              controls-position="right"
+              style="width: 100%"
+              @change="onManualChange(ov)"
+            />
+          </div>
+        </div>
+        <div class="field-row">
+          <label>处理方案</label>
           <el-select
-            v-model="(ov.state as LogInspectorOverlayState).levelFilter"
+            v-model="(ov.state as RefundCareOverlayState).solution"
             size="small"
-            placeholder="级别"
-            clearable
-            style="width: 96px"
+            style="width: 100%"
             @change="onManualChange(ov)"
           >
-            <el-option label="ERROR" value="ERROR" />
-            <el-option label="WARN" value="WARN" />
+            <el-option label="加急补发 + 优惠券" value="加急补发 + 优惠券" />
+            <el-option label="仅退款不退货" value="仅退款不退货" />
+            <el-option label="退货退款 + 运费险" value="退货退款 + 运费险" />
           </el-select>
         </div>
-        <div class="ov-logs">
-          <div v-for="log in filteredLogs(ov.state as LogInspectorOverlayState)" :key="log.traceId" class="ov-log">
-            <div class="ov-log-top">
-              <span class="lvl" :class="log.level.toLowerCase()">{{ log.level }}</span>
-              <span class="svc">{{ log.service }}</span>
-              <span class="time">{{ log.time }}</span>
-            </div>
-            <p class="msg">{{ log.message }}</p>
-          </div>
-          <p v-if="!filteredLogs(ov.state as LogInspectorOverlayState).length" class="empty">
-            没有匹配的日志
-          </p>
+        <div class="field-row">
+          <label>客服备注</label>
+          <el-input
+            v-model="(ov.state as RefundCareOverlayState).note"
+            size="small"
+            @change="onManualChange(ov)"
+          />
         </div>
+
+        <footer class="ov-foot">
+          <span class="ov-hint">
+            {{ (ov.state as RefundCareOverlayState).saved ? '补偿工单已发出' : '涉及资金，由人工确认' }}
+          </span>
+          <el-button
+            type="primary"
+            size="small"
+            :disabled="(ov.state as RefundCareOverlayState).saved"
+            @click.stop="saveRefundOverlay(ov)"
+          >
+            {{ (ov.state as RefundCareOverlayState).saved ? '已发出' : '确认发出补偿' }}
+          </el-button>
+        </footer>
       </div>
     </article>
   </div>
@@ -156,94 +167,54 @@ import { ElMessage } from 'element-plus'
 import {
   closeOverlay,
   focusId,
+  notifyDomainMutated,
   overlays,
   reportActiveMcpTree,
   setFocus,
-  type LogInspectorOverlayState,
   type OverlayInstance,
-  type RateLimitOverlayState,
+  type RefundCareOverlayState,
+  type SkuAdjustOverlayState,
 } from '../mcp/overlayStore'
+import { loadProducts, saveProducts } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
 
-const STORAGE_RULES_KEY = 'wa_showcase_rate_rules_v1'
-
-const SAMPLE_LOGS = [
-  {
-    level: 'ERROR',
-    service: '支付网关',
-    traceId: 'tr-98f21a',
-    time: '16:12:08',
-    message: 'Upstream bank-channel timeout 3000ms (pay-gw-hz-02, p99=342ms)',
-  },
-  {
-    level: 'ERROR',
-    service: '数据同步引擎',
-    traceId: 'tr-98f19c',
-    time: '16:09:41',
-    message: 'ClickHouse write batch lag exceeded 18s on prod_mysql.orders',
-  },
-  {
-    level: 'WARN',
-    service: '订单服务',
-    traceId: 'tr-98e91d',
-    time: '16:04:22',
-    message: 'Burst traffic 190 QPS approaching threshold on /api/orders/create',
-  },
-  {
-    level: 'WARN',
-    service: '商品搜索服务',
-    traceId: 'tr-98e87b',
-    time: '15:54:12',
-    message: 'Rate limiter triggered 429 for 3 suspicious IPs',
-  },
-]
-
-function filteredLogs(state: LogInspectorOverlayState) {
-  return SAMPLE_LOGS.filter((log) => {
-    if (state.serviceFilter && !log.service.includes(state.serviceFilter)) return false
-    if (state.levelFilter && log.level !== state.levelFilter) return false
-    return true
-  })
-}
-
 function onManualChange(ov: OverlayInstance): void {
-  if (ov.kind === 'rate-limit') {
-    const s = ov.state as RateLimitOverlayState
-    if (s.service.trim()) ov.title = `${s.service.trim()}限流`
+  if (ov.kind === 'sku-adjust') {
+    const s = ov.state as SkuAdjustOverlayState
+    if (s.productName.trim()) ov.title = `${s.productName.trim()}·改价补货`
+    s.saved = false
+  } else {
+    const s = ov.state as RefundCareOverlayState
+    if (s.customerName.trim()) ov.title = `${s.customerName.trim()}·售后补偿`
     s.saved = false
   }
   reportActiveMcpTree()
 }
 
-function saveRateLimitOverlay(ov: OverlayInstance): void {
-  const s = ov.state as RateLimitOverlayState
-  if (!s.service.trim()) {
-    ElMessage.warning('请填写目标服务名称')
-    return
-  }
-  try {
-    const raw = localStorage.getItem(STORAGE_RULES_KEY)
-    const list = raw ? (JSON.parse(raw) as unknown[]) : []
-    list.unshift({
-      id: `rl-${Date.now().toString(36)}`,
-      service: s.service,
-      targetPath: s.targetPath,
-      limitType: s.limitType,
-      qpsLimit: s.qpsLimit,
-      burst: Math.round(s.qpsLimit * 1.5),
-      statusCode: s.statusCode,
-      enableCircuitBreaker: s.enableCircuitBreaker,
-      errorRateThreshold: 15,
-      breakDurationSec: 30,
-      note: `由浮层子 MCP (${ov.instanceId}) 保存`,
-    })
-    localStorage.setItem(STORAGE_RULES_KEY, JSON.stringify(list))
-  } catch {
-    // 忽略存储异常
+function saveSkuOverlay(ov: OverlayInstance): void {
+  const s = ov.state as SkuAdjustOverlayState
+  const list = loadProducts()
+  const hit = list.find((p) => p.sku === s.sku || p.name.includes(s.productName) || s.productName.includes(p.name))
+  if (hit) {
+    hit.price = s.price
+    hit.stock = s.stock
+    hit.status = s.stock <= 15 ? '库存告急' : '正常在售'
+    hit.discountTag = s.discountTag
+    saveProducts(list)
   }
   s.saved = true
-  ElMessage.success(`已保存「${s.service}」限流策略（${s.qpsLimit} QPS）`)
-  reportData('overlay-rate-limit-saved', { instanceId: ov.instanceId, ...s })
+  notifyDomainMutated()
+  ElMessage.success(`已更新「${s.productName}」：¥${s.price} / 库存 ${s.stock} 件`)
+  reportData('overlay-sku-saved', { instanceId: ov.instanceId, ...s })
+  reportActiveMcpTree()
+}
+
+function saveRefundOverlay(ov: OverlayInstance): void {
+  const s = ov.state as RefundCareOverlayState
+  s.saved = true
+  notifyDomainMutated()
+  ElMessage.success(`已向「${s.customerName}」发出 ${s.solution}（补偿 ¥${s.couponAmount}）`)
+  reportData('overlay-refund-saved', { instanceId: ov.instanceId, ...s })
   reportActiveMcpTree()
 }
 </script>
@@ -266,7 +237,7 @@ function saveRateLimitOverlay(ov: OverlayInstance): void {
   pointer-events: auto;
   flex: 0 0 310px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(22px) saturate(170%);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   border: 1px solid rgba(15, 23, 42, 0.12);
@@ -287,15 +258,11 @@ function saveRateLimitOverlay(ov: OverlayInstance): void {
 }
 .ov-card.focused {
   border-color: var(--app-primary);
-  box-shadow:
-    0 0 0 3px var(--app-primary-ring),
-    0 20px 48px -14px rgba(37, 99, 235, 0.26);
+  box-shadow: 0 0 0 3px var(--app-primary-ring), 0 20px 48px -14px rgba(37, 99, 235, 0.26);
 }
 .ov-card.pulsing {
   border-color: var(--app-primary);
-  box-shadow:
-    0 0 0 5px rgba(37, 99, 235, 0.24),
-    0 20px 50px -12px rgba(37, 99, 235, 0.32);
+  box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.24), 0 20px 50px -12px rgba(37, 99, 235, 0.32);
 }
 .ov-head {
   display: flex;
@@ -303,7 +270,7 @@ function saveRateLimitOverlay(ov: OverlayInstance): void {
   gap: 7px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--app-border);
-  background: rgba(248, 250, 252, 0.8);
+  background: rgba(248, 250, 252, 0.85);
   cursor: pointer;
 }
 .ov-id {
@@ -387,67 +354,6 @@ function saveRateLimitOverlay(ov: OverlayInstance): void {
 }
 .ov-hint {
   font-size: 11px;
-  color: var(--app-text-muted);
-}
-.log-filters {
-  display: flex;
-  gap: 6px;
-}
-.ov-logs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 210px;
-  overflow-y: auto;
-}
-.ov-log {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--app-surface-subtle);
-  border: 1px solid var(--app-border);
-}
-.ov-log-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  margin-bottom: 3px;
-}
-.lvl {
-  padding: 0 5px;
-  border-radius: 4px;
-  font-family: var(--app-font-mono);
-  font-size: 10px;
-  font-weight: 600;
-}
-.lvl.error {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-.lvl.warn {
-  background: #fef3c7;
-  color: #b45309;
-}
-.svc {
-  font-weight: 600;
-  color: var(--app-text);
-}
-.time {
-  margin-left: auto;
-  font-family: var(--app-font-mono);
-  color: var(--app-text-muted);
-}
-.msg {
-  margin: 0;
-  font-family: var(--app-font-mono);
-  font-size: 11px;
-  color: var(--app-text-secondary);
-  word-break: break-word;
-}
-.empty {
-  margin: 8px 0;
-  text-align: center;
-  font-size: 12px;
   color: var(--app-text-muted);
 }
 @media (max-width: 960px) {

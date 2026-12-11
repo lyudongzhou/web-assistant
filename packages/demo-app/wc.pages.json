@@ -3,18 +3,32 @@
   "rules": ["rules/domain.md"],
   "pages": [
     {
-      "name": "ConfigCenter",
-      "tag": "config-center",
-      "path": "/config",
-      "title": "配置中心（配置扁平化）",
-      "component": "src/pages/ConfigCenter.vue"
+      "name": "StoreOverview",
+      "tag": "store-overview",
+      "path": "/overview",
+      "title": "经营总览（展示扁平化）",
+      "component": "src/pages/StoreOverview.vue"
     },
     {
-      "name": "InsightsView",
-      "tag": "insights-view",
-      "path": "/insights",
-      "title": "全景诊断（展示扁平化）",
-      "component": "src/pages/InsightsView.vue"
+      "name": "CampaignCenter",
+      "tag": "campaign-center",
+      "path": "/campaigns",
+      "title": "营销活动配置（配置扁平化）",
+      "component": "src/pages/CampaignCenter.vue"
+    },
+    {
+      "name": "ProductList",
+      "tag": "product-list",
+      "path": "/products",
+      "title": "商品与库存管理",
+      "component": "src/pages/ProductList.vue"
+    },
+    {
+      "name": "StoreOrders",
+      "tag": "store-orders",
+      "path": "/orders",
+      "title": "订单与售后管理",
+      "component": "src/pages/StoreOrders.vue"
     }
   ]
 }
