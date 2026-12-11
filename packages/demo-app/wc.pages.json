@@ -14,14 +14,16 @@
       "tag": "concept-studio",
       "path": "/concept",
       "title": "Web-MCP 核心概念",
-      "component": "src/pages/ConceptStudio.vue"
+      "component": "src/pages/ConceptStudio.vue",
+      "rules": ["src/pages/ConceptStudio.md"]
     },
     {
       "name": "UsageDocs",
       "tag": "usage-docs",
       "path": "/docs",
       "title": "WebAssistant 用法指南",
-      "component": "src/pages/UsageDocs.vue"
+      "component": "src/pages/UsageDocs.vue",
+      "rules": ["src/pages/UsageDocs.md"]
     },
     {
       "name": "PlaygroundHub",
@@ -35,28 +37,32 @@
       "tag": "store-overview",
       "path": "/overview",
       "title": "经营总览（展示扁平化）",
-      "component": "src/pages/StoreOverview.vue"
+      "component": "src/pages/StoreOverview.vue",
+      "rules": ["src/pages/StoreOverview.md"]
     },
     {
       "name": "CampaignCenter",
       "tag": "campaign-center",
       "path": "/campaigns",
       "title": "营销活动配置（配置扁平化）",
-      "component": "src/pages/CampaignCenter.vue"
+      "component": "src/pages/CampaignCenter.vue",
+      "rules": ["src/pages/CampaignCenter.md"]
     },
     {
       "name": "ProductList",
       "tag": "product-list",
       "path": "/products",
       "title": "商品与库存管理",
-      "component": "src/pages/ProductList.vue"
+      "component": "src/pages/ProductList.vue",
+      "rules": ["src/pages/ProductList.md"]
     },
     {
       "name": "StoreOrders",
       "tag": "store-orders",
       "path": "/orders",
       "title": "订单与售后管理",
-      "component": "src/pages/StoreOrders.vue"
+      "component": "src/pages/StoreOrders.vue",
+      "rules": ["src/pages/StoreOrders.md"]
     }
   ]
 }

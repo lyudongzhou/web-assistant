@@ -1,6 +1,7 @@
 // 外观与主题实验室状态：实时驱动 Dock（--wa-*）与浮层（--ov-*）的 CSS Design Tokens，
 // 直观展示「零侵入改肤色 / 改材质 / 改尺寸」的 L1 级扩展能力，并支持导出可直接复制的 CSS 代码。
 import { computed, reactive, ref, watch } from 'vue'
+import { reportData } from '../utils/httpClient'
 
 export type ThemePresetId = 'spatial' | 'midnight' | 'emerald' | 'amber'
 export type RadiusScale = 'rounded' | 'standard' | 'sharp'
@@ -260,15 +261,47 @@ function loadInitial(): ThemeState {
 export const themeState = reactive<ThemeState>(loadInitial())
 export const themeCustomizerOpen = ref(false)
 
-export function openThemeCustomizer(): void {
-  themeCustomizerOpen.value = true
+let themeOverlayOpener: ((open?: boolean) => void) | null = null
+
+export function registerThemeOverlayOpener(fn: ((open?: boolean) => void) | null): void {
+  themeOverlayOpener = fn
 }
 
-export function resetThemeState(): void {
+export function openThemeCustomizer(open = true): { open: boolean; theme: ThemeState } {
+  themeCustomizerOpen.value = open
+  themeOverlayOpener?.(open)
+  return { open, theme: { ...themeState } }
+}
+
+export function resetThemeState(): ThemeState {
   themeState.preset = 'spatial'
   themeState.radius = 'standard'
   themeState.dockWidth = 'standard'
   themeState.overlaySkin = 'follow'
+  reportData('active-theme', { ...themeState })
+  return { ...themeState }
+}
+
+/** Shell Ambient MCP：供 AI 或宿主通过代码直接切换 Dock 与浮层主题、圆角与宽度 */
+export function setTheme(patch: Partial<ThemeState> & { reset?: boolean } = {}): ThemeState {
+  if (patch.reset) return resetThemeState()
+  if (patch.preset && THEME_PRESETS.some((p) => p.id === patch.preset)) {
+    themeState.preset = patch.preset
+  }
+  if (patch.radius && patch.radius in RADIUS_TOKENS) {
+    themeState.radius = patch.radius
+  }
+  if (patch.dockWidth && patch.dockWidth in WIDTH_TOKENS) {
+    themeState.dockWidth = patch.dockWidth
+  }
+  if (
+    patch.overlaySkin &&
+    (patch.overlaySkin === 'follow' || patch.overlaySkin in OVERLAY_SKIN_OVERRIDES)
+  ) {
+    themeState.overlaySkin = patch.overlaySkin
+  }
+  reportData('active-theme', { ...themeState })
+  return { ...themeState }
 }
 
 export const activeThemeTokens = computed<Record<string, string>>(() => {

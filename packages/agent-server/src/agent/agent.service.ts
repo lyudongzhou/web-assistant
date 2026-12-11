@@ -138,6 +138,10 @@ interface SessionAgentEntry {
    * 没有它过程区就只能显示一堆没有时间感的步骤。
    */
   toolStartedAt: Map<string, number>
+  /** 本轮中止原因（区分超时 / 用户取消 / 终止计划 / 断连） */
+  abortReason?: string
+  /** 本轮是否触发了 AGENT_RUN_TIMEOUT_MS 硬超时 */
+  timedOut?: boolean
   /**
    * 本轮由收尾工具（`propose_plan` / `revise_plan` / `handoff_step` / `ask_user` / `finish_turn`）
    * 结束时的投影结果。
@@ -271,7 +275,32 @@ export class AgentService {
         required: ['tag'],
       },
       execute: async (input: RenderToolArgs) => {
-        return this.rpc.call(sessionId, 'render', input, TOOL_TIMEOUT_MS)
+        const result = await this.rpc.call(sessionId, 'render', input, TOOL_TIMEOUT_MS)
+        const pageContext = this.manifests.buildPageRecall(input.tag)
+        if (result && typeof result === 'object') {
+          return { ...result, pageContext }
+        }
+        return { result, pageContext }
+      },
+    })
+
+    const recallPageContextTool = createTool<{ tag: string }, unknown>({
+      name: 'recall_page_context',
+      description:
+        '按需召回指定页面的完整上下文（可调用方法参数签名、页面专属业务规则与数据源）。' +
+        '纯本地内存读取（<1ms），不触发页面跳转。在跨页规划或颠覆模式下不跳页直接开业务浮层前调用。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tag: {
+            type: 'string',
+            description: '目标页面 tag，取自可用页面清单里的 <tag>',
+          },
+        },
+        required: ['tag'],
+      },
+      execute: async (input: { tag: string }) => {
+        return this.manifests.buildPageRecall(input.tag)
       },
     })
 
@@ -604,6 +633,7 @@ export class AgentService {
         systemPrompt: STATIC_SYSTEM_PROMPT,
         tools: [
           renderTool,
+          recallPageContextTool,
           waitTool,
           callPageMethodTool,
           proposePlanTool,
@@ -642,6 +672,13 @@ export class AgentService {
            * SDK 把 `skip` 变成 isError 的 tool-result 回给模型，模型据此转向 propose_plan / revise_plan。
            */
           beforeTool: (context: BeforeToolContext) => {
+            if (entry.turnEnd) {
+              return {
+                skip: true as const,
+                reason:
+                  '本轮已经通过收尾工具结束（等待用户回应），不要再调用任何工具，请直接结束本轮回复。',
+              }
+            }
             const decision = beforeToolGate({
               toolName: context.tool.name,
               revisingPlan: session.planTurn != null,
@@ -763,6 +800,8 @@ export class AgentService {
     entry.streamedText = ''
     entry.errorClass = undefined
     entry.turnEnd = undefined
+    entry.abortReason = undefined
+    entry.timedOut = undefined
     // 上一轮若有工具没收到 tool-finished（abort / 超时），残留的配对会算出离谱耗时 —— 每轮清空
     entry.toolStartedAt.clear()
     // 上一轮计划若已完成或已取消，新话题开启时自动退场，不再污染本轮上下文与门禁
@@ -819,6 +858,7 @@ export class AgentService {
     // 模式判定必须早于任何模型调用（hooks 与 prompt 都要读它），也早于客户端看到的第一条消息
     this.decideMode(session, text, options.mode)
 
+    const runTimeoutMs = Number(process.env.AGENT_RUN_TIMEOUT_MS || 60_000)
     session.activeRun = {
       id: crypto.randomUUID(),
       status: 'running',
@@ -826,11 +866,24 @@ export class AgentService {
       startedAt: Date.now(),
       updatedAt: Date.now(),
       stepCount: 0,
-      deadline: Date.now() + Number(process.env.AGENT_RUN_TIMEOUT_MS || 60_000),
+      deadline: Date.now() + runTimeoutMs,
     }
     this.logger.log(
       `agent run start session=${sessionId} runId=${session.activeRun.id} mode=${session.modeDecision?.effective ?? '-'} goal="${truncate(text)}"`,
     )
+
+    // 真正的总超时看门狗：避免上游 LLM 响应挂死时永远锁死 entry.running
+    const runTimer =
+      runTimeoutMs > 0
+        ? setTimeout(() => {
+            if (!entry.running) return
+            entry.timedOut = true
+            this.logger.warn(
+              `agent run timeout session=${sessionId} elapsed>${runTimeoutMs}ms，自动中止`,
+            )
+            this.abort(sessionId, `run timeout (${runTimeoutMs}ms)`)
+          }, runTimeoutMs)
+        : null
 
     try {
       const result = await entry.agent.run(text)
@@ -843,7 +896,19 @@ export class AgentService {
       const limitExhausted = isBudgetExhausted(result)
       session.activeRun.status = resolveRunStatus(result, turnEnd, limitExhausted)
 
-      if (result.error || result.status === 'failed') {
+      const intentionalCancel =
+        entry.abortReason === 'cancelled by user' || entry.abortReason === 'plan cancelled'
+
+      if (entry.timedOut) {
+        this.rpc.notify(sessionId, {
+          t: 'chat.error',
+          message: `本轮处理超时（超过 ${Math.round(runTimeoutMs / 1000)} 秒），已自动中止，请重试或拆小任务。`,
+        })
+      } else if (intentionalCancel || result.status === 'aborted') {
+        this.logger.log(
+          `agent run aborted session=${sessionId} reason=${entry.abortReason ?? 'aborted'} elapsed=${elapsedMs}ms`,
+        )
+      } else if (result.error || result.status === 'failed') {
         if (limitExhausted) {
           // 「步数用尽」不是失败：降级为"已暂停"，否则用户看到的是一条红色错误，
           // 而任务其实只是被单轮预算截断（进度都在 session 里，回复「继续」就能接着做）。
@@ -912,6 +977,7 @@ export class AgentService {
       )
       throw error
     } finally {
+      if (runTimer) clearTimeout(runTimer)
       // 实例与订阅都活到会话结束（多轮复用），这里只解除「本会话正在跑」的标记。
       entry.running = false
     }
@@ -925,6 +991,11 @@ export class AgentService {
   /** 中止本会话运行中的 run（连接断开时调用：不再往已失效的连接推流）。 */
   abortSession(sessionId: string): void {
     this.abort(sessionId, 'connection closed')
+  }
+
+  /** 终止计划时中止本会话运行中的 run（不触发误导性的 connection closed 错误）。 */
+  cancelPlanRun(sessionId: string): void {
+    this.abort(sessionId, 'plan cancelled')
   }
 
   cancel(sessionId: string): void {
@@ -949,6 +1020,7 @@ export class AgentService {
       this.logger.debug(`agent abort session=${sessionId} 忽略：没有正在运行的 agent`)
       return
     }
+    entry.abortReason = reason
     this.logger.log(`agent abort session=${sessionId} reason=${reason}`)
     entry.agent.abort(reason)
   }

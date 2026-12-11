@@ -210,7 +210,7 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const session = this.findSession(client)
     if (!session) return
     if (this.agents.isRunning(session.id)) {
-      this.agents.abortSession(session.id)
+      this.agents.cancelPlanRun(session.id)
     }
     const cancelled = this.sessions.cancelPlan(session, message?.planId)
     if (!cancelled) return

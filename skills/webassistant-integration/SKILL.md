@@ -69,27 +69,32 @@ defineExpose({ openEditDialog })
 
 ---
 
-## 第四步：配置 `wc.pages.json` 与领域规则并生成 Manifest
+## 第四步：配置 `wc.pages.json` 与两级 Markdown 规则并生成 Manifest
 
-1. 在前端项目根目录创建 `wc.pages.json`（宿主直连模式无需配置 `container`）：
+1. 在前端项目根目录创建 `wc.pages.json`（宿主直连模式无需配置 `container`）。
+   **规则文档支持两级挂载（并非只能写一个 `domain.md`）**：
+   - **全局级 `rules`**（`manifest.rules`）：全站生效；支持写单个文件、多个文件、**整个目录**（如 `"rules/"`，自动收集目录下所有 `.md`）或 `{ name, content }` 内联对象；
+   - **页面/组件级 `pages[].rules`**（`manifest.pages[].rules`）：**每个页面/组件都可以挂载自己专属的 `.md` 文档**（文件或目录均可），**仅在该页面激活时注入给 Agent**，避免无关页面规则污染上下文；
+   - Markdown 顶部支持可选 YAML frontmatter（`name` / `disabled: true` 临时关闭）。
 
 ```json
 {
   "framework": "vue",
-  "rules": ["rules/domain.md"],
+  "rules": ["rules/"],
   "pages": [
     {
       "name": "ProductList",
       "tag": "product-list",
       "path": "/products",
       "title": "商品与库存管理",
-      "component": "src/pages/ProductList.vue"
+      "component": "src/pages/ProductList.vue",
+      "rules": ["src/pages/ProductList.md"]
     }
   ]
 }
 ```
 
-2. 可选创建 `rules/domain.md`，沉淀业务规则（如 VIP 补偿标准、大促预算上限、高危操作禁止自动提交等），分析器会将其打包进 `manifest.json`。
+2. 在全局 `rules/` 目录或各页面同级 `.md` 文件中沉淀业务规则（如 VIP 补偿标准、大促预算上限、页面专属字段校验说明等），`wc-analyze` 会自动把它们分别内联到 `manifest.rules` 与 `manifest.pages[].rules`。
 3. 在 `package.json` 添加分析脚本并执行：
 
 ```json
@@ -108,11 +113,16 @@ pnpm analyze
 
 ---
 
-## 第五步：挂载 `<HostAssistantDock>` 或无头 `useWebAssistant()`
+## 第五步：引入样式并挂载 `<HostAssistantDock>` 或无头 `useWebAssistant()`
+
+> ⚠️ **必做（漏掉会无样式）**：在前端入口 `src/main.ts` 中显式引入组件库样式：
+> ```ts
+> import '@webassistant/chat-client/style.css'
+> ```
 
 ### 方式 1：开箱即用 `<HostAssistantDock>`（推荐）
 
-在根布局组件（如 `App.vue`）挂载：
+在根布局组件（如 `App.vue` 与 `<RouterView />` 并列）挂载：
 
 ```vue
 <template>

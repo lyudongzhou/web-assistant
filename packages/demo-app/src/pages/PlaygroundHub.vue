@@ -3,7 +3,7 @@
   <section class="playground-page">
     <header class="pg-head">
       <span class="eyebrow">03 · 在线实战演练 · 星河数码店铺后台</span>
-      <h1>亲手对比「温和升级」与「颠覆升级」</h1>
+      <h1>对比「温和升级」与「颠覆升级」</h1>
       <p class="lead">
         下方是一套真实可交互的电商商家工作台（演示数据）。你可以直接输入指令，或切换两种升级模式体验原生弹窗与多浮层子 MCP 的真实差异。
       </p>
@@ -109,6 +109,7 @@ import {
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
 import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
+import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
 
 interface ScenarioItem {
   tag: string
@@ -221,6 +222,10 @@ defineExpose({
   listOverlays: () => listOverlays(),
   /** 切换温和升级（gentle）或颠覆升级（disruptive）模式 */
   setLayoutMode: (mode: UpgradeMode) => switchLayoutMode(mode),
+  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
+  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
+  /** 打开或关闭右上角外观定制面板 */
+  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 </script>
 

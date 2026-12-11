@@ -7,8 +7,22 @@ import { RouterLink, useRoute } from 'vue-router'
 import OverlayHost from '../components/OverlayHost.vue'
 import HomeCanvasBg from '../components/HomeCanvasBg.vue'
 import ThemeCustomizer from '../components/ThemeCustomizer.vue'
-import { setFocus, setStageMeta, switchLayoutMode } from '../mcp/overlayStore'
+import ThemeOverlayForm from '../components/ThemeOverlayForm.vue'
+import { closeOverlay, openOverlay, overlays, setFocus, setStageMeta, switchLayoutMode } from '../mcp/overlayStore'
+import { registerOverlayRenderer } from '../mcp/overlayRegistry'
+import { registerThemeOverlayOpener } from '../stores/themeStore'
 import { assistantSidebarPinned, upgradeMode, type UpgradeMode } from '../stores/uiMode'
+
+// 通过插件化注册表挂载「外观定制」子 MCP 浮层（本身即演示如何零侵入扩展新浮层类型）
+registerOverlayRenderer('theme-customizer', ThemeOverlayForm)
+registerThemeOverlayOpener((open = true) => {
+  if (open) {
+    openOverlay({ kind: 'theme-customizer' })
+  } else {
+    const existing = overlays.find((ov) => ov.kind === 'theme-customizer')
+    if (existing) closeOverlay(existing.instanceId)
+  }
+})
 
 const route = useRoute()
 
@@ -165,6 +179,20 @@ watch(
           <ThemeCustomizer />
 
           <a
+            class="skill-btn"
+            href="/skills/webassistant-integration/SKILL.md"
+            download="SKILL.md"
+            title="下载 Agent Skill（集成到 Claude Code / Cursor / Antigravity / Codex）"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>下载 Skill</span>
+          </a>
+
+          <a
             class="github-btn"
             href="https://github.com/lyudongzhou/web-assistant"
             target="_blank"
@@ -188,7 +216,7 @@ watch(
       </main>
     </div>
 
-    <OverlayHost v-if="!isGentle" />
+    <OverlayHost />
   </div>
 </template>
 
@@ -418,6 +446,27 @@ watch(
   color: var(--app-primary);
   font-weight: 600;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+.skill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.24);
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--app-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.skill-btn:hover {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  color: #ffffff;
+  transform: translateY(-1px);
 }
 .github-btn {
   display: inline-flex;

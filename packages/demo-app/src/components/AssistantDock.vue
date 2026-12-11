@@ -8,7 +8,7 @@
     :layout="dockLayout"
     open-label="AI 助手"
     title="WebAssistant"
-    :badge="upgradeMode === 'gentle' ? '温和升级 · 传统弹窗' : '颠覆升级 · 右侧固定栏'"
+    badge=""
     :placeholder="
       upgradeMode === 'gentle'
         ? '直接说你想查什么，或帮我打开某个新建/编辑弹窗…'

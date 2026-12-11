@@ -8,8 +8,9 @@
 import { computed, reactive, ref } from 'vue'
 import { reportData } from '../utils/httpClient'
 import { upgradeMode, setUpgradeMode, type UpgradeMode } from '../stores/uiMode'
+import { setTheme, themeState, type ThemeState } from '../stores/themeStore'
 
-export type OverlayKind = 'sku-adjust' | 'refund-care' | 'campaign-create'
+export type OverlayKind = 'sku-adjust' | 'refund-care' | 'campaign-create' | 'theme-customizer'
 export type OverlayScope = 'stage' | 'session'
 
 export interface SkuAdjustOverlayState {
@@ -55,7 +56,7 @@ export interface OverlayInstance {
   x: number
   y: number
   zIndex: number
-  state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
+  state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState | ThemeState
 }
 
 export interface OpenOverlayInput {
@@ -162,16 +163,35 @@ export function openOverlay(input: OpenOverlayInput): {
   instanceId: string
   kind: OverlayKind
   title: string
-  state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
+  state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState | ThemeState
 } {
-  if (upgradeMode.value === 'gentle') {
+  // theme-customizer 是全局外壳配置浮层，温和/颠覆两种模式均可打开；其余业务浮层仅在颠覆模式下开放
+  if (upgradeMode.value === 'gentle' && input.kind !== 'theme-customizer') {
     throw new Error(
       '当前处于温和升级模式（gentle），不支持多浮层 openOverlay。请改为 render 到对应页面并调用原生弹窗方法（openCreateDrawer / openEditDialog / openRefundDialog）。',
     )
   }
-  const id = `ov-${++seq}`
   const preset = input.preset ?? {}
-  let state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState
+  if (input.kind === 'theme-customizer') {
+    const applied = setTheme(preset as Partial<ThemeState> & { reset?: boolean })
+    const existing = overlays.find((item) => item.kind === 'theme-customizer')
+    if (existing) {
+      Object.assign(existing.state, applied)
+      existing.windowState = 'normal'
+      existing.zIndex = ++zSeq
+      focusId.value = existing.instanceId
+      pulseOverlay(existing)
+      reportActiveMcpTree()
+      return {
+        instanceId: existing.instanceId,
+        kind: existing.kind,
+        title: existing.title,
+        state: { ...existing.state },
+      }
+    }
+  }
+  const id = `ov-${++seq}`
+  let state: SkuAdjustOverlayState | RefundCareOverlayState | CampaignCreateOverlayState | ThemeState
   let defaultTitle: string
 
   if (input.kind === 'sku-adjust') {
@@ -207,6 +227,9 @@ export function openOverlay(input: OpenOverlayInput): {
       note: typeof preset.note === 'string' ? preset.note : '物流延迟超 48h，按黑金 VIP 规则优先补偿',
       saved: false,
     }
+  } else if (input.kind === 'theme-customizer') {
+    defaultTitle = '外观与扩展实验室'
+    state = { ...themeState }
   } else {
     const name = typeof preset.name === 'string' && preset.name ? preset.name : '周末限时满减大促'
     defaultTitle = `${name}·大促配置`
@@ -308,6 +331,10 @@ export function updateOverlay(
     }
   }
   Object.assign(target.state, patch)
+  if (target.kind === 'theme-customizer') {
+    const applied = setTheme(patch as Partial<ThemeState> & { reset?: boolean })
+    Object.assign(target.state, applied)
+  }
   if (target.kind === 'sku-adjust' && typeof patch.productName === 'string' && patch.productName) {
     target.title = `${patch.productName}·改价补货`
   }

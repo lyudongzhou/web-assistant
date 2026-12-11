@@ -100,6 +100,7 @@ import {
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
 import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
+import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
 
 export interface RefundDialogPreset {
   customerName?: string
@@ -230,6 +231,10 @@ defineExpose({
   closeOverlay: closeChildOverlay,
   listOverlays: listChildOverlays,
   setLayoutMode,
+  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
+  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
+  /** 打开或关闭右上角外观定制面板 */
+  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 
 onMounted(() => reportSnapshot())

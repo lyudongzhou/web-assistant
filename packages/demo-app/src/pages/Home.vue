@@ -5,16 +5,17 @@
     <div class="center-stage">
       <div class="brand-pill">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>WebAssistant · 前端组件级 MCP 运行时</span>
+        <span>前端组件级 MCP 运行时</span>
         <span class="pill-divider" aria-hidden="true"></span>
         <span class="pill-ver">Web-MCP</span>
       </div>
 
       <h1 class="headline">
-        让整个 Web 应用，成为<span class="headline-accent">带 UI 的 MCP</span>
+        <span class="headline-accent">WebAssistant</span>
       </h1>
+      <p class="tagline">由带 UI 的前端 MCP 构成的 Web 应用</p>
       <p class="subtitle">
-        告别只会吐文字与裸 JSON 的聊天机器人。将现有路由、表单与浮层直接暴露为前端 MCP 工具——<strong>AI 负责跨页调度、按需去噪与精准预填</strong>，人类在真实界面里直观核对、一键拍板。
+        每个路由页面、原生弹窗与业务浮层都可以成为独立的 MCP 工具。<strong>AI 负责跨页导航、筛选去噪与表单预填</strong>，你在真实界面里核对并确认提交。
       </p>
 
       <div class="composer-shell">
@@ -95,7 +96,7 @@
       </button>
     </div>
 
-    <!-- 底部轻盈悬浮快捷小胶囊（直达高频子章节，零等待） -->
+    <!-- 底部快捷入口 -->
     <div class="mini-orbs" aria-label="高频直达快捷入口">
       <button
         v-for="(mini, idx) in QUICK_ORBS"
@@ -125,6 +126,7 @@ import {
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
 import type { UpgradeMode } from '../stores/uiMode'
+import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
 
 interface PrimaryOrb {
   id: string
@@ -169,11 +171,11 @@ function onCardLeave(id: string): void {
 }
 
 const PLACEHOLDERS = [
-  '试试直接指挥 AI：打开经营总览，只保留差评预警和库存告急',
-  '试试跨页预填：建一个周末满 300 减 50 的耳机大促活动，预算 5 万',
-  '试试并发多浮层：在旁边同时开两个改价补货浮层，降噪耳机补到 500 件',
-  '问架构：Web-MCP 和传统后端 MCP 的本质区别是什么？',
-  '问工程：老项目如何 4 步零侵入接入，怎么定制 Dock 与浮层样式？',
+  '打开经营总览，只保留差评预警和库存告急',
+  '把助手和浮层换成暗夜极客风，圆角调锐利一点',
+  '新建一个周末满 300 减 50 的耳机大促活动，预算 5 万',
+  '在旁边同时开两个改价补货浮层，降噪耳机补到 500 件',
+  'Web-MCP 和传统后端 MCP 有什么区别？',
 ]
 
 const activePlaceholder = computed(() => PLACEHOLDERS[tickerIndex.value % PLACEHOLDERS.length])
@@ -232,7 +234,7 @@ const PRIMARY_ORBS: PrimaryOrb[] = [
 const QUICK_ORBS: { label: string; tone: 'blue' | 'teal' | 'amber'; to: RouteLocationRaw }[] = [
   { label: '四层架构图', tone: 'blue', to: { name: 'ConceptStudio', query: { topic: 'layers' } } },
   { label: '安装哪些包', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'packages' } } },
-  { label: '老项目改造 4 步', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'legacy' } } },
+  { label: '老项目接入步骤', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'legacy' } } },
   { label: 'Manifest v2 结构', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
   { label: 'Agent 部署与防刷', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'deploy' } } },
   { label: '样式定制与无头扩展', tone: 'blue', to: { name: 'UsageDocs', query: { section: 'customize' } } },
@@ -275,6 +277,10 @@ defineExpose({
   listOverlays: () => listOverlays(),
   /** 切换温和升级（gentle）或颠覆升级（disruptive）模式 */
   setLayoutMode: (mode: UpgradeMode) => switchLayoutMode(mode),
+  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
+  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
+  /** 打开或关闭右上角外观定制面板 */
+  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 </script>
 
@@ -353,10 +359,18 @@ defineExpose({
 
 .headline {
   margin: 0;
-  font-size: clamp(32px, 4.8vw, 48px);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
+  font-size: clamp(38px, 5.6vw, 58px);
+  font-weight: 820;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  color: var(--app-text);
+}
+
+.tagline {
+  margin: 12px 0 0;
+  font-size: clamp(18px, 2.4vw, 23px);
+  font-weight: 680;
+  letter-spacing: -0.02em;
   color: var(--app-text);
 }
 

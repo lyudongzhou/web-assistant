@@ -106,38 +106,109 @@
         </div>
       </section>
 
-      <!-- 2. 老项目改造（温和升级） -->
+      <!-- 2. 老项目接入步骤 -->
       <section v-if="showSection('legacy')" id="sec-legacy" class="doc-card">
         <div class="sec-head">
           <span class="sec-num">02</span>
           <div>
-            <h2>老项目改造：温和升级 4 步实操</h2>
-            <p>不拆原有左侧菜单、不解套 <code>&lt;el-dialog&gt;</code> / <code>&lt;el-drawer&gt;</code>，老系统零重构即可实现跨页跳页与原生弹窗预填。</p>
+            <h2>老项目接入：6 步完成改造</h2>
+            <p>保留原有左侧菜单和原生 <code>&lt;el-dialog&gt;</code> / <code>&lt;el-drawer&gt;</code>，按下面 6 步配置即可接入跨页导航与弹窗预填。</p>
           </div>
         </div>
 
         <div class="step-grid">
           <div class="step-box">
-            <strong>Step 1 · 页面内用 <code>defineExpose</code> 暴露业务动作</strong>
-            <p>把老页面原本就有的筛选、打开新建抽屉、打开编辑弹窗封装成方法，加上 TS 类型和中文 JSDoc 注释即可。</p>
+            <strong>Step 1 · 装包并引入 Dock 样式</strong>
+            <p>安装前端包后，<strong>务必</strong>在 <code>src/main.ts</code> 引入 <code>@webassistant/chat-client/style.css</code>（漏掉这行面板会变成无样式裸 HTML）。</p>
           </div>
           <div class="step-box">
-            <strong>Step 2 · 宿主挂载 <code>&lt;HostAssistantDock&gt;</code></strong>
-            <p>将现有 <code>vue-router</code> 和 <code>app</code> 实例传入 <code>createVueHostRuntimeBinding</code>，并可选桥接 Pinia Store 状态。</p>
+            <strong>Step 2 · 配置 Vite 代理 <code>/ws</code></strong>
+            <p>在 <code>vite.config.ts</code> 把 <code>/ws</code> 转发到本地 <code>agent-server</code>（默认 <code>ws://localhost:3000</code>），避免前端连不上 WebSocket。</p>
           </div>
           <div class="step-box">
-            <strong>Step 3 · 声明 <code>wc.pages.json</code> 与 <code>rules/domain.md</code></strong>
-            <p>把希望被 AI 操作的路由页面登记进清单，并写明业务规则、缺参追问项和资金安全红线。</p>
+            <strong>Step 3 · 挂载 <code>&lt;HostAssistantDock&gt;</code></strong>
+            <p>新建 <code>AssistantDock.vue</code>，把现有 <code>router</code> 和 <code>app</code> 交给 <code>createVueHostRuntimeBinding</code>，再放进 <code>App.vue</code> 根目录。</p>
           </div>
           <div class="step-box">
-            <strong>Step 4 · 执行 <code>wc-analyze</code> 生成清单</strong>
-            <p>产出 <code>public/wc/manifest.json</code>，启动 <code>agent-server</code> 指向这份文件即可开始对话操控。</p>
+            <strong>Step 4 · 老页面 <code>defineExpose</code> + 上报数据</strong>
+            <p>在业务页把筛选、弹开原生弹窗的方法加上 TS 类型和中文 JSDoc 暴露出去，写库提交按钮保持不动。</p>
+          </div>
+          <div class="step-box">
+            <strong>Step 5 · 写 <code>wc.pages.json</code> 并跑 <code>wc-analyze</code></strong>
+            <p>登记页面路径、全局规则与页面专属 <code>.md</code> 规则，执行分析脚本产出 <code>public/wc/manifest.json</code>。</p>
+          </div>
+          <div class="step-box">
+            <strong>Step 6 · 启动 <code>agent-server</code> 联调验收</strong>
+            <p>在 <code>agent-server/.env</code> 配好 <code>DEEPSEEK_API_KEY</code>，指向刚才生成的 <code>manifest.json</code>，刷新页面即可对话操控。</p>
           </div>
         </div>
 
         <div class="code-block">
           <div class="code-head">
-            <span>Step 1：老页面零侵入暴露原生弹窗（CampaignCenter.vue）</span>
+            <span>Step 1：在 src/main.ts 引入 Dock 样式（必需）</span>
+            <button type="button" class="copy-btn" @click="copyCode('legacy-main', CODE.legacyMain)">
+              {{ copiedKey === 'legacy-main' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.legacyMain }}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>Step 2：在 vite.config.ts 配置 /ws WebSocket 代理</span>
+            <button type="button" class="copy-btn" @click="copyCode('legacy-vite', CODE.legacyVite)">
+              {{ copiedKey === 'legacy-vite' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.legacyVite }}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>Step 3：完整可运行的 AssistantDock.vue（含 Router 桥接与 App.vue 挂载）</span>
+            <button type="button" class="copy-btn" @click="copyCode('legacy-dock', CODE.legacyDock)">
+              {{ copiedKey === 'legacy-dock' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.legacyDock }}</code></pre>
+        </div>
+
+        <div class="pkg-table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th>&lt;HostAssistantDock&gt; 常用 Prop / 方法</th>
+                <th>说明与推荐值</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>:create-runtime</code>（必填）</td>
+                <td>由 <code>createVueHostRuntimeBinding({ router, app, services })</code> 返回，用于接管宿主路由与页面方法调用</td>
+              </tr>
+              <tr>
+                <td><code>ws-base</code></td>
+                <td>WebSocket 地址，本地开发填 <code>"/ws"</code>（走 Vite 代理），生产跨域填 <code>"wss://你的后端域名/ws"</code></td>
+              </tr>
+              <tr>
+                <td><code>layout</code> / <code>placement</code></td>
+                <td><code>"dock"</code>（可拖拽右下角悬浮窗，默认）或 <code>"sidebar"</code>（右侧固定侧栏）；悬浮窗位置支持 <code>bottom-right</code> / <code>bottom-left</code></td>
+              </tr>
+              <tr>
+                <td><code>:default-open</code> / <code>:suggestions</code></td>
+                <td>首屏是否默认展开（老项目建议 <code>false</code> 不遮挡页面）；<code>suggestions</code> 传入 3~4 句业务快捷引导语</td>
+              </tr>
+              <tr>
+                <td><code>dockRef.value.sendPrompt(text)</code></td>
+                <td>组件实例暴露的方法：点击页面任意按钮时可自动展开 Dock 并替用户发出一条指令</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>Step 4：老页面零侵入暴露原生弹窗 + 上报数据（CampaignCenter.vue）</span>
             <button type="button" class="copy-btn" @click="copyCode('legacy-expose', CODE.legacyExpose)">
               {{ copiedKey === 'legacy-expose' ? '已复制 ✓' : '复制' }}
             </button>
@@ -147,45 +218,91 @@
 
         <div class="code-block">
           <div class="code-head">
-            <span>Step 2：宿主挂载 AI 悬浮窗并桥接现有 Router（AssistantDock.vue）</span>
-            <button type="button" class="copy-btn" @click="copyCode('legacy-dock', CODE.legacyDock)">
-              {{ copiedKey === 'legacy-dock' ? '已复制 ✓' : '复制' }}
+            <span>Step 5 &amp; 6：生成 manifest.json 并启动本地联调</span>
+            <button type="button" class="copy-btn" @click="copyCode('legacy-run', CODE.legacyRun)">
+              {{ copiedKey === 'legacy-run' ? '已复制 ✓' : '复制' }}
             </button>
           </div>
-          <pre><code>{{ CODE.legacyDock }}</code></pre>
+          <pre><code>{{ CODE.legacyRun }}</code></pre>
         </div>
       </section>
 
-      <!-- 3. 新项目开发规范（颠覆升级） -->
+      <!-- 3. 前端 MCP 类型区别与用法 -->
       <section v-if="showSection('new-spec')" id="sec-new-spec" class="doc-card">
         <div class="sec-head">
           <span class="sec-num">03</span>
           <div>
-            <h2>新项目开发规范：AI-Native 颠覆模式约定</h2>
-            <p>新建项目或重构高频核心页时，遵循下面 5 条约定即可实现「无菜单意图流 + 大屏去噪 + 多浮层并发」。</p>
+            <h2>前端 MCP 的类型区别与使用方式</h2>
+            <p>页面不是一整块黑盒，而是由外壳（Shell）、主舞台（Stage）与并发浮层（Overlay）三类前端 MCP 组合而成，再通过注意力焦点（Focus）协同。</p>
+          </div>
+        </div>
+
+        <div class="pkg-table-wrap">
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th>类型</th>
+                <th>范围与数量</th>
+                <th>适用场景</th>
+                <th>怎么接入与使用</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Shell MCP</strong><br /><code>外壳级 · 全局</code></td>
+                <td>全局常驻（1 个），不随路由切换销毁</td>
+                <td>切换布局模式（温和/颠覆）、全局换肤、打开全局工具浮层（如外观定制）</td>
+                <td>把全局 store 动作（如 <code>setLayoutMode</code> / <code>setTheme</code>）封装成纯函数，在页面 <code>defineExpose</code> 透出，并在全局 <code>rules/domain.md</code> 说明用法</td>
+              </tr>
+              <tr>
+                <td><strong>Stage MCP</strong><br /><code>主舞台 · 路由级</code></td>
+                <td>对应 <code>vue-router</code> 当前页面（同时 1 个）</td>
+                <td>常规业务列表/大屏页的筛选、分页、按需去噪，以及老项目的原生弹窗/抽屉预填</td>
+                <td>登记进 <code>wc.pages.json</code> 的 <code>pages[]</code>，页内用 <code>defineExpose</code> 暴露方法，可选配页面专属 <code>pages[].rules</code>（<code>.md</code>）和 <code>apiBus.report</code></td>
+              </tr>
+              <tr>
+                <td><strong>Overlay MCP</strong><br /><code>子浮层 · 原子级</code></td>
+                <td>独立无外壳组件（同时 0 ~ N 个并发）</td>
+                <td>不离开当前主舞台，旁侧同时打开多个高频表单/配置卡（改价、售后、建活动、外观定制）</td>
+                <td>写纯内容 Vue 组件（不包 <code>&lt;el-dialog&gt;</code>），调用 <code>registerOverlayRenderer(kind, Comp)</code> 注册，由 <code>openOverlay</code> / <code>updateOverlay</code> / <code>closeOverlay</code> 驱动</td>
+              </tr>
+              <tr>
+                <td><strong>Attention Focus</strong><br /><code>注意力焦点协议</code></td>
+                <td>指向 <code>stage</code> / <code>ov-x</code> / <code>global</code></td>
+                <td>解决多浮层并排时，用户说「把这个改一下」到底改哪一个的歧义</td>
+                <td>浮层 <code>@mousedown</code> 调 <code>setFocus(ov.instanceId)</code>，主舞台调 <code>setFocus('stage')</code>，随 <code>active-mcp-tree</code> 上报并与 Dock 的 <code>#focus</code> 插槽双向同步</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="step-grid">
+          <div class="step-box">
+            <strong>什么时候只用 Stage MCP？（老项目温和升级）</strong>
+            <p>已有成熟路由和原生弹窗时，只做 Stage MCP 即可：不拆弹窗外壳、不引 <code>OverlayHost</code>，靠 <code>render(tag)</code> 跳页 + <code>call_page_method</code> 预填原生弹窗。</p>
+          </div>
+          <div class="step-box">
+            <strong>什么时候组合 Shell + Stage + Overlay？</strong>
+            <p>需要一边看总览/列表、一边并排处理多个任务，或需要全局换肤/切换布局时，再把高频弹窗抽成 Overlay MCP，并把全局控制抽成 Shell MCP。</p>
           </div>
         </div>
 
         <ol class="norm-list">
           <li>
-            <strong>业务表单原子化（容器解套）</strong>
-            <p>将高频写操作（改价补货、客诉补偿、新建活动）写成无 <code>&lt;el-dialog&gt;</code> 外壳的纯内容组件，统一托管在 <code>OverlayHost</code> 中，支持不切走当前主舞台并发多开（<code>ov-1</code>、<code>ov-2</code>…）。</p>
+            <strong>Overlay MCP 保持容器解套</strong>
+            <p>浮层组件只负责表单内容，不自带 <code>&lt;el-dialog&gt;</code> 外壳，统一由 <code>OverlayHost</code> 提供拖拽、最小化、最大化与焦点高亮。</p>
           </li>
           <li>
-            <strong>展示扁平化协议（按需去噪）</strong>
-            <p>信息密集的总览大屏与宽表页，统一暴露 <code>focusModules(ids)</code>、<code>focusLowStock({ columns })</code> 与 <code>resetView()</code>，允许 AI 按用户当下关切隐藏其余 80% 噪音。</p>
+            <strong>Stage MCP 暴露去噪方法</strong>
+            <p>信息密集的总览页与宽表页，建议暴露 <code>focusModules(ids)</code>、<code>focusLowStock({ columns })</code> 与 <code>resetView()</code>，让 AI 按需隐藏无关区域。</p>
           </li>
           <li>
-            <strong>实时上报 Active MCP Tree</strong>
-            <p>页面切换、模式切换、浮层增删改、点击切换焦点时，统一调用 <code>reportData('active-mcp-tree', ...)</code> 上报给 Agent，保证大模型看到的永远是最新屏幕现场。</p>
+            <strong>状态统一走 Active MCP Tree 上报</strong>
+            <p>路由切换、模式切换、浮层增删改或切换焦点时，统一调用 <code>reportData('active-mcp-tree', ...)</code>，确保 Agent 看到的永远是当前屏幕现场。</p>
           </li>
           <li>
-            <strong>双向注意力焦点（Attention Focus）</strong>
-            <p>浮层卡片 <code>@mousedown</code> 主动调用 <code>setFocus(ov.instanceId)</code>；助手顶栏通过 <code>#focus</code> 插槽展示焦点下拉框，实现屏幕与对话框双向同步。</p>
-          </li>
-          <li>
-            <strong>写操作永远「AI 预填 + 人工拍板」</strong>
-            <p><code>openOverlay</code> / <code>updateOverlay</code> / <code>openCreateDrawer</code> 只负责打开与填充状态，不直接调用提交接口；真正落库必须由用户在界面点击确认按钮。</p>
+            <strong>写操作遵循「AI 预填 + 人工确认」</strong>
+            <p>无论 Stage 原生弹窗还是 Overlay 浮层，暴露给 AI 的方法只做打开与预填，不直接提交写库接口，最终提交由用户点击确认按钮。</p>
           </li>
         </ol>
 
@@ -363,13 +480,13 @@
         <div class="focus-banner">
           <span class="focus-tag">实时体验</span>
           <span>点击右侧按钮立刻切换 Dock（<code>--wa-*</code>）与浮层（<code>--ov-*</code>）主题、圆角与宽度，并一键复制 CSS。</span>
-          <button type="button" class="focus-reset" @click="openThemeCustomizer()">🎨 打开外观定制面板 →</button>
+          <button type="button" class="focus-reset" @click="openThemeCustomizer()">打开外观定制浮层 →</button>
         </div>
 
         <div class="pipeline">
           <div class="pipe-step">
             <span class="pipe-k">L1 · CSS Design Tokens</span>
-            <p>覆写 <code>--wa-primary</code>、<code>--wa-panel-bg</code>、<code>--wa-head-bg</code>、<code>--wa-radius-lg</code>、<code>--wa-dock-width</code> 等变量即可 1 分钟零代码换肤。</p>
+            <p>覆写 <code>--wa-primary</code>、<code>--wa-panel-bg</code>、<code>--wa-head-bg</code>、<code>--wa-radius-lg</code>、<code>--wa-dock-width</code> 等变量即可直接换肤。</p>
           </div>
           <div class="pipe-step">
             <span class="pipe-k">L2 · Props &amp; Slots</span>
@@ -423,7 +540,7 @@
       <footer class="next-bar">
         <div>
           <strong>文档看完了？</strong>
-          <span>直接进「星河数码店铺后台」实战工作台，亲手对比温和升级与颠覆升级。</span>
+          <span>进入「星河数码店铺后台」工作台，对比温和升级与颠覆升级两种形态。</span>
         </div>
         <RouterLink class="next-btn primary" :to="{ name: 'PlaygroundHub' }">03 进入在线实战演练 →</RouterLink>
       </footer>
@@ -434,7 +551,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { openThemeCustomizer } from '../stores/themeStore'
+import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
 
 export type DocSectionId =
   | 'all'
@@ -449,8 +566,8 @@ export type DocSectionId =
 
 const SECTIONS: { id: Exclude<DocSectionId, 'all'>; num: string; title: string }[] = [
   { id: 'packages', num: '01', title: '包生态与安装' },
-  { id: 'legacy', num: '02', title: '老项目改造（4 步）' },
-  { id: 'new-spec', num: '03', title: '新项目开发规范' },
+  { id: 'legacy', num: '02', title: '老项目接入步骤' },
+  { id: 'new-spec', num: '03', title: 'MCP 类型区别与用法' },
   { id: 'manifest', num: '04', title: 'MCP 清单与文档结构' },
   { id: 'analyzer', num: '05', title: '自动化分析工具' },
   { id: 'deploy', num: '06', title: 'Agent 部署与防刷' },
@@ -496,8 +613,43 @@ import MyCustomAuditCard from './components/MyCustomAuditCard.vue'
 // 无需改动 OverlayHost.vue，直接插件化注册任意新浮层组件（可用任意 UI 库编写）
 registerOverlayRenderer('audit-approval', MyCustomAuditCard)`,
 
-  legacyExpose: `<script setup lang="ts">
-// 保留你原有的 <el-table> 和 <el-drawer>，无需拆弹窗外壳
+  legacyMain: `// src/main.ts
+import { createApp } from 'vue'
+import App from './App.vue'
+import router from './router'
+
+// ⚠️ 必加：chat-client 是预构建组件库，样式需显式引入，否则 Dock 会变成裸 HTML
+import '@webassistant/chat-client/style.css'
+
+createApp(App).use(router).mount('#app')`,
+
+  legacyVite: `// vite.config.ts
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
+export default defineConfig({
+  plugins: [vue()],
+  server: {
+    proxy: {
+      // 把前端的 /ws 请求转发到 agent-server（默认 3000 端口）
+      '/ws': {
+        target: 'ws://localhost:3000',
+        ws: true,
+      },
+    },
+  },
+})`,
+
+  legacyExpose: `<template>
+  <!-- @description 营销活动管理：展示活动列表，支持弹开新建大促抽屉预填 -->
+  <!-- 保留你原本的 <el-table> 和 <el-drawer>，完全不需要改 UI 结构 -->
+  ...
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import { apiBus } from '@webassistant/wc-runtime-vue'
+
 const drawerVisible = ref(false)
 const form = reactive({ name: '', threshold: 300, discount: 50, budget: 50000 })
 
@@ -508,29 +660,74 @@ function openCreateDrawer(preset?: Partial<typeof form>) {
   return { ui: 'native-drawer', open: true, form: { ...form } }
 }
 
+// 可选：把当前列表/筛选摘要上报给 Agent，方便 AI 基于页面真实数据回答问题
+onMounted(() => {
+  apiBus.report('campaign-summary', { count: 3, active: '开学季键鼠满减专场' })
+})
+
+// ⚠️ 写库提交函数（如 submitForm）不要放进 defineExpose，永远由用户手动点确认
 defineExpose({ openCreateDrawer })
 <\/script>`,
 
-  legacyDock: `<template>
+  legacyDock: `<!-- src/components/AssistantDock.vue -->
+<template>
   <HostAssistantDock
+    ref="dockRef"
     :create-runtime="createRuntime"
     :services="services"
-    :ws-base="wsBase"
-    title="WebAssistant"
+    ws-base="/ws"
+    layout="dock"
+    placement="bottom-right"
+    :default-open="false"
+    open-label="AI 助手"
+    title="智能业务助手"
     placeholder="直接说你想查什么，或帮我打开某个新建/编辑弹窗…"
+    :suggestions="[
+      '带我去营销活动页，建一个满 300 减 50 的大促活动',
+      '帮我筛选出库存不足的商品',
+    ]"
   />
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance } from 'vue'
+import { getCurrentInstance, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { createVueHostRuntimeBinding } from '@webassistant/wc-runtime-vue/host-router'
 import { HostAssistantDock } from '@webassistant/chat-client'
 
 const router = useRouter()
 const app = getCurrentInstance()?.appContext.app
+const dockRef = ref<{ openPanel?: () => void; sendPrompt?: (text: string) => void } | null>(null)
+
+// 传给运行时的纯函数服务（按需提供，不需要可传空对象 {}）
+const services = {
+  getToken: () => localStorage.getItem('token') ?? '',
+}
+
 const { createRuntime } = createVueHostRuntimeBinding({ router, app, services })
-<\/script>`,
+<\/script>
+
+<!-- 最后在 src/App.vue 中与 <RouterView /> 并列挂载即可：
+<template>
+  <RouterView />
+  <AssistantDock />
+</template>
+-->`,
+
+  legacyRun: `# 1. 在前端项目 package.json 添加脚本：
+#    "analyze": "mkdir -p public/wc && wc-analyze --config wc.pages.json --out public/wc/manifest.json"
+pnpm analyze
+
+# 2. 在 agent-server/.env 填好模型密钥：
+#    DEEPSEEK_API_KEY=sk-xxxx
+
+# 3. 启动后端（指向刚才生成的 manifest.json，改完重新 analyze 会自动热重载）
+pnpm --filter agent-server dev -- --manifest /你的前端项目路径/public/wc/manifest.json
+
+# 4. 启动你的前端项目（pnpm dev），打开浏览器验证 3 件事：
+#    ① 右下角出现「AI 助手」胶囊，点开后无样式错乱
+#    ② DevTools → Network → WS 中 /ws 状态为 101 Switching Protocols
+#    ③ 输入一句「帮我新建满 300 减 50 的活动」，能自动跳页并弹开你的原生抽屉预填`,
 
   specTree: `// 每次路由切换、模式切换、浮层打开/修改或点击切换焦点时上报
 reportData('active-mcp-tree', {
@@ -545,21 +742,25 @@ reportData('active-mcp-tree', {
 
   docPages: `{
   "framework": "vue",
-  "rules": ["rules/domain.md"],
+  // 全局级规则：支持单文件、多文件、整个目录（自动收集所有 .md）或内联对象
+  "rules": ["rules/"],
   "pages": [
     {
       "name": "StoreOverview",
       "tag": "store-overview",
       "path": "/overview",
       "title": "经营总览（展示扁平化）",
-      "component": "src/pages/StoreOverview.vue"
+      "component": "src/pages/StoreOverview.vue",
+      // 页面/组件级规则：每个页面都可以配自己专属的 .md（仅在该页生效，避免污染全局上下文）
+      "rules": ["src/pages/StoreOverview.md"]
     },
     {
       "name": "CampaignCenter",
       "tag": "campaign-center",
       "path": "/campaigns",
       "title": "营销活动配置",
-      "component": "src/pages/CampaignCenter.vue"
+      "component": "src/pages/CampaignCenter.vue",
+      "rules": ["src/pages/CampaignCenter.md"]
     }
   ]
 }`,
@@ -718,6 +919,10 @@ defineExpose({
   focusSection,
   /** 恢复展示全部 8 个用法章节 */
   resetView,
+  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
+  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
+  /** 打开或关闭右上角外观定制面板 */
+  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 </script>
 

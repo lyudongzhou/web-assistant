@@ -38,6 +38,14 @@ const INSECURE_TLS = process.env.MANIFEST_INSECURE_TLS === '1'
 /** 未拉到 manifest 时的空兜底：允许服务先启动，agent 侧暂无可用页面 */
 const EMPTY_MANIFEST: RuntimeManifest = { version: 2, containers: {}, pages: [] }
 
+/** 压缩 TS 展开的超长返回值类型：模型调用 call_page_method 只需要参数签名，不需要 700 字的嵌套返回联合类型 */
+function compactSignature(sig?: string): string {
+  if (!sig) return '()'
+  const arrow = sig.indexOf(' => ')
+  if (arrow > 0 && sig.length - arrow > 40) return sig.slice(0, arrow)
+  return sig
+}
+
 @Injectable()
 export class ManifestService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ManifestService.name)
@@ -136,66 +144,64 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
     return lines.join('\n')
   }
 
-  buildAgentContext(session?: Pick<AgentSession, 'currentPage' | 'pageExposedKeys' | 'recentObservations' | 'modeDecision' | 'plan' | 'planTurn' | 'stepTurn' | 'pendingQuestion'>): string {
-    const manifest = this.getManifest()
-    const lines = ['你是一个网页助手，需要根据用户目标选择并操作页面。', '', '可用页面：']
-    for (const page of manifest.pages) {
-      lines.push(`- <${page.tag}> ${page.title || page.name}（${page.path}）`)
-      if (page.description) lines.push(`  功能：${page.description}`)
-      if (page.keywords?.length) lines.push(`  关键词：${page.keywords.join('、')}`)
-      if (page.params?.length) {
-        // 入参按通道分段（manifest 的 params[].in，analyzer 从 path 与页面源码探测得出）：
-        // 路径参数进 URL 路径；查询参数会被下发成 ?key=value，页面用 route.query 读取。
-        const describeParam = (item: (typeof page.params)[number]) =>
-          `${item.name}(${item.type})${item.description ? `：${item.description}` : ''}`
-        const pathParams = page.params.filter((item) => item.in !== 'query')
-        const queryParams = page.params.filter((item) => item.in === 'query')
-        if (pathParams.length) lines.push(`  路径参数：${pathParams.map(describeParam).join('、')}`)
-        if (queryParams.length) {
-          lines.push(
-            `  查询参数：${queryParams.map(describeParam).join('、')}` +
-              '（放进 render 的 params，会作为 URL query 下发，页面通过 route.query 读取）',
-          )
-        }
-      }
-      if (page.props?.length) {
-        lines.push(`  可传 props：${page.props.map((item) => `${item.name}(${item.type})${item.description ? `：${item.description}` : ''}`).join('；')}`)
-      }
-      if (page.events?.length) lines.push(`  页面事件：${page.events.join('、')}`)
-      // 新增：expose（call_page_method 工具的能力清单）
-      if (page.exposes?.length) {
-        lines.push(
-          `  可调用方法：${page.exposes
-            .map((m) => `${m.name}${m.signature || '()'}${m.description ? `（${m.description}）` : ''}`)
-            .join('；')}`,
-        )
-      }
-      // 新增：emits（page.emit 通知面）—— 只读观察，agent 不能主动触发
-      if (page.emits?.length) {
-        lines.push(
-          `  页面会发出的事件（只读观察，agent 不能主动触发）：${page.emits
-            .map((e) => `${e.name}${e.payloadType ? `<${e.payloadType}>` : ''}${e.description ? `（${e.description}）` : ''}`)
-            .join('；')}`,
-        )
-      }
-      // dataSources：告诉 agent 这个页面打开后能通过 apiBus 上报什么数据
-      if (page.dataSources?.length) {
-        for (const ds of page.dataSources) {
-          const fieldInfo = ds.fields ? ` 字段：${ds.fields.join('、')}` : ''
-          const pkInfo = ds.primaryKey ? ` 主键：${ds.primaryKey}` : ''
-          lines.push(`  可获取数据：${ds.description || ds.match}${fieldInfo}${pkInfo}`)
-        }
-      }
-      // 页面级规则：只在该页面生效（随 manifest 下发，跳过 disabled）
-      const pageRules = (page.rules ?? []).filter((rule) => !rule.disabled)
-      if (pageRules.length) {
-        lines.push('  页面规则（只在该页面生效）：')
-        for (const rule of pageRules) lines.push(`    - [${rule.name}] ${rule.instructions}`)
+  /**
+   * 按 tag 提取单个页面的精简上下文（供 `render` 返回值附带 & `recall_page_context` 工具按需召回）。
+   * 彻底解决「跳页竞态」与「disruptive 原地开浮层不跳页导致读不到目标页规则」两个盲区。
+   */
+  buildPageRecall(tag: string): {
+    found: boolean
+    tag: string
+    title?: string
+    path?: string
+    description?: string
+    exposes?: Array<{ name: string; signature: string; description?: string }>
+    rules?: Array<{ name: string; instructions: string }>
+    dataSources?: Array<{ match: string; description?: string; fields?: string[]; primaryKey?: string }>
+    error?: string
+  } {
+    const page = this.getPage(tag)
+    if (!page) {
+      return {
+        found: false,
+        tag,
+        error: `未找到页面 <${tag}>，请从可用页面清单中选择有效 tag。`,
       }
     }
+    const exposes = (page.exposes ?? []).map((m) => ({
+      name: m.name,
+      signature: compactSignature(m.signature),
+      ...(m.description ? { description: m.description } : {}),
+    }))
+    const rules = (page.rules ?? [])
+      .filter((r) => !r.disabled)
+      .map((r) => ({ name: r.name, instructions: r.instructions }))
+    const dataSources = (page.dataSources ?? []).map((ds) => ({
+      match: ds.match,
+      ...(ds.description ? { description: ds.description } : {}),
+      ...(ds.fields ? { fields: ds.fields } : {}),
+      ...(ds.primaryKey ? { primaryKey: ds.primaryKey } : {}),
+    }))
+    return {
+      found: true,
+      tag: page.tag,
+      title: page.title || page.name,
+      path: page.path,
+      ...(page.description ? { description: page.description } : {}),
+      ...(exposes.length ? { exposes } : {}),
+      ...(rules.length ? { rules } : {}),
+      ...(dataSources.length ? { dataSources } : {}),
+    }
+  }
+
+  buildAgentContext(session?: Pick<AgentSession, 'currentPage' | 'pageExposedKeys' | 'recentObservations' | 'modeDecision' | 'plan' | 'planTurn' | 'stepTurn' | 'pendingQuestion'>): string {
+    const manifest = this.getManifest()
+    const activeTag = session?.currentPage?.tag
+    // ── 前缀区（静态稳定：按角色 → 通用规则 → 全局项目规则 → 静态页面目录排列，最大化命中 LLM Prefix Prompt Caching）──
+    const lines = ['你是一个网页助手，需要根据用户目标选择并操作页面。']
+
     lines.push('', '规则：')
     lines.push('1. 页面参数缺失时，先寻找能通过 props 缩小范围的候选页面。')
-    lines.push('2. render 的 ack 是 { status: "done" }，只表示导航请求已被受理，不代表页面或接口已经完成。')
+    lines.push('2. render 的 ack 是 { status: "done" }，只表示导航请求已被受理，不代表页面或接口已经完成；render 返回值里的 pageContext 已附带目标页的方法签名与专属规则。')
     lines.push('3. 需要事实时等待页面观察结果；请求失败、空结果或超时都不能猜测业务参数。')
     lines.push('4. 只有观察结果明确出现的 id 才能用于后续详情页导航。')
     lines.push('5. 当前页有可调用方法时，优先用 call_page_method 精准操作（不要为了换状态重新 render 整个页面）。')
@@ -212,12 +218,88 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
     lines.push('15. 用户对**当前计划**提修改意见时（见「本轮是计划修改」段）必须调用 revise_plan，并回填**修订后的完整步骤序列**：未改动的步骤原样带回它的 id 与标题（否则会被当成"删掉再加一个"，已完成状态与进度就丢了），新增的步骤不要带 id，要删除的步骤不要出现在 steps 里，改到已完成的步骤时对它传 reopen:true。**不要**因为一句修改意见就换一份新计划（那会清空进度）。')
     lines.push('16. 计划里的每一步「你自己能不能做」由**页面事实**决定：能在「当前页可用方法」清单里找到对应方法 → 直接用 call_page_method 做完（**不要**交接）；动作是写后端的（保存 / 提交 / 删除 / 审批 / 导入导出）、清单里找不到对应方法、或需要人本身才能完成（扫码 / 验证码 / 短信确认 / 线下动作）→ 必须用 handoff_step 把这一步交回用户，instruction 写清"在哪个页面、点什么、做到什么算完成"（目标页不是当前页时先 render 过去）。**不要自己假设用户做完了**，也不要反复硬试；call_page_method 返回权限不足 / 校验失败时同样改用 handoff_step，不要换着参数重试。')
     lines.push('17. 用户点过「我已完成，下一步」（见「用户已完成某个步骤」段）后必须**先校验再往下做**：读页面数据 / 调页面方法 / 重新打开页面看事实，不要凭"他说做完了"就往下一步走。校验**不通过**时**必须**用 handoff_step({ stepId, issue: { reason, expected } }) 把那一步**交回用户重做**（reason 写清哪里不对、expected 写清应该做成什么样）—— **不要**用 finish_turn 交接、也不要只在回复里说一句：那个步骤已经被标成 done 了，不用 issue 交回就会在计划里留下一条"已完成"的假记录，用户也看不到「需你重做」与重做按钮。校验通过再推进后面的步骤，并用 finish_turn 把这一步记进 done。')
+    lines.push('18. 跨页规划或在不跳页（如颠覆模式原地开浮层）需要了解其他页面的详细参数签名或专属业务规则时，先调用 recall_page_context({ tag }) 本地秒查，不要凭空猜测业务规则（如赔付金额、必填追问项）。')
 
     // 项目规则：随 manifest 下发（wc.pages.json 的 rules 自动收集），优先于上面的通用规则。
     const projectRules = this.getRules().filter((rule) => !rule.disabled)
     if (projectRules.length) {
       lines.push('', '项目规则（来自本项目 manifest，优先于上面的通用规则；冲突时以项目规则为准）：')
       for (const rule of projectRules) lines.push(`- [${rule.name}] ${rule.instructions}`)
+    }
+
+    // 可用页面目录：有 activeTag 时保持完全静态（不含当前页专属规则/详情），切页不会击穿 Prefix Cache
+    lines.push('', '可用页面：')
+    for (const page of manifest.pages) {
+      const activePageRules = (page.rules ?? []).filter((rule) => !rule.disabled)
+      const ruleHint = activeTag && activePageRules.length ? ' [含专属规则，可 recall_page_context]' : ''
+      lines.push(`- <${page.tag}> ${page.title || page.name}（${page.path}）${ruleHint}`)
+      if (page.description) lines.push(`  功能：${page.description}`)
+      if (!activeTag && page.keywords?.length) lines.push(`  关键词：${page.keywords.join('、')}`)
+      if (page.params?.length) {
+        const describeParam = (item: (typeof page.params)[number]) =>
+          `${item.name}(${item.type})${item.description ? `：${item.description}` : ''}`
+        const pathParams = page.params.filter((item) => item.in !== 'query')
+        const queryParams = page.params.filter((item) => item.in === 'query')
+        if (pathParams.length) lines.push(`  路径参数：${pathParams.map(describeParam).join('、')}`)
+        if (queryParams.length) {
+          lines.push(
+            `  查询参数：${queryParams.map(describeParam).join('、')}` +
+              '（放进 render 的 params，会作为 URL query 下发，页面通过 route.query 读取）',
+          )
+        }
+      }
+      if (!activeTag && page.props?.length) {
+        lines.push(`  可传 props：${page.props.map((item) => `${item.name}(${item.type})${item.description ? `：${item.description}` : ''}`).join('；')}`)
+      }
+      if (!activeTag && page.events?.length) lines.push(`  页面事件：${page.events.join('、')}`)
+      if (page.exposes?.length) {
+        if (!activeTag) {
+          lines.push(
+            `  可调用方法：${page.exposes
+              .map((m) => `${m.name}${compactSignature(m.signature)}${m.description ? `（${m.description}）` : ''}`)
+              .join('；')}`,
+          )
+        } else {
+          lines.push(`  可调用方法：${page.exposes.map((m) => m.name).join('、')}`)
+        }
+      }
+      if (!activeTag && page.emits?.length) {
+        lines.push(
+          `  页面会发出的事件（只读观察，agent 不能主动触发）：${page.emits
+            .map((e) => `${e.name}${e.payloadType ? `<${e.payloadType}>` : ''}${e.description ? `（${e.description}）` : ''}`)
+            .join('；')}`,
+        )
+      }
+      if (!activeTag && page.dataSources?.length) {
+        for (const ds of page.dataSources) {
+          const fieldInfo = ds.fields ? ` 字段：${ds.fields.join('、')}` : ''
+          const pkInfo = ds.primaryKey ? ` 主键：${ds.primaryKey}` : ''
+          lines.push(`  可获取数据：${ds.description || ds.match}${fieldInfo}${pkInfo}`)
+        }
+      }
+      if (!activeTag && activePageRules.length) {
+        lines.push('  页面规则（只在该页面生效）：')
+        for (const rule of activePageRules) lines.push(`    - [${rule.name}] ${rule.instructions}`)
+      }
+    }
+
+    // ── 动态后缀区（随当前页与会话状态变化，放在末尾不破坏前缀缓存）──
+    if (activeTag) {
+      const currentManifestPage = manifest.pages.find((p) => p.tag === activeTag)
+      const currentPageRules = (currentManifestPage?.rules ?? []).filter((r) => !r.disabled)
+      if (currentPageRules.length) {
+        lines.push('', `[当前页 <${activeTag}> 页面规则（只在该页面生效）]`)
+        for (const rule of currentPageRules) lines.push(`  - [${rule.name}] ${rule.instructions}`)
+      }
+      if (currentManifestPage?.emits?.length) {
+        lines.push(
+          '',
+          `[当前页 <${activeTag}> 事件（只读观察）] ` +
+            currentManifestPage.emits
+              .map((e) => `${e.name}${e.payloadType ? `<${e.payloadType}>` : ''}${e.description ? `（${e.description}）` : ''}`)
+              .join('；'),
+        )
+      }
     }
 
     // 本轮模式与计划门禁状态（由 agent.service 的 decideMode 写入 session）
@@ -330,7 +412,7 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
         for (const m of manifestMethods ?? []) if (!seen.has(m.name)) order.push(m.name)
         for (const name of order) {
           const m = fromManifest.get(name)
-          lines.push(`  - ${name}${m?.signature || '()'}${m?.description ? `：${m.description}` : ''}`)
+          lines.push(`  - ${name}${compactSignature(m?.signature)}${m?.description ? `：${m.description}` : ''}`)
         }
         lines.push('  （调用方式：call_page_method({ name: "<方法名>", args: [按上面签名顺序传实参] })；签名带参数的方法必须给 args）')
       }
@@ -338,17 +420,29 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
 
     const recentObservations = session?.recentObservations
     if (recentObservations && recentObservations.length > 0) {
-      lines.push('', '最近页面观察结果（来自当前 Session）：')
+      // page.data 按 (source, page) 去重，只保留最新快照，避免 active-mcp-tree 等高频快照重复塞满上下文
+      const latestData = new Map<string, PageObservation>()
+      const recentEmits: PageObservation[] = []
       for (const obs of recentObservations.slice(-20)) {
         if (obs.type === 'page.data') {
-          // 方案 B 核心：页面手动上报的数据快照，agent 可直接读取
-          const dataPreview = JSON.stringify(obs.data).slice(0, 800)
-          lines.push(`  [页面数据] 来源：${obs.source}${obs.page ? `（页面：${obs.page}）` : ''} 数据：${dataPreview}`)
+          latestData.set(`${obs.source}::${obs.page ?? ''}`, obs)
         } else if (obs.type === 'page.emit') {
-          const payloadPreview = obs.payload !== undefined
-            ? ` 载荷：${JSON.stringify(obs.payload).slice(0, 500)}`
-            : ''
-          lines.push(`  [页面事件] ${obs.event}${payloadPreview}${obs.page ? `（页面：${obs.page}）` : ''}`)
+          recentEmits.push(obs)
+        }
+      }
+      const compactObs = [...latestData.values(), ...recentEmits.slice(-8)]
+      if (compactObs.length > 0) {
+        lines.push('', '最近页面观察结果（来自当前 Session）：')
+        for (const obs of compactObs) {
+          if (obs.type === 'page.data') {
+            const dataPreview = JSON.stringify(obs.data).slice(0, 800)
+            lines.push(`  [页面数据] 来源：${obs.source}${obs.page ? `（页面：${obs.page}）` : ''} 数据：${dataPreview}`)
+          } else if (obs.type === 'page.emit') {
+            const payloadPreview = obs.payload !== undefined
+              ? ` 载荷：${JSON.stringify(obs.payload).slice(0, 500)}`
+              : ''
+            lines.push(`  [页面事件] ${obs.event}${payloadPreview}${obs.page ? `（页面：${obs.page}）` : ''}`)
+          }
         }
       }
     }
