@@ -25,3 +25,21 @@ name: showcase-domain-rules
    - 当用户要求「只看高延迟/异常节点」或指定表格只留某几列时，`render('insights-view')` 后立即调用 `call_page_method(page: 'insights-view', name: 'focusAbnormalNodes', args: [{ columns: ['name', 'region', 'p99'] }])`（列 ID 可选：`name`、`region`、`status`、`cpu`、`memory`、`p99`、`errorRate`、`version`）。
 3. **恢复全量视图**：
    - 当用户要求「恢复完整视图」「全部显示」时，调用 `resetView()`。
+
+## 三、多浮层子 MCP（Overlay）与注意力焦点（Attention Focus）规则
+
+本站点演示「1 个主舞台（Stage，绑定路由）+ 0~N 个浮层子 MCP（Overlay，可并发打开）+ 双向注意力焦点」架构：
+
+1. **同时打开多个子 MCP 浮层**：
+   - `insights-view` 与 `config-center` 均暴露了 `openOverlay` / `updateOverlay` / `closeOverlay` / `listOverlays`。
+   - 当用户说「在旁边开一个/两个限流浮层」「边看异常节点边配限流」「在旁边开一个日志速查浮层」时，先 `render` 到主舞台页面（如 `insights-view`），再按需多次调用 `openOverlay({ kind: 'rate-limit' | 'log-inspector', title, preset })` —— **不要切走当前主舞台**。
+   - 每次 `openOverlay` 会返回唯一的 `instanceId`（如 `ov-1`、`ov-2`）。
+2. **严格遵守「当前对话焦点（`currentFocus`）」**：
+   - 观察快照 `active-mcp-tree` 会实时上报 `currentFocus: { id, label, kind }` 以及当前屏幕上所有活着的 `overlays`。
+   - 当用户说「把当前这个的 QPS 改成 350」「开启熔断」「只看 ERROR 日志」等**未明确点名目标**的指令时：
+     - 若 `currentFocus.id` 是某个浮层（如 `ov-1`），**直接作用于该焦点浮层**：调用 `updateOverlay(currentFocus.id, patch)`（或 `updateOverlay(undefined, patch)`），绝不要改动其他浮层。
+     - 若 `currentFocus.id === 'global'` 且存在多个同类浮层、用户又未点名是哪一个，使用 `ask_user` 询问用户要修改哪一个浮层（列出各个浮层的标题与 `instanceId`）。
+   - 如果用户明确点名了某个浮层（例如「把订单服务那个改成 100」），即使焦点在别处，也按名称匹配对应 `instanceId` 调用 `updateOverlay(instanceId, patch)`。
+3. **关闭浮层**：
+   - 用户说「关掉这个浮层 / 关掉 ov-1」时，调用 `closeOverlay(instanceId)`。
+

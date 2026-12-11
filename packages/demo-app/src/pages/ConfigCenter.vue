@@ -242,6 +242,13 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { reportData } from '../utils/httpClient'
+import {
+  closeOverlay,
+  listOverlays,
+  openOverlay,
+  updateOverlay,
+  type OpenOverlayInput,
+} from '../mcp/overlayStore'
 
 export type ConfigTab = 'traffic' | 'sync' | 'alerts'
 
@@ -573,7 +580,36 @@ function getSummary(): { rateLimitRulesCount: number; syncPipelinesCount: number
   }
 }
 
-defineExpose({ switchTab, openRateLimitDrawer, prefillSyncPipeline, getSummary })
+/** 打开独立子 MCP 浮层（rate-limit / log-inspector），不离开当前配置页 */
+function openChildOverlay(input: OpenOverlayInput) {
+  return openOverlay(input)
+}
+
+/** 更新指定浮层子 MCP（缺省 instanceId 作用于当前对话焦点） */
+function updateChildOverlay(instanceId: string | undefined, patch: Record<string, unknown>) {
+  return updateOverlay(instanceId, patch)
+}
+
+/** 关闭指定浮层子 MCP */
+function closeChildOverlay(instanceId?: string) {
+  return closeOverlay(instanceId)
+}
+
+/** 列出当前所有浮层子 MCP 与注意力焦点 */
+function listChildOverlays() {
+  return listOverlays()
+}
+
+defineExpose({
+  switchTab,
+  openRateLimitDrawer,
+  prefillSyncPipeline,
+  getSummary,
+  openOverlay: openChildOverlay,
+  updateOverlay: updateChildOverlay,
+  closeOverlay: closeChildOverlay,
+  listOverlays: listChildOverlays,
+})
 
 onMounted(() => reportSummary('config-center'))
 </script>

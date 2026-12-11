@@ -146,6 +146,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { reportData } from '../utils/httpClient'
+import {
+  closeOverlay,
+  listOverlays,
+  openOverlay,
+  updateOverlay,
+  type OpenOverlayInput,
+} from '../mcp/overlayStore'
 
 export type InsightModuleId = 'sla' | 'latency' | 'cost' | 'logs' | 'nodes' | 'changes'
 export type NodeColumnId = 'name' | 'region' | 'status' | 'cpu' | 'memory' | 'p99' | 'errorRate' | 'version'
@@ -333,7 +340,37 @@ function refresh(): { modules: number; abnormalNodes: number } {
   }
 }
 
-defineExpose({ focusModules, focusAbnormalNodes, setNodeColumns, resetView, refresh })
+/** 打开一个独立子 MCP 浮层（支持同时开多个：rate-limit 限流浮层 / log-inspector 日志浮层） */
+function openChildOverlay(input: OpenOverlayInput) {
+  return openOverlay(input)
+}
+
+/** 更新指定子 MCP 浮层（不传 instanceId 时默认作用于当前对话焦点浮层） */
+function updateChildOverlay(instanceId: string | undefined, patch: Record<string, unknown>) {
+  return updateOverlay(instanceId, patch)
+}
+
+/** 关闭指定子 MCP 浮层 */
+function closeChildOverlay(instanceId?: string) {
+  return closeOverlay(instanceId)
+}
+
+/** 查看当前所有活着的浮层子 MCP 与注意力焦点 */
+function listChildOverlays() {
+  return listOverlays()
+}
+
+defineExpose({
+  focusModules,
+  focusAbnormalNodes,
+  setNodeColumns,
+  resetView,
+  refresh,
+  openOverlay: openChildOverlay,
+  updateOverlay: updateChildOverlay,
+  closeOverlay: closeChildOverlay,
+  listOverlays: listChildOverlays,
+})
 
 onMounted(() => reportSnapshot())
 </script>

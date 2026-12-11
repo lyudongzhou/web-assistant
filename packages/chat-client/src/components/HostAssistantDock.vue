@@ -16,6 +16,8 @@
         <button class="link" type="button" @click="open = false">收起</button>
       </header>
 
+      <slot name="focus" />
+
       <div v-if="showStatusLine" class="status">
         <span class="chip" :class="wsStatus">连接：{{ WS_TEXT[wsStatus] }}</span>
         <span class="chip" :class="{ hot: navigationSource === 'agent' }">

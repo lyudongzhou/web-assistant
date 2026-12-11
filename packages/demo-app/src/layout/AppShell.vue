@@ -1,11 +1,27 @@
 <script setup lang="ts">
-// 极简空间外壳：彻底取消传统左侧菜单，只保留一条通透悬浮顶栏。
-import { computed } from 'vue'
+// 极简空间外壳：彻底取消传统左侧菜单，只保留一条通透悬浮顶栏 + 多浮层子 MCP 容器。
+import { computed, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import OverlayHost from '../components/OverlayHost.vue'
+import { setFocus, setStageMeta } from '../mcp/overlayStore'
 
 const route = useRoute()
 const isHome = computed(() => route.name === 'Home')
 const currentTitle = computed(() => (typeof route.meta?.title === 'string' ? route.meta.title : ''))
+
+watch(
+  () => [route.name, route.meta?.title] as const,
+  ([name, title]) => {
+    const tagMap: Record<string, string> = {
+      Home: 'home',
+      ConfigCenter: 'config-center',
+      InsightsView: 'insights-view',
+    }
+    const tag = typeof name === 'string' ? tagMap[name] ?? name.toLowerCase() : 'home'
+    setStageMeta(tag, typeof title === 'string' ? title : '首页')
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -75,11 +91,13 @@ const currentTitle = computed(() => (typeof route.meta?.title === 'string' ? rou
       </div>
     </header>
 
-    <main class="content" :class="{ 'is-home': isHome }">
+    <main class="content" :class="{ 'is-home': isHome }" @mousedown="setFocus('stage')">
       <div class="content-inner">
         <slot />
       </div>
     </main>
+
+    <OverlayHost />
   </div>
 </template>
 

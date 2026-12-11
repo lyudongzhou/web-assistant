@@ -86,6 +86,10 @@ interface IntentBubble {
 
 const configBubbles: IntentBubble[] = [
   {
+    tag: '主舞台 + 多浮层 MCP',
+    prompt: '打开全景诊断只看异常节点，同时在旁边开两个限流浮层：支付网关（200 QPS）和订单服务（150 QPS）',
+  },
+  {
     tag: '穿透 4 层抽屉',
     prompt: '给支付网关加一条单 IP 每秒 200 次的限流，触发后返回 429 并开启熔断',
   },
@@ -103,6 +107,10 @@ const displayBubbles: IntentBubble[] = [
   {
     tag: '列裁剪 + 异常聚焦',
     prompt: '只看高延迟的异常节点，表格只留节点名、区域和 P99',
+  },
+  {
+    tag: '跨浮层日志对照',
+    prompt: '打开配置中心，并在旁边开一个日志速查浮层，只看支付网关的 ERROR',
   },
 ]
 
