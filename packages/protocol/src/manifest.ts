@@ -128,11 +128,21 @@ export interface ManifestContainer {
   tagName?: string
 }
 
+/** 全局 Shell Ambient MCP（应用外壳级常驻能力，不随路由切换销毁） */
+export interface ManifestShell {
+  /** 外壳暴露的全局可调用方法（任意页面均可直接 call_page_method 调用） */
+  exposes?: ManifestMethod[]
+  /** 外壳级规则（可选） */
+  rules?: ManifestRule[]
+}
+
 /** analyzer 写出的严格格式 */
 export interface RuntimeManifest {
   version: typeof MANIFEST_VERSION
   containers: Record<string, ManifestContainer>
   styles?: { shared?: string[] }
+  /** 全局 Shell Ambient MCP 能力清单（可选） */
+  shell?: ManifestShell
   /** 项目级 agent 规则（可选；随 manifest 下发，agent-server 注入 system prompt） */
   rules?: ManifestRule[]
   pages: ManifestPage[]

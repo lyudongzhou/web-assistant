@@ -169,16 +169,11 @@ import { ElMessage } from 'element-plus'
 import { loadProducts, resetRetailData } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
 import {
-  closeOverlay,
   domainMutationVersion,
-  listOverlays,
   openOverlay,
-  switchLayoutMode,
-  updateOverlay,
   type OpenOverlayInput,
 } from '../mcp/overlayStore'
-import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
-import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
+import { upgradeMode } from '../stores/uiMode'
 
 export type OverviewModuleId = 'kpi' | 'trend' | 'reviews' | 'stock' | 'channels' | 'activities'
 export type StockColumnId = 'name' | 'sku' | 'category' | 'price' | 'stock' | 'sales7d' | 'status'
@@ -330,29 +325,9 @@ function refresh() {
   return { lowStockCount: lowStockCount.value, reviewAlertsCount: reviewAlerts.length }
 }
 
-/** 打开子 MCP 浮层（sku-adjust 商品改价补货 / refund-care 客诉退款补偿） */
+/** 打开子 MCP 浮层（供页面内按钮点击使用；Agent 通过全局 Shell MCP 调用） */
 function openChildOverlay(input: OpenOverlayInput) {
   return openOverlay(input)
-}
-
-/** 更新指定子 MCP 浮层（不传 instanceId 时默认作用于当前焦点浮层） */
-function updateChildOverlay(instanceId: string | undefined, patch: Record<string, unknown>) {
-  return updateOverlay(instanceId, patch)
-}
-
-/** 关闭指定子 MCP 浮层 */
-function closeChildOverlay(instanceId?: string) {
-  return closeOverlay(instanceId)
-}
-
-/** 列出当前所有活着的浮层子 MCP 与注意力焦点 */
-function listChildOverlays() {
-  return listOverlays()
-}
-
-/** Shell Ambient MCP：切换温和升级（gentle，左菜单）或颠覆升级（disruptive，无菜单） */
-function setLayoutMode(mode: UpgradeMode) {
-  return switchLayoutMode(mode)
 }
 
 defineExpose({
@@ -360,15 +335,6 @@ defineExpose({
   focusLowStock,
   resetView,
   refresh,
-  openOverlay: openChildOverlay,
-  updateOverlay: updateChildOverlay,
-  closeOverlay: closeChildOverlay,
-  listOverlays: listChildOverlays,
-  setLayoutMode,
-  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
-  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
-  /** 打开或关闭右上角外观定制面板 */
-  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 
 onMounted(() => reportSnapshot())

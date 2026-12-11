@@ -80,6 +80,11 @@ async function main(): Promise<void> {
   for (const rule of manifest.rules ?? []) {
     console.log(`  - 规则 [${rule.name}]${rule.disabled ? '（已禁用）' : ''} ${rule.instructions.split('\n')[0].slice(0, 60)}`)
   }
+  if (manifest.shell?.exposes?.length) {
+    console.log(
+      `  - Shell MCP 全局方法: ${manifest.shell.exposes.map((m) => m.name).join(', ')}`,
+    )
+  }
   for (const page of manifest.pages) {
     console.log(`  - <${page.tag}> ${page.title ?? ''}（${page.path}）→ ${page.bundle}`)
     console.log(`      keywords: ${page.keywords?.join(', ') || '(无)'}`)

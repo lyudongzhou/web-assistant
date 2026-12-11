@@ -100,17 +100,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { loadCampaigns, saveCampaigns, type RetailCampaign } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
-import {
-  closeOverlay,
-  domainMutationVersion,
-  listOverlays,
-  openOverlay,
-  switchLayoutMode,
-  updateOverlay,
-  type OpenOverlayInput,
-} from '../mcp/overlayStore'
-import type { UpgradeMode } from '../stores/uiMode'
-import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
+import { domainMutationVersion } from '../mcp/overlayStore'
 
 export interface CampaignPreset {
   name?: string
@@ -231,34 +221,9 @@ function getSummary() {
   return { campaignsCount: campaigns.value.length, campaigns: campaigns.value }
 }
 
-function openChildOverlay(input: OpenOverlayInput) {
-  return openOverlay(input)
-}
-function updateChildOverlay(instanceId: string | undefined, patch: Record<string, unknown>) {
-  return updateOverlay(instanceId, patch)
-}
-function closeChildOverlay(instanceId?: string) {
-  return closeOverlay(instanceId)
-}
-function listChildOverlays() {
-  return listOverlays()
-}
-function setLayoutMode(mode: UpgradeMode) {
-  return switchLayoutMode(mode)
-}
-
 defineExpose({
   openCreateDrawer,
   getSummary,
-  openOverlay: openChildOverlay,
-  updateOverlay: updateChildOverlay,
-  closeOverlay: closeChildOverlay,
-  listOverlays: listChildOverlays,
-  setLayoutMode,
-  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
-  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
-  /** 打开或关闭右上角外观定制面板 */
-  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 
 watch(domainMutationVersion, () => {

@@ -202,6 +202,22 @@ export async function analyze(options: AnalyzeOptions): Promise<RuntimeManifest>
     pages,
   }
   if (config.sharedStyles?.length) manifest.styles = { shared: config.sharedStyles }
+  // 全局 Shell Ambient MCP：只解析一次外壳组件 defineExpose，写入 manifest.shell，不必在每个页面重复暴露
+  if (config.shell?.component) {
+    const shellPath = path.resolve(root, config.shell.component)
+    if (!fs.existsSync(shellPath)) {
+      console.warn(`  ⚠️ 找不到 Shell 组件：${shellPath}`)
+    } else {
+      const shellComp = parseComponent(shellPath, { resolver })
+      const shellRules = resolveRuleEntries(root, config.shell.rules)
+      if (shellComp.exposes.length || shellRules.length) {
+        manifest.shell = {
+          ...(shellComp.exposes.length ? { exposes: shellComp.exposes } : {}),
+          ...(shellRules.length ? { rules: shellRules } : {}),
+        }
+      }
+    }
+  }
   // 项目规则（一波页面一波规则）：自动收集 wc.pages.json 的 rules 声明并内联下发
   const rules = resolveRuleEntries(root, config.rules)
   if (rules.length) manifest.rules = rules

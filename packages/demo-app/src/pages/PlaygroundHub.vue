@@ -100,16 +100,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { triggerAssistantPrompt } from '../utils/assistantTrigger'
-import {
-  closeOverlay,
-  listOverlays,
-  openOverlay,
-  switchLayoutMode,
-  updateOverlay,
-  type OpenOverlayInput,
-} from '../mcp/overlayStore'
-import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
-import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
+import { switchLayoutMode } from '../mcp/overlayStore'
+import { upgradeMode } from '../stores/uiMode'
 
 interface ScenarioItem {
   tag: string
@@ -209,24 +201,6 @@ function enterGentleMode(): void {
 function enterDisruptiveMode(): void {
   switchLayoutMode('disruptive')
 }
-
-defineExpose({
-  /** 打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面） */
-  openOverlay: (input: OpenOverlayInput) => openOverlay(input),
-  /** 更新指定或当前焦点的子 MCP 浮层 */
-  updateOverlay: (instanceId: string | undefined, patch: Record<string, unknown>) =>
-    updateOverlay(instanceId, patch),
-  /** 关闭指定或当前焦点的子 MCP 浮层 */
-  closeOverlay: (instanceId?: string) => closeOverlay(instanceId),
-  /** 列出当前所有已打开的子 MCP 浮层与焦点状态 */
-  listOverlays: () => listOverlays(),
-  /** 切换温和升级（gentle）或颠覆升级（disruptive）模式 */
-  setLayoutMode: (mode: UpgradeMode) => switchLayoutMode(mode),
-  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
-  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
-  /** 打开或关闭右上角外观定制面板 */
-  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
-})
 </script>
 
 <style scoped>

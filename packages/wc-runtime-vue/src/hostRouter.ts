@@ -45,13 +45,18 @@ export interface CreateVueHostRuntimeOptions
   app?: App
   /** 是否把直传 props 走旁路下发（缺省 true） */
   passProps?: boolean
+  /**
+   * 自定义全局 Shell Ambient MCP 方法表（或 getter）：
+   * 任意页面均可直接通过 `call_page_method` 调用，不必在每个业务页面重复 defineExpose。
+   */
+  shellMethods?: Record<string, unknown> | (() => Record<string, unknown> | null | undefined)
 }
 
 /** 当前活跃的 host runtime 数（apiBus 是全局单例 → 不允许并存） */
 let activeHostRuntimes = 0
 
 export function createVueHostRuntime(options: CreateVueHostRuntimeOptions): Runtime {
-  const { router, app, passProps, ...rest } = options
+  const { router, app, passProps, shellMethods, ...rest } = options
 
   if (activeHostRuntimes > 0) {
     console.warn(
@@ -64,7 +69,7 @@ export function createVueHostRuntime(options: CreateVueHostRuntimeOptions): Runt
   const runtime = createRuntime({
     ...rest,
     surface: 'host',
-    hostSurface: createVueHostSurface({ router, app, passProps }),
+    hostSurface: createVueHostSurface({ router, app, passProps, shellMethods }),
     // 首屏语义由内核统一：host 模式不传 initial 时不自动打开任何页面（页面由宿主 URL 决定），
     // 只靠 adopt 把宿主当前路由纳入内核
     adopt: rest.adopt ?? true,

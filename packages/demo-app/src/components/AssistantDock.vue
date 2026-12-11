@@ -70,7 +70,20 @@ import { hostServices } from '../utils/hostServices'
 import { wsBase } from '../utils/wsBase'
 import { attachRuntimeToStoreBridge } from '../utils/hostStoreBridge'
 import { registerAssistantTrigger } from '../utils/assistantTrigger'
-import { currentStageTitle, focusId, overlays, setFocus } from '../mcp/overlayStore'
+import {
+  closeOverlay,
+  currentStageTitle,
+  focusId,
+  listOverlays,
+  openOverlay,
+  overlays,
+  setFocus,
+  switchLayoutMode,
+  updateOverlay,
+  type OpenOverlayInput,
+} from '../mcp/overlayStore'
+import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
+import type { UpgradeMode } from '../stores/uiMode'
 
 const route = useRoute()
 const router = useRouter()
@@ -122,7 +135,18 @@ const activeSuggestions = computed(() =>
 )
 
 let liveRuntime: Runtime | null = null
-const { createRuntime } = createVueHostRuntimeBinding({ router, app, services })
+// 全局 Shell Ambient MCP 方法表：集中注册一次，所有路由页面自动继承，无需在每个页面重复 defineExpose
+const shellMethods = {
+  openOverlay: (input: OpenOverlayInput) => openOverlay(input),
+  updateOverlay: (instanceId: string | undefined, patch: Record<string, unknown>) =>
+    updateOverlay(instanceId, patch),
+  closeOverlay: (instanceId?: string) => closeOverlay(instanceId),
+  listOverlays: () => listOverlays(),
+  setLayoutMode: (mode: UpgradeMode) => switchLayoutMode(mode),
+  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
+  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
+}
+const { createRuntime } = createVueHostRuntimeBinding({ router, app, services, shellMethods })
 
 function onSelectFocus(event: Event): void {
   const value = (event.target as HTMLSelectElement).value

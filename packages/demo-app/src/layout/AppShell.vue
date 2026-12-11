@@ -8,9 +8,19 @@ import OverlayHost from '../components/OverlayHost.vue'
 import HomeCanvasBg from '../components/HomeCanvasBg.vue'
 import ThemeCustomizer from '../components/ThemeCustomizer.vue'
 import ThemeOverlayForm from '../components/ThemeOverlayForm.vue'
-import { closeOverlay, openOverlay, overlays, setFocus, setStageMeta, switchLayoutMode } from '../mcp/overlayStore'
+import {
+  closeOverlay,
+  listOverlays,
+  openOverlay,
+  overlays,
+  setFocus,
+  setStageMeta,
+  switchLayoutMode,
+  updateOverlay,
+  type OpenOverlayInput,
+} from '../mcp/overlayStore'
 import { registerOverlayRenderer } from '../mcp/overlayRegistry'
-import { registerThemeOverlayOpener } from '../stores/themeStore'
+import { openThemeCustomizer, registerThemeOverlayOpener, setTheme, type ThemeState } from '../stores/themeStore'
 import { assistantSidebarPinned, upgradeMode, type UpgradeMode } from '../stores/uiMode'
 
 // 通过插件化注册表挂载「外观定制」子 MCP 浮层（本身即演示如何零侵入扩展新浮层类型）
@@ -66,6 +76,25 @@ watch(
   },
   { immediate: true },
 )
+
+// 全局 Shell Ambient MCP 唯一声明处（wc.pages.json 的 shell.component 指向本文件，任意页面均可直接调用）
+defineExpose({
+  /** 打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面；theme-customizer 任意模式可开） */
+  openOverlay: (input: OpenOverlayInput) => openOverlay(input),
+  /** 更新指定或当前焦点的子 MCP 浮层 */
+  updateOverlay: (instanceId: string | undefined, patch: Record<string, unknown>) =>
+    updateOverlay(instanceId, patch),
+  /** 关闭指定或当前焦点的子 MCP 浮层 */
+  closeOverlay: (instanceId?: string) => closeOverlay(instanceId),
+  /** 列出当前所有已打开的子 MCP 浮层与焦点状态 */
+  listOverlays: () => listOverlays(),
+  /** 切换温和升级（gentle）或颠覆升级（disruptive）模式 */
+  setLayoutMode: (mode: UpgradeMode) => switchLayoutMode(mode),
+  /** 切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
+  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
+  /** 打开或关闭外观定制子 MCP 浮层 */
+  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
+})
 </script>
 
 <template>

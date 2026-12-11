@@ -182,6 +182,24 @@ const { messages, loading, plan, ask, send, confirmPlan, cancelPlan, dismissAsk 
 })
 ```
 
+### 自定义全局 Shell MCP（任意页面均可调用，无需在每个页面重复 `defineExpose`）
+
+1. 在 `wc.pages.json` 添加顶级 `"shell": { "component": "src/layout/AppShell.vue" }`，并在 `AppShell.vue` 中 `defineExpose` 全局方法（`wc-analyze` 只解析一次写入 `manifest.shell.exposes`）；
+2. 在 `createVueHostRuntimeBinding` 中传入 `shellMethods`：
+
+```ts
+const { createRuntime } = createVueHostRuntimeBinding({
+  router,
+  app,
+  services,
+  shellMethods: {
+    setLayoutMode: (mode) => switchLayoutMode(mode),
+    setTheme: (patch) => setTheme(patch),
+    switchTenant: (id) => tenantStore.switch(id),
+  },
+})
+```
+
 ### 多浮层子 MCP 扩展（路径 B）
 
 浮层宿主属于业务代码，可用任意 UI 库实现。推荐通过注册表模式解耦新浮层类型：

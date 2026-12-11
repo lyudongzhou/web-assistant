@@ -252,7 +252,7 @@
                 <td><strong>Shell MCP</strong><br /><code>外壳级 · 全局</code></td>
                 <td>全局常驻（1 个），不随路由切换销毁</td>
                 <td>切换布局模式（温和/颠覆）、全局换肤、打开全局工具浮层（如外观定制）</td>
-                <td>把全局 store 动作（如 <code>setLayoutMode</code> / <code>setTheme</code>）封装成纯函数，在页面 <code>defineExpose</code> 透出，并在全局 <code>rules/domain.md</code> 说明用法</td>
+                <td>在 <code>wc.pages.json</code> 配置 <code>shell.component</code>（如 <code>AppShell.vue</code>）集中 <code>defineExpose</code>，并在 <code>createVueHostRuntimeBinding({ shellMethods })</code> 注册一次，全站任意页面自动生效</td>
               </tr>
               <tr>
                 <td><strong>Stage MCP</strong><br /><code>主舞台 · 路由级</code></td>
@@ -305,6 +305,16 @@
             <p>无论 Stage 原生弹窗还是 Overlay 浮层，暴露给 AI 的方法只做打开与预填，不直接提交写库接口，最终提交由用户点击确认按钮。</p>
           </li>
         </ol>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>自定义全局 Shell MCP（只配一处，任意页面均可直接调用）</span>
+            <button type="button" class="copy-btn" @click="copyCode('custom-shell', CODE.customShell)">
+              {{ copiedKey === 'custom-shell' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.customShell }}</code></pre>
+        </div>
 
         <div class="code-block">
           <div class="code-head">
@@ -551,7 +561,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
+import { openThemeCustomizer } from '../stores/themeStore'
 
 export type DocSectionId =
   | 'all'
@@ -728,6 +738,29 @@ pnpm --filter agent-server dev -- --manifest /你的前端项目路径/public/wc
 #    ① 右下角出现「AI 助手」胶囊，点开后无样式错乱
 #    ② DevTools → Network → WS 中 /ws 状态为 101 Switching Protocols
 #    ③ 输入一句「帮我新建满 300 减 50 的活动」，能自动跳页并弹开你的原生抽屉预填`,
+
+  customShell: `// 1. wc.pages.json 中声明 shell.component（wc-analyze 只解析一次写入 manifest.shell）
+{
+  "framework": "vue",
+  "shell": { "component": "src/layout/AppShell.vue" },
+  "rules": ["rules/"],
+  "pages": [ ... ]
+}
+
+// 2. 在 AppShell.vue 中集中 defineExpose 全局能力（用于生成 manifest.shell.exposes）
+defineExpose({ setLayoutMode, setTheme, switchTenant })
+
+// 3. 在 AssistantDock.vue 注册运行时 shellMethods，所有页面自动继承，无需重复暴露
+const { createRuntime } = createVueHostRuntimeBinding({
+  router,
+  app,
+  services,
+  shellMethods: {
+    setLayoutMode: (mode) => switchLayoutMode(mode),
+    setTheme: (patch) => setTheme(patch),
+    switchTenant: (id) => tenantStore.switch(id),
+  },
+})`,
 
   specTree: `// 每次路由切换、模式切换、浮层打开/修改或点击切换焦点时上报
 reportData('active-mcp-tree', {
@@ -919,10 +952,6 @@ defineExpose({
   focusSection,
   /** 恢复展示全部 8 个用法章节 */
   resetView,
-  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
-  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
-  /** 打开或关闭右上角外观定制面板 */
-  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 </script>
 

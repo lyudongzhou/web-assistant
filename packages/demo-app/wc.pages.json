@@ -1,5 +1,8 @@
 {
   "framework": "vue",
+  "shell": {
+    "component": "src/layout/AppShell.vue"
+  },
   "rules": ["rules/domain.md"],
   "pages": [
     {

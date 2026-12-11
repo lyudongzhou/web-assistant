@@ -11,43 +11,6 @@
       "params": [],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面）"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "更新指定或当前焦点的子 MCP 浮层"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定或当前焦点的子 MCP 浮层"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }",
-          "description": "列出当前所有已打开的子 MCP 浮层与焦点状态"
-        },
-        {
-          "name": "setLayoutMode",
-          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-          "description": "切换温和升级（gentle）或颠覆升级（disruptive）模式"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
-        }
-      ],
       "description": "首页极简意图空间：交互式 Canvas 粒子流光背景 + 中央 AI 意图输入框 + 3D 空间光感主题卡片与快捷直达胶囊",
       "keywords": [],
       "exampleQueries": []
@@ -77,16 +40,6 @@
           "name": "resetView",
           "signature": "() => { restored: true }",
           "description": "恢复展示全部概念板块"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
         }
       ],
       "description": "Web-MCP 核心概念页：讲清什么是 Web-MCP、与传统后端 MCP 的差异、Shell+Stage+Overlay+AttentionFocus 四层架构、温和/颠覆双升级路径以及人机协同安全边界；支持 AI 按主题聚焦展示",
@@ -124,16 +77,6 @@
           "name": "resetView",
           "signature": "() => { restored: true }",
           "description": "恢复展示全部 8 个用法章节"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
         }
       ],
       "description": "Web-MCP 完整用法指南（聚焦用法 B 宿主直连）：涵盖包安装、老项目 4 步零侵入改造、新项目 AI-Native 规范、Manifest v2 与 rules 文档结构、wc-analyze 自动化分析工具、Agent Server 部署与公网防刷、常见排查；支持 AI 精准聚焦到指定章节",
@@ -161,43 +104,6 @@
       ],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面）"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "更新指定或当前焦点的子 MCP 浮层"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定或当前焦点的子 MCP 浮层"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }",
-          "description": "列出当前所有已打开的子 MCP 浮层与焦点状态"
-        },
-        {
-          "name": "setLayoutMode",
-          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-          "description": "切换温和升级（gentle）或颠覆升级（disruptive）模式"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
-        }
-      ],
       "description": "在线实战演练入口（星河数码店铺后台）：支持在温和升级（左菜单+原生弹窗）与颠覆升级（无菜单+大屏去噪+多浮层子 MCP）之间一键切换，并提供严格隔离的两套快捷实战剧本",
       "keywords": [],
       "exampleQueries": []
@@ -214,12 +120,12 @@
       "exposes": [
         {
           "name": "focusModules",
-          "signature": "(modules: \"stock\" | \"kpi\" | \"trend\" | \"reviews\" | \"channels\" | \"activities\"[]) => { focused: \"stock\" | \"kpi\" | \"trend\" | \"reviews\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
+          "signature": "(modules: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]) => { focused: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
           "description": "只聚焦展示指定的经营板块（kpi / trend / reviews / stock / channels / activities），隐藏其余无关模块"
         },
         {
           "name": "focusLowStock",
-          "signature": "(options?: { columns?: \"sku\" | \"price\" | \"stock\" | \"name\" | \"category\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; image?: string | undefined; }[] }",
+          "signature": "(options?: { columns?: \"stock\" | \"name\" | \"sku\" | \"category\" | \"price\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; image?: string | undefined; }[] }",
           "description": "聚焦库存告急商品，并可裁剪表格列（name / sku / category / price / stock / sales7d / status）"
         },
         {
@@ -231,41 +137,6 @@
           "name": "refresh",
           "signature": "() => { lowStockCount: number; reviewAlertsCount: number }",
           "description": "刷新并上报当前经营总览数据"
-        },
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开子 MCP 浮层（sku-adjust 商品改价补货 / refund-care 客诉退款补偿）"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-          "description": "更新指定子 MCP 浮层（不传 instanceId 时默认作用于当前焦点浮层）"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-          "description": "关闭指定子 MCP 浮层"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }",
-          "description": "列出当前所有活着的浮层子 MCP 与注意力焦点"
-        },
-        {
-          "name": "setLayoutMode",
-          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-          "description": "Shell Ambient MCP：切换温和升级（gentle，左菜单）或颠覆升级（disruptive，无菜单）"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
         }
       ],
       "description": "店铺经营总览（展示扁平化）：默认包含 6 大经营板块（核心成交指标、近7日趋势、差评预警、库存告急清单、渠道流量、店铺动态）；支持 AI 按需隐藏无关模块、裁剪商品列、打开改价补货与客诉补偿浮层",
@@ -296,36 +167,6 @@
         {
           "name": "getSummary",
           "signature": "() => { campaignsCount: number; campaigns: { id: string; name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; status: \"进行中\" | \"待开始\"; }[] }"
-        },
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }"
-        },
-        {
-          "name": "setLayoutMode",
-          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
         }
       ],
       "description": "营销活动管理（标准 ToB 表格 + 抽屉形态）：默认展示活动列表 Table，点击「新建大促活动」或由 AI 调用 openCreateDrawer 弹出原生 el-drawer 并预填参数；发布由人工确认",
@@ -357,36 +198,6 @@
           "name": "openEditDialog",
           "signature": "(preset?: { productName?: string; sku?: string; price?: number; stock?: number; discountTag?: string }) => { ui: string; open: boolean; form: { sku: string; productName: string; price: number; stock: number; discountTag: string } }",
           "description": "打开页面原生的「改价补货」el-dialog 并预填参数（温和升级模式首选，不代点保存）"
-        },
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }"
-        },
-        {
-          "name": "setLayoutMode",
-          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
         }
       ],
       "description": "商品与库存管理（Table + 原生 el-dialog）：展示商品售价、库存与销量；温和模式下点击或由 AI 调用 openEditDialog 弹出原生 el-dialog，颠覆模式下支持并发子 MCP 浮层",
@@ -418,36 +229,6 @@
           "name": "openRefundDialog",
           "signature": "(preset?: { customerName?: string; orderId?: string; vipLevel?: string; solution?: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount?: number; note?: string }) => { ui: string; open: boolean; form: { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string } }",
           "description": "打开页面原生的「售后补偿」el-dialog 并预填（温和升级模式首选，不代点提交）"
-        },
-        {
-          "name": "openOverlay",
-          "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }"
-        },
-        {
-          "name": "updateOverlay",
-          "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }"
-        },
-        {
-          "name": "closeOverlay",
-          "signature": "(instanceId?: string) => { closed: null | string; remaining: number }"
-        },
-        {
-          "name": "listOverlays",
-          "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }"
-        },
-        {
-          "name": "setLayoutMode",
-          "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }"
-        },
-        {
-          "name": "setTheme",
-          "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-          "description": "Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
-        },
-        {
-          "name": "openThemeCustomizer",
-          "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-          "description": "打开或关闭右上角外观定制面板"
         }
       ],
       "description": "订单与售后管理（Table + 原生 el-dialog）：查看客户订单、会员等级与物流异常；温和模式下弹出页面原生售后补偿弹窗，颠覆模式下支持并排独立浮层",
@@ -461,6 +242,45 @@
       ]
     }
   ],
+  "shell": {
+    "exposes": [
+      {
+        "name": "openOverlay",
+        "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
+        "description": "打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面；theme-customizer 任意模式可开）"
+      },
+      {
+        "name": "updateOverlay",
+        "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
+        "description": "更新指定或当前焦点的子 MCP 浮层"
+      },
+      {
+        "name": "closeOverlay",
+        "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
+        "description": "关闭指定或当前焦点的子 MCP 浮层"
+      },
+      {
+        "name": "listOverlays",
+        "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }",
+        "description": "列出当前所有已打开的子 MCP 浮层与焦点状态"
+      },
+      {
+        "name": "setLayoutMode",
+        "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
+        "description": "切换温和升级（gentle）或颠覆升级（disruptive）模式"
+      },
+      {
+        "name": "setTheme",
+        "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
+        "description": "切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
+      },
+      {
+        "name": "openThemeCustomizer",
+        "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
+        "description": "打开或关闭外观定制子 MCP 浮层"
+      }
+    ]
+  },
   "rules": [
     {
       "name": "retail-global-rules",

@@ -227,6 +227,20 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
       for (const rule of projectRules) lines.push(`- [${rule.name}] ${rule.instructions}`)
     }
 
+    // 全局 Shell Ambient MCP：只注入一次在静态前缀区，任意页面均可直接通过 call_page_method 调用（不随切页破坏缓存）
+    const shellExposes = manifest.shell?.exposes ?? []
+    const shellRules = (manifest.shell?.rules ?? []).filter((r) => !r.disabled)
+    const shellMethodNames = new Set(shellExposes.map((m) => m.name))
+    if (shellExposes.length || shellRules.length) {
+      lines.push('', '[全局 Shell MCP 可用方法（任意页面均可直接调用 call_page_method）]')
+      for (const m of shellExposes) {
+        lines.push(`  - ${m.name}${compactSignature(m.signature)}${m.description ? `：${m.description}` : ''}`)
+      }
+      for (const rule of shellRules) {
+        lines.push(`  - [规则:${rule.name}] ${rule.instructions}`)
+      }
+    }
+
     // 可用页面目录：有 activeTag 时保持完全静态（不含当前页专属规则/详情），切页不会击穿 Prefix Cache
     lines.push('', '可用页面：')
     for (const page of manifest.pages) {
@@ -403,18 +417,24 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
       const runtimeKeys = session.pageExposedKeys?.[tag]
       const manifestMethods = manifest.pages.find((p) => p.tag === tag)?.exposes
       if (runtimeKeys?.length || manifestMethods?.length) {
-        lines.push('', `[当前页 <${tag}> 可用方法]`)
         const fromManifest = new Map((manifestMethods ?? []).map((m) => [m.name, m]))
         const seen = new Set<string>()
-        // 运行时 keys 优先（反映页面真实暴露面），合并 manifest 描述
+        // 运行时 keys 优先（反映页面真实暴露面），合并 manifest 描述；已在 [全局 Shell MCP] 声明且未被本页覆写的方法不重复列
         const order: string[] = []
-        for (const k of runtimeKeys ?? []) { order.push(k); seen.add(k) }
-        for (const m of manifestMethods ?? []) if (!seen.has(m.name)) order.push(m.name)
-        for (const name of order) {
-          const m = fromManifest.get(name)
-          lines.push(`  - ${name}${compactSignature(m?.signature)}${m?.description ? `：${m.description}` : ''}`)
+        for (const k of runtimeKeys ?? []) {
+          if (shellMethodNames.has(k) && !fromManifest.has(k)) continue
+          order.push(k)
+          seen.add(k)
         }
-        lines.push('  （调用方式：call_page_method({ name: "<方法名>", args: [按上面签名顺序传实参] })；签名带参数的方法必须给 args）')
+        for (const m of manifestMethods ?? []) if (!seen.has(m.name)) order.push(m.name)
+        if (order.length) {
+          lines.push('', `[当前页 <${tag}> 可用方法]`)
+          for (const name of order) {
+            const m = fromManifest.get(name)
+            lines.push(`  - ${name}${compactSignature(m?.signature)}${m?.description ? `：${m.description}` : ''}`)
+          }
+          lines.push('  （调用方式：call_page_method({ name: "<方法名>", args: [按上面签名顺序传实参] })；签名带参数的方法必须给 args）')
+        }
       }
     }
 

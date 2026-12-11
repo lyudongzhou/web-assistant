@@ -29,6 +29,12 @@ export interface VueHostSurfaceOptions {
   app?: App
   /** 是否把直传 props 走响应式旁路下发（缺省 true；页面读 `useRuntimeServices().pageProps`） */
   passProps?: boolean
+  /**
+   * 自定义全局 Shell Ambient MCP 方法表（或 getter）：
+   * 任意页面均可直接通过 `call_page_method` 调用，不必在每个业务页重复 defineExpose；
+   * 若当前页暴露了同名方法，以当前页优先。
+   */
+  shellMethods?: Record<string, unknown> | (() => Record<string, unknown> | null | undefined)
 }
 
 export interface VueHostSurface extends HostSurface {
@@ -96,12 +102,21 @@ export function createVueHostSurface(options: VueHostSurfaceOptions): VueHostSur
     return route?.tag ?? null
   }
 
+  function resolveShellMethods(): Record<string, unknown> {
+    const raw = typeof options.shellMethods === 'function' ? options.shellMethods() : options.shellMethods
+    return raw && typeof raw === 'object' ? raw : {}
+  }
+
   function readExposed(tag: string): Record<string, unknown> | null {
+    const shell = resolveShellMethods()
+    const hasShell = Object.keys(shell).length > 0
     const loaded = router.currentRoute.value as
       | (RouteLocationNormalizedLoaded & { matched: Array<{ instances?: Record<string, unknown> }> })
       | undefined
-    if (!loaded) return null
-    if (loaded.name != null && String(loaded.name) !== nameForTag(tag)) return null // 非当前页
+    if (!loaded) return hasShell ? { ...shell } : null
+    if (loaded.name != null && String(loaded.name) !== nameForTag(tag)) {
+      return hasShell ? { ...shell } : null
+    }
     // 从最深一层 matched 往上找第一个挂载了组件实例的记录（页面内嵌套路由时取最内层）
     for (const record of [...loaded.matched].reverse()) {
       const instance = record.instances?.default as
@@ -114,9 +129,11 @@ export function createVueHostSurface(options: VueHostSurfaceOptions): VueHostSur
         | null
         | undefined
       const exposed = instance?.exposed ?? instance?.$?.exposed ?? null
-      if (exposed && typeof exposed === 'object') return exposed
+      if (exposed && typeof exposed === 'object') {
+        return hasShell ? { ...shell, ...exposed } : exposed
+      }
     }
-    return null
+    return hasShell ? { ...shell } : null
   }
 
   function exposedKeys(tag: string): string[] {

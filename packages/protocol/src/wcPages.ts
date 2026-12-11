@@ -48,6 +48,18 @@ export interface WcPageEntry {
  */
 export type WcRuleEntry = string | { name?: string; content: string }
 
+/**
+ * 全局 Shell Ambient MCP 声明（可选）：
+ * 在应用外壳（如 AppShell.vue）上集中声明全局常驻方法（换肤、布局切换、多浮层、租户切换等），
+ * 不必在每个业务页面重复 defineExpose；analyzer 只解析一次并写入 manifest.shell。
+ */
+export interface WcShellConfig {
+  /** 外壳组件或模块路径（相对项目根），analyzer 从中静态提取 defineExpose 方法 */
+  component: string
+  /** 可选的外壳级规则（与 config.rules 同款声明） */
+  rules?: WcRuleEntry[]
+}
+
 export interface WcPagesConfig {
   /** 该批次的框架，决定容器 adapter 与产物名；缺省 vue */
   framework?: string
@@ -63,6 +75,8 @@ export interface WcPagesConfig {
   pageHelper?: string
   /** 跨容器共享样式（构建产物内的相对路径），写进 manifest.styles.shared */
   sharedStyles?: string[]
+  /** 全局 Shell Ambient MCP 配置（外壳级全局方法与规则，任意页面均可直接调用） */
+  shell?: WcShellConfig
   /**
    * 本批次（本 manifest）共享的 agent 规则 —— 一波页面一波规则。
    * analyzer / wcManifestPlugin 自动收集正文并内联进 `manifest.rules`（供 agent-server 注入 prompt）。

@@ -91,16 +91,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { loadOrders, type RetailOrder } from '../data/retailData'
 import { reportData } from '../utils/httpClient'
-import {
-  closeOverlay,
-  listOverlays,
-  openOverlay,
-  switchLayoutMode,
-  updateOverlay,
-  type OpenOverlayInput,
-} from '../mcp/overlayStore'
-import { upgradeMode, type UpgradeMode } from '../stores/uiMode'
-import { openThemeCustomizer, setTheme, type ThemeState } from '../stores/themeStore'
+import { openOverlay } from '../mcp/overlayStore'
+import { upgradeMode } from '../stores/uiMode'
 
 export interface RefundDialogPreset {
   customerName?: string
@@ -207,34 +199,9 @@ function openRefundDialog(preset: RefundDialogPreset = {}) {
   return { ui: 'order-refund-dialog', open: true, form: { ...refundForm } }
 }
 
-function openChildOverlay(input: OpenOverlayInput) {
-  return openOverlay(input)
-}
-function updateChildOverlay(instanceId: string | undefined, patch: Record<string, unknown>) {
-  return updateOverlay(instanceId, patch)
-}
-function closeChildOverlay(instanceId?: string) {
-  return closeOverlay(instanceId)
-}
-function listChildOverlays() {
-  return listOverlays()
-}
-function setLayoutMode(mode: UpgradeMode) {
-  return switchLayoutMode(mode)
-}
-
 defineExpose({
   filterOrders,
   openRefundDialog,
-  openOverlay: openChildOverlay,
-  updateOverlay: updateChildOverlay,
-  closeOverlay: closeChildOverlay,
-  listOverlays: listChildOverlays,
-  setLayoutMode,
-  /** Shell MCP 换肤：切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
-  setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
-  /** 打开或关闭右上角外观定制面板 */
-  openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 
 onMounted(() => reportSnapshot())
