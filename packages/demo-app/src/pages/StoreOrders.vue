@@ -45,7 +45,7 @@
     </el-table>
 
     <!-- 温和升级模式：老项目页面自带的原生 el-dialog -->
-    <el-dialog v-model="dialogOpen" title="客诉售后补偿工单" width="460px" destroy-on-close>
+    <el-dialog v-model="dialogOpen" title="客诉售后补偿工单" width="min(460px, 92vw)" destroy-on-close>
       <div v-if="dialogPrefillHint" class="ai-banner">
         <span class="ai-badge">AI 已预填</span>
         <span>{{ dialogPrefillHint }}</span>

@@ -57,7 +57,7 @@
     </el-table>
 
     <!-- 温和升级模式：老项目页面自带的原生 el-dialog -->
-    <el-dialog v-model="dialogOpen" title="商品改价与补货" width="440px" destroy-on-close>
+    <el-dialog v-model="dialogOpen" title="商品改价与补货" width="min(440px, 92vw)" destroy-on-close>
       <div v-if="dialogPrefillHint" class="ai-banner">
         <span class="ai-badge">AI 已预填</span>
         <span>{{ dialogPrefillHint }}</span>

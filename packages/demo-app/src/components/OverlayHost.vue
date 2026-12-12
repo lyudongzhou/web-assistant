@@ -811,4 +811,36 @@ function saveCampaignOverlay(ov: OverlayInstance): void {
     bottom: 76px;
   }
 }
+@media (max-width: 768px) {
+  .ov-card,
+  .ov-card.maximized {
+    left: 12px !important;
+    right: 12px !important;
+    top: 64px !important;
+    bottom: auto !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 148px);
+  }
+  .ov-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ov-head.draggable {
+    cursor: default;
+    touch-action: auto;
+  }
+  .min-bar {
+    left: 12px;
+    right: 12px;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 24px);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .min-pill {
+    flex: 0 0 auto;
+  }
+}
 </style>

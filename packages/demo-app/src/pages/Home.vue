@@ -854,6 +854,48 @@ function submitPrompt(): void {
   }
 }
 
+@media (max-width: 640px) {
+  .intent-space {
+    gap: 22px;
+    padding: 8px 0 28px;
+    min-height: auto;
+    justify-content: flex-start;
+  }
+  .brand-pill {
+    font-size: 11px;
+    padding: 5px 11px;
+    margin-bottom: 12px;
+  }
+  .subtitle {
+    font-size: 13.5px;
+  }
+  .composer-shell {
+    margin-top: 18px;
+  }
+  .composer {
+    padding: 5px 5px 5px 14px;
+    gap: 6px;
+  }
+  .composer-input {
+    font-size: 13.5px;
+  }
+  .composer-btn {
+    padding: 9px 14px;
+    font-size: 12.5px;
+  }
+  .orb-body {
+    padding: 14px 16px 16px;
+  }
+  .mini-orbs {
+    gap: 8px;
+  }
+  .mini-orb {
+    padding: 6px 12px;
+    font-size: 11.8px;
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .float-1,
   .float-2,

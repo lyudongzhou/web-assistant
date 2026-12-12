@@ -1362,9 +1362,41 @@ defineExpose({
 @media (max-width: 920px) {
   .docs-shell {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
   .docs-toc {
-    position: static;
+    position: sticky;
+    top: 56px;
+    z-index: 20;
+    padding: 8px 10px;
+    border-radius: 14px;
+    gap: 0;
+  }
+  .toc-head,
+  .toc-foot {
+    display: none;
+  }
+  .toc-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    scrollbar-width: none;
+  }
+  .toc-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .toc-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--app-border);
+    background: rgba(255, 255, 255, 0.9);
+    font-size: 12px;
+  }
+  .doc-card {
+    padding: 18px 16px;
+    border-radius: 16px;
   }
   .step-grid,
   .pipeline {

@@ -92,6 +92,11 @@ const services = hostServices()
 
 const dockRef = ref<{ sendPrompt?: (text: string) => void; openPanel?: () => void } | null>(null)
 const panelOpen = ref(false)
+const isMobileViewport = ref(typeof window !== 'undefined' ? window.innerWidth <= 960 : false)
+
+function onViewportResize(): void {
+  isMobileViewport.value = window.innerWidth <= 960
+}
 
 const isPlaygroundArea = computed(() =>
   ['PlaygroundHub', 'StoreOverview', 'CampaignCenter', 'ProductList', 'StoreOrders'].includes(
@@ -99,9 +104,9 @@ const isPlaygroundArea = computed(() =>
   ),
 )
 
-/** 颠覆升级模式下进入工作台区 → 右侧固定侧边栏；温和模式或首页/概念/文档页 → 轻量悬浮 Dock */
+/** 桌面端颠覆模式工作台 → 右侧固定侧边栏；移动端（<=960px）或温和模式/首页/概念/文档 → 悬浮 Dock / 底部抽屉 */
 const dockLayout = computed<'dock' | 'sidebar'>(() =>
-  upgradeMode.value === 'disruptive' && isPlaygroundArea.value ? 'sidebar' : 'dock',
+  !isMobileViewport.value && upgradeMode.value === 'disruptive' && isPlaygroundArea.value ? 'sidebar' : 'dock',
 )
 
 watch(
@@ -160,6 +165,7 @@ function onRuntimeReady(runtime: Runtime): void {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', onViewportResize)
   registerAssistantTrigger({
     sendPrompt: (text) => dockRef.value?.sendPrompt?.(text),
     openPanel: () => dockRef.value?.openPanel?.(),
@@ -167,6 +173,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', onViewportResize)
   assistantSidebarPinned.value = false
   registerAssistantTrigger(null)
   if (Reflect.get(globalThis, '__waHostRuntime') === liveRuntime) {

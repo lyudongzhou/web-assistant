@@ -2,7 +2,7 @@
 // Shell Ambient MCP（应用外壳）：同一套业务页面，支持两种升级形态实时对比：
 //   - gentle（温和升级）：经典「左 Menu + 上 Title + 中 Main」，仅加一个右下角 AI 对话框
 //   - disruptive（颠覆升级）：无左侧 Menu，极简意图首页 + 去噪聚焦 + 多浮层子 MCP
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import OverlayHost from '../components/OverlayHost.vue'
 import HomeCanvasBg from '../components/HomeCanvasBg.vue'
@@ -35,6 +35,13 @@ registerThemeOverlayOpener((open = true) => {
 })
 
 const route = useRoute()
+const mobileMenuOpen = ref(false)
+watch(
+  () => route.fullPath,
+  () => {
+    mobileMenuOpen.value = false
+  },
+)
 
 const isGentle = computed(() => upgradeMode.value === 'gentle')
 const isHome = computed(() => route.name === 'Home')
@@ -105,8 +112,20 @@ defineExpose({
     <!-- 全局常驻 Canvas 动效层：首页 full 饱满呈现，内页平滑过渡为 subtle 克制氛围，切页不闪烁 -->
     <HomeCanvasBg :intensity="isHome ? 'full' : 'subtle'" />
 
-    <!-- 温和升级模式（仅在实战业务区）：经典左侧导航菜单（左 Menu） -->
-    <aside v-if="showGentleSidebar" class="sidebar" aria-label="传统后台主菜单">
+    <!-- 移动端温和模式抽屉遮罩 -->
+    <div
+      v-if="showGentleSidebar && mobileMenuOpen"
+      class="mobile-backdrop"
+      @click="mobileMenuOpen = false"
+    ></div>
+
+    <!-- 温和升级模式（仅在实战业务区）：经典左侧导航菜单（左 Menu，手机端可滑出抽屉） -->
+    <aside
+      v-if="showGentleSidebar"
+      class="sidebar"
+      :class="{ 'mobile-open': mobileMenuOpen }"
+      aria-label="传统后台主菜单"
+    >
       <RouterLink class="side-brand" :to="{ name: 'PlaygroundHub' }">
         <span class="brand-mark" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
@@ -163,6 +182,16 @@ defineExpose({
       <header class="topbar" :class="{ 'is-home': isHome }">
         <div class="topbar-left">
           <template v-if="showGentleSidebar">
+            <button
+              type="button"
+              class="mobile-menu-btn"
+              aria-label="打开菜单"
+              @click="mobileMenuOpen = !mobileMenuOpen"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
             <h2 class="topbar-title">{{ currentTitle }}</h2>
             <span class="topbar-sub">左 Menu + 上 Title + 中 Main · 仅加 AI 对话框</span>
           </template>
@@ -174,11 +203,11 @@ defineExpose({
                   <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" opacity="0.72" />
                 </svg>
               </span>
-              <span class="brand-text">WebAssistant</span>
+              <span class="brand-text" :class="{ 'hide-mobile': !isHome }">WebAssistant</span>
             </RouterLink>
             <template v-if="!isHome">
               <span class="sep" aria-hidden="true">/</span>
-              <RouterLink class="back-pill" :to="{ name: 'Home' }">← 意图首页</RouterLink>
+              <RouterLink class="back-pill" :to="{ name: 'Home' }">← 首页</RouterLink>
               <span class="page-pill">{{ currentTitle }}</span>
             </template>
           </template>
@@ -193,7 +222,7 @@ defineExpose({
               :class="{ active: isGentle }"
               @click="onToggleMode('gentle')"
             >
-              温和升级（左菜单）
+              温和<span class="mode-suffix">升级（左菜单）</span>
             </button>
             <button
               type="button"
@@ -201,7 +230,7 @@ defineExpose({
               :class="{ active: !isGentle }"
               @click="onToggleMode('disruptive')"
             >
-              颠覆升级（无菜单）
+              颠覆<span class="mode-suffix">升级（无菜单）</span>
             </button>
           </div>
 
@@ -531,16 +560,86 @@ defineExpose({
   max-width: 1180px;
   margin: 0 auto;
 }
+.mobile-backdrop {
+  display: none;
+}
+.mobile-menu-btn {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-text);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
 @media (max-width: 860px) {
-  .sidebar,
-  .topbar-sub {
+  .mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(15, 23, 42, 0.36);
+    backdrop-filter: blur(4px);
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 16px 0 40px -12px rgba(15, 23, 42, 0.22);
+  }
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .topbar-sub,
+  .sep,
+  .page-pill,
+  .mode-suffix,
+  .brand-text.hide-mobile,
+  .skill-btn span,
+  .github-btn span {
     display: none;
   }
   .topbar {
-    padding: 0 14px;
+    height: 54px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .topbar-left,
+  .topbar-right {
+    gap: 6px;
+  }
+  .topbar-title {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 112px;
+  }
+  .mode-btn {
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+  .skill-btn,
+  .github-btn {
+    padding: 6px 8px;
   }
   .content {
-    padding: 18px 14px 88px;
+    padding: 16px 12px 92px;
+  }
+  .content.is-home {
+    padding: 14px 12px 84px;
+    align-items: flex-start;
   }
 }
 </style>

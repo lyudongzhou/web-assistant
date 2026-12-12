@@ -41,7 +41,7 @@
     </el-table>
 
     <!-- 老项目原生抽屉（不解套也能被 AI 跨页直接唤起并预填） -->
-    <el-drawer v-model="drawerOpen" title="新建大促满减活动" size="460px" destroy-on-close>
+    <el-drawer v-model="drawerOpen" title="新建大促满减活动" size="min(460px, 94vw)" destroy-on-close>
       <div v-if="prefillHint" class="ai-banner">
         <span class="ai-badge">AI 已预填</span>
         <span>{{ prefillHint }}</span>

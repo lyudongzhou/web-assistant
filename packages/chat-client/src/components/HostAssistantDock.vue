@@ -345,6 +345,7 @@ watch(open, () => reclampCurrentPos())
 
 function onDragStart(event: PointerEvent, source: 'panel' | 'toggle'): void {
   if (event.button !== 0) return
+  if (window.innerWidth <= 720) return
   if (props.layout === 'sidebar' && open.value) return
   const target = event.target as HTMLElement | null
   if (source === 'panel' && target?.closest('button, a, input, select')) return
@@ -633,9 +634,35 @@ defineExpose({ openPanel, sendPrompt })
 @media (max-width: 720px) {
   .dock.bottom-right,
   .dock.bottom-left {
-    left: 12px;
-    right: 12px;
+    left: auto !important;
+    top: auto !important;
+    right: 14px !important;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    align-items: flex-end;
+  }
+  .dock.is-open,
+  .dock.is-sidebar.is-open {
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
     align-items: stretch;
+  }
+  .dock.is-open .panel,
+  .dock.is-sidebar.is-open .panel {
+    width: 100vw;
+    max-width: 100vw;
+    height: 82dvh;
+    max-height: 82dvh;
+    border-radius: 20px 20px 0 0;
+    border: 0;
+    border-top: 1px solid var(--wa-border, rgba(15, 23, 42, 0.12));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -16px 40px -10px rgba(15, 23, 42, 0.24);
+  }
+  .head.draggable {
+    cursor: default;
+    touch-action: auto;
   }
 }
 </style>
