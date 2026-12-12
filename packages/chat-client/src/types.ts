@@ -63,6 +63,8 @@ export interface ChatMessage {
   error?: string
   /** 仅 `step` 且已结算：从开始到结算的耗时 */
   durationMs?: number
+  /** 用户消息附带的文件摘要（仅展示用；完整文本只在发送时随 chat.send 下发） */
+  attachments?: Array<{ name: string; size: number; truncated?: boolean }>
 }
 
 /** 页面切换后回调给宿主的信息 */
@@ -352,6 +354,19 @@ export interface HostAssistantDockProps {
    * 宿主 store → 页面 store 的快照桥、自定义控制台句柄等。
    */
   onRuntimeReady?: (runtime: Runtime) => void
+  /** 是否允许上传文件附件（CSV / JSON / TXT 等，缺省 `true`） */
+  enableAttachments?: boolean
+  /** 文件选择器 accept 属性（缺省 `.csv,.tsv,.json,.txt,.md,.xml,.yaml,.yml,.log`） */
+  attachmentAccept?: string
+  /**
+   * 自定义文件预处理钩子（可选）：用于支持 Excel（`.xlsx`）、PDF 或图片 OCR 等，
+   * 将任意 File 转成标准 `ChatAttachment` 后再交给 Agent。
+   */
+  onFileProcess?: (file: File) => Promise<import('@webassistant/protocol/websocket').ChatAttachment>
+  /** 是否开启浏览器本地个人规则/Skill 管理（localStorage 持久化，支持上传与清除，缺省 `true`） */
+  enableUserRules?: boolean
+  /** 本地规则的 localStorage 存储 key（缺省 `'wa:user-rules:v1'`） */
+  userRulesStorageKey?: string
 }
 
 export type { PageEventPayload, Runtime, RuntimeErrorInfo, RuntimeRoute, RuntimeServices, RuntimeStatus }

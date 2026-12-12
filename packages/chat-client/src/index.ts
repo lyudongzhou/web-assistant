@@ -41,8 +41,26 @@ export { useWebAssistant } from './composables/useWebAssistant.js'
 export { useRuntimeHost } from './composables/useRuntimeHost.js'
 export { useAgentChat } from './composables/useAgentChat.js'
 export { useWelcomePage } from './composables/useWelcomePage.js'
+export { useUserRules } from './composables/useUserRules.js'
 // 面板折叠（过程区与计划卡共用的同一份收缩逻辑）：默认值 + 可选 resetKey（内容身份变化即回到默认）
 export { usePanelOpen, type PanelOpen } from './composables/usePanelOpen.js'
+export {
+  DEFAULT_ATTACHMENT_ACCEPT,
+  DEFAULT_MAX_ATTACHMENT_CHARS,
+  DEFAULT_MAX_ATTACHMENTS,
+  formatFileSize,
+  looksBinaryText,
+  readFileAsAttachment,
+  type FileProcessor,
+} from './lib/attachments.js'
+export {
+  DEFAULT_USER_RULES_STORAGE_KEY,
+  clearUserRules,
+  loadUserRules,
+  saveUserRules,
+  toActiveChatUserRules,
+  type StoredUserRule,
+} from './lib/userRulesStorage.js'
 export { createAgentSocket, type AgentSocket, type AgentSocketOptions, type AgentSocketState } from './lib/agentSocket.js'
 // 欢迎页（渲染区空态）的纯逻辑：宿主可复用做自定义渲染 / 单测
 export {

@@ -60,11 +60,19 @@ export { createVueHostSurface, type VueHostSurface, type VueHostSurfaceOptions }
 export {
   createVueHostRuntime,
   createVueHostRuntimeBinding,
+  createVueRouterAdapter,
+  createPageExposeRegistry,
+  matchCatalogRoute,
+  normalizeRoutePath,
+  interpolateRoutePath,
   resolveHostManifestUrl,
   DEFAULT_MANIFEST_BASE,
   type CreateVueHostRuntimeOptions,
   type CreateVueHostRuntimeBindingOptions,
+  type HostRouterAdapter,
+  type HostRouterLocation,
   type HostRuntimeContextLike,
+  type PageExposeRegistry,
 } from './hostRouter.js'
 
 // 转出宿主会用到的 core 契约类型，让宿主无需直接依赖 core

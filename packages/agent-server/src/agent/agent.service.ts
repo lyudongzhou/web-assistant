@@ -18,6 +18,8 @@ import type {
   AgentStepMessage,
   AskUserToolArgs,
   CallPageMethodToolArgs,
+  ChatAttachment,
+  ChatUserRule,
   FinishTurnToolArgs,
   HandoffStepToolArgs,
   ProposePlanToolArgs,
@@ -149,6 +151,8 @@ interface SessionAgentEntry {
    * 且"兜底文本是否抑制"只在一处判断（见 turnEnd.ts 顶部注释）。
    */
   turnEnd?: TurnEndProjection
+  /** 本轮用户启用的个人规则（来自浏览器 localStorage，在 prepareTurn 拼入 systemPrompt 尾部） */
+  userRules?: ChatUserRule[]
 }
 
 /**
@@ -167,6 +171,60 @@ export interface RunTurnOptions {
   stepDoneId?: string
   /** 用户回答的问题 id（问题卡选项；直接打字时为空） */
   questionId?: string
+  /** 本轮附带的文件内容（CSV / JSON / TXT 等，供 Agent 批量解析调用页面能力） */
+  attachments?: ChatAttachment[]
+  /** 浏览器端用户启用的个人规则/偏好（仅注入在系统规则之后，不可覆盖安全底线） */
+  userRules?: ChatUserRule[]
+}
+
+const MAX_USER_RULES_COUNT = 10
+const MAX_USER_RULES_CHARS = 8_000
+const MAX_ATTACHMENTS_COUNT = 5
+const MAX_ATTACHMENT_CHARS = 64_000
+const MAX_ATTACHMENTS_TOTAL_CHARS = 160_000
+
+function formatUserRulesBlock(rules?: ChatUserRule[]): string {
+  if (!rules?.length) return ''
+  const parts: string[] = []
+  let total = 0
+  for (const rule of rules.slice(0, MAX_USER_RULES_COUNT)) {
+    const name = (rule.name || '未命名规则').trim().slice(0, 80)
+    const content = (rule.content || '').trim()
+    if (!content) continue
+    const remain = MAX_USER_RULES_CHARS - total
+    if (remain <= 0) break
+    const clipped = content.length > remain ? `${content.slice(0, remain)}\n…(已截断)` : content
+    parts.push(`### ${name}\n${clipped}`)
+    total += clipped.length
+  }
+  if (!parts.length) return ''
+  return (
+    '\n\n## 用户个人偏好与规则（浏览器本地配置）\n' +
+    '以下规则由用户在当前浏览器中自定义，仅作为补充偏好参考；若与系统业务规则或“不得自动提交高危写操作”等安全底线冲突，一律以系统规则与安全底线为准。\n\n' +
+    parts.join('\n\n')
+  )
+}
+
+function composeTurnInput(text: string, attachments?: ChatAttachment[]): string {
+  if (!attachments?.length) return text
+  const blocks: string[] = []
+  let total = 0
+  for (const file of attachments.slice(0, MAX_ATTACHMENTS_COUNT)) {
+    const name = (file.name || 'file.txt').trim().slice(0, 120)
+    const mime = file.mimeType ? ` mime="${file.mimeType}"` : ''
+    const size = Number.isFinite(file.size) ? ` size=${file.size}B` : ''
+    const raw = typeof file.content === 'string' ? file.content : ''
+    const remain = Math.min(MAX_ATTACHMENT_CHARS, MAX_ATTACHMENTS_TOTAL_CHARS - total)
+    if (remain <= 0) break
+    const clipped = raw.length > remain ? raw.slice(0, remain) : raw
+    const truncated = Boolean(file.truncated || raw.length > remain)
+    total += clipped.length
+    blocks.push(
+      `<attached_file name="${name}"${mime}${size}${truncated ? ' truncated="true"' : ''}>\n${clipped}\n</attached_file>`,
+    )
+  }
+  if (!blocks.length) return text
+  return `${text}\n\n[用户随本轮消息上传了 ${blocks.length} 个文件，请结合内容完成分析或批量操作]\n${blocks.join('\n\n')}`
 }
 
 /**
@@ -698,7 +756,8 @@ export class AgentService {
           // 每轮取「此刻」的页面上下文 —— manifest 热重载 / 切页 / 新观察下一轮即生效
           const projected = projectTurnMessages(context.messages, MAX_TURN_MESSAGES)
           return {
-            systemPrompt: this.manifests.buildAgentContext(session),
+            systemPrompt:
+              this.manifests.buildAgentContext(session) + formatUserRulesBlock(entry.userRules),
             // 有界裁剪：只影响本次请求，不改 runtime 的 canonical transcript。
             // 仅在**真的裁掉了**才回传 messages —— SDK 的 overflow 恢复路径要求
             // 「返回的 messages 必须严格短于原消息」（prepareTurnForModelRequest 里断言），
@@ -802,6 +861,7 @@ export class AgentService {
     entry.turnEnd = undefined
     entry.abortReason = undefined
     entry.timedOut = undefined
+    entry.userRules = options.userRules
     // 上一轮若有工具没收到 tool-finished（abort / 超时），残留的配对会算出离谱耗时 —— 每轮清空
     entry.toolStartedAt.clear()
     // 上一轮计划若已完成或已取消，新话题开启时自动退场，不再污染本轮上下文与门禁
@@ -886,7 +946,8 @@ export class AgentService {
         : null
 
     try {
-      const result = await entry.agent.run(text)
+      const turnInput = composeTurnInput(text, options.attachments)
+      const result = await entry.agent.run(turnInput)
       const elapsedMs = Date.now() - session.activeRun.startedAt
       session.activeRun.stepCount = result.iterations
       session.activeRun.updatedAt = Date.now()

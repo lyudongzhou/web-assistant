@@ -30,17 +30,43 @@ import type { App } from 'vue'
 import type { Router } from 'vue-router'
 import { createVueHostSurface } from './hostSurface.js'
 import {
+  createVueRouterAdapter,
+  createPageExposeRegistry,
+  matchCatalogRoute,
+  normalizeRoutePath,
+  interpolateRoutePath,
+  type HostRouterAdapter,
+  type HostRouterLocation,
+  type PageExposeRegistry,
+} from './hostRouterAdapter.js'
+import {
   DEFAULT_MANIFEST_BASE,
   resolveHostManifestUrl,
   type HostRuntimeContextLike,
 } from './hostManifestUrl.js'
 
-export { resolveHostManifestUrl, DEFAULT_MANIFEST_BASE, type HostRuntimeContextLike }
+export {
+  resolveHostManifestUrl,
+  DEFAULT_MANIFEST_BASE,
+  type HostRuntimeContextLike,
+  createVueRouterAdapter,
+  createPageExposeRegistry,
+  matchCatalogRoute,
+  normalizeRoutePath,
+  interpolateRoutePath,
+  type HostRouterAdapter,
+  type HostRouterLocation,
+  type PageExposeRegistry,
+}
 
 export interface CreateVueHostRuntimeOptions
   extends Omit<CreateRuntimeOptions, 'surface' | 'hostSurface' | 'adapters'> {
-  /** 宿主真实 vue-router（web / hash 历史都行） */
-  router: Router
+  /** 宿主真实 vue-router（v4 / v5，web / hash 历史都行）；与 routerAdapter 二选一 */
+  router?: Router
+  /** 自定义宿主路由适配器（用于 Framework7、无路由 Tab 等非 vue-router 宿主）；与 router 二选一 */
+  routerAdapter?: HostRouterAdapter
+  /** 可选页面能力注册表（配合非 vue-router 适配器使用） */
+  pageRegistry?: PageExposeRegistry
   /** 宿主 app：给了就能把 runtime context provide 给页面（`useRuntimeServices()` 可用） */
   app?: App
   /** 是否把直传 props 走旁路下发（缺省 true） */
@@ -56,7 +82,7 @@ export interface CreateVueHostRuntimeOptions
 let activeHostRuntimes = 0
 
 export function createVueHostRuntime(options: CreateVueHostRuntimeOptions): Runtime {
-  const { router, app, passProps, shellMethods, ...rest } = options
+  const { router, routerAdapter, pageRegistry, app, passProps, shellMethods, ...rest } = options
 
   if (activeHostRuntimes > 0) {
     console.warn(
@@ -69,7 +95,14 @@ export function createVueHostRuntime(options: CreateVueHostRuntimeOptions): Runt
   const runtime = createRuntime({
     ...rest,
     surface: 'host',
-    hostSurface: createVueHostSurface({ router, app, passProps, shellMethods }),
+    hostSurface: createVueHostSurface({
+      router,
+      routerAdapter,
+      pageRegistry,
+      app,
+      passProps,
+      shellMethods,
+    }),
     // 首屏语义由内核统一：host 模式不传 initial 时不自动打开任何页面（页面由宿主 URL 决定），
     // 只靠 adopt 把宿主当前路由纳入内核
     adopt: rest.adopt ?? true,

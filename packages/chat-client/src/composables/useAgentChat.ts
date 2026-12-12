@@ -347,14 +347,29 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
    * （例如「提交修改」不能在没发出去的情况下把卡片标成"修改中"）。
    */
   function sendWith(input: string, chatOptions: ChatSendOptions = {}): boolean {
-    const message = input.trim()
-    if (!message || loading.value) return false
+    const trimmed = input.trim()
+    const hasAttachments = Boolean(chatOptions.attachments?.length)
+    if ((!trimmed && !hasAttachments) || loading.value) return false
+    const message = trimmed || '请解析并处理我上传的附件。'
     const socket = options.socket()
     if (!socket || !socket.connected) {
       messages.value.push({ role: 'assistant', content: '[无法连接 agent-server]', kind: 'error', at: Date.now() })
       return false
     }
-    messages.value.push({ role: 'user', content: message, at: Date.now() })
+    messages.value.push({
+      role: 'user',
+      content: message,
+      at: Date.now(),
+      ...(hasAttachments
+        ? {
+            attachments: chatOptions.attachments!.map(({ name, size, truncated }) => ({
+              name,
+              size,
+              ...(truncated ? { truncated: true } : {}),
+            })),
+          }
+        : {}),
+    })
     loading.value = true
     endStreams()
     turnDurationMs.value = undefined

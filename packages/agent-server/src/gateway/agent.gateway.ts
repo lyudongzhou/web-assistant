@@ -189,12 +189,17 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     // 「修改计划」（revisePlanId）不在这里落 session：它要等本轮 run 拿到 planId 后由
     // `AgentService.run()` 写成 `session.planTurn`（需要验证卡片是否过期）。
     this.resolveTurnEndInput(session, message)
-    void this.agents.run(session.id, message.text, {
+    const userText =
+      (message.text ?? '').trim() ||
+      (message.attachments?.length ? '请解析并处理我上传的附件。' : '')
+    void this.agents.run(session.id, userText, {
       ...(message.mode ? { mode: message.mode } : {}),
       ...(message.planId ? { planId: message.planId } : {}),
       ...(message.revisePlanId ? { revisePlanId: message.revisePlanId } : {}),
       ...(message.stepDoneId ? { stepDoneId: message.stepDoneId } : {}),
       ...(message.questionId ? { questionId: message.questionId } : {}),
+      ...(message.attachments?.length ? { attachments: message.attachments } : {}),
+      ...(message.userRules?.length ? { userRules: message.userRules } : {}),
     }).catch((error: unknown) => {
       const reason = errorText(error)
       this.logger.error(`chat.send session=${session.id} agent run failed: ${reason}`)

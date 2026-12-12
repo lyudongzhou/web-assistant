@@ -95,6 +95,7 @@ defineExpose({ openEditDialog })
 ```
 
 2. 在全局 `rules/` 目录或各页面同级 `.md` 文件中沉淀业务规则（如 VIP 补偿标准、大促预算上限、页面专属字段校验说明等），`wc-analyze` 会自动把它们分别内联到 `manifest.rules` 与 `manifest.pages[].rules`。
+   - **路由匹配提示**：`wc.pages.json` 中的 `name` 优先匹配宿主路由的 `name`；若宿主路由未写 `name`（或使用非 `vue-router` 适配器），运行时会自动按 `path` 兜底匹配，因此请确保 `path`（含 `:id` 动态参数段）与宿主真实路由一致。
 3. 在 `package.json` 添加分析脚本并执行：
 
 ```json
@@ -147,6 +148,51 @@ const app = getCurrentInstance()?.appContext.app
 const services = { /* request / getToken / state 等框架无关服务 */ }
 const { createRuntime } = createVueHostRuntimeBinding({ router, app, services })
 </script>
+```
+
+> 💡 **路由匹配说明（Vue Router v4 / v5 与无 `name` 路由）**：
+> - `@webassistant/wc-runtime-vue` 同时支持 `vue-router` v4 与 v5；
+> - 宿主路由优先按 `wc.pages.json` 中的 `name` 匹配；若老项目路由表只配了 `path` 没配 `name`，运行时会自动按 `path` 兜底校验与跳转（但仍建议保持 `wc.pages.json` 的 `path` 与宿主路由一致）。
+
+### 方式 1B：非 `vue-router` 宿主（如 Framework7 移动端 / 自定义 Tab 路由）
+
+若宿主不使用 `vue-router`（例如移动端使用 Framework7 独立路由），可传入 `routerAdapter` + `pageRegistry`：
+
+```ts
+import {
+  createVueHostRuntimeBinding,
+  createPageExposeRegistry,
+  type HostRouterAdapter,
+} from '@webassistant/wc-runtime-vue/host-router'
+
+export const pageRegistry = createPageExposeRegistry()
+
+const routerAdapter: HostRouterAdapter = {
+  getCurrent: () => {
+    const r = f7.views.main?.router?.currentRoute
+    return r ? { path: r.path, params: r.params, query: r.query } : null
+  },
+  hasRoute: (route) => f7.routes.some((r) => r.path === route.path),
+  navigate: (loc, replace) => {
+    f7.views.main?.router?.navigate(loc.path, { reloadCurrent: replace })
+  },
+  subscribe: ({ onAfter }) => {
+    const handler = (page: any) => onAfter({ path: page.route.path, params: page.route.params, query: page.route.query })
+    f7.on('pageAfterIn', handler)
+    return () => f7.off('pageAfterIn', handler)
+  },
+}
+
+const { createRuntime } = createVueHostRuntimeBinding({ routerAdapter, pageRegistry, app, services })
+```
+
+页面组件在 `onMounted` 时将暴露方法登记到 `pageRegistry`（替代 `vue-router` 的 `matched.instances`），卸载时注销即可：
+
+```ts
+onMounted(() => {
+  const unregister = pageRegistry.register('transaction-list', { filterTransactions })
+  onUnmounted(unregister)
+})
 ```
 
 ### 方式 2：L1 CSS Token 换肤
@@ -228,14 +274,24 @@ server: {
 }
 ```
 
-2. 配置 `agent-server/.env`（至少提供模型 API Key，如 `DEEPSEEK_API_KEY`），并启动后端：
+2. 启动 `agent-server`（至少提供模型 API Key，如 `DEEPSEEK_API_KEY`）：
 
 ```bash
-# 本地文件热重载模式（推荐开发时使用）
-pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json
+# 方式 A：外部项目推荐使用 Docker 容器启动（挂载本地 manifest 或通过 URL 拉取）
+docker run -d --name wa-agent -p 3000:3000 \
+  -e DEEPSEEK_API_KEY=你的Key \
+  -v /你的项目路径/public/wc/manifest.json:/app/manifest.json:ro \
+  -e MANIFEST_PATH=/app/manifest.json \
+  agent-server:latest
 
-# 或远程 URL 模式（随前端静态站刷新）
-pnpm dev:agent -- --manifest-url http://localhost:5173/wc/manifest.json
+# 或远程 URL 模式（前端刷新 manifest 无需重启容器）
+docker run -d --name wa-agent -p 3000:3000 \
+  -e DEEPSEEK_API_KEY=你的Key \
+  -e MANIFEST_URL=http://host.docker.internal:5173/wc/manifest.json \
+  agent-server:latest
+
+# 方式 B：在 web-assistant monorepo 内直接开发启动
+pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json
 ```
 
 ---

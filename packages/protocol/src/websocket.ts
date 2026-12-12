@@ -75,6 +75,27 @@ export interface SessionHelloMessage {
   manifestVersion: number
 }
 
+/** 用户上传的文件附件（前端文本解析或宿主 onFileProcess 预处理后的内容） */
+export interface ChatAttachment {
+  /** 文件名（如 bills.csv / products.json） */
+  name: string
+  /** MIME 类型（如 text/csv / application/json） */
+  mimeType?: string
+  /** 原始文件字节大小 */
+  size: number
+  /** 提取后的文本内容（供 Agent 解析并批量调用页面方法） */
+  content: string
+  /** 超出单文件上限时是否经过截断 */
+  truncated?: boolean
+}
+
+/** 浏览器端用户自定义的轻量个人规则/Skill（保存在 localStorage，按需随轮次下发） */
+export interface ChatUserRule {
+  id: string
+  name: string
+  content: string
+}
+
 export interface ChatSendMessage {
   t: 'chat.send'
   text: string
@@ -104,6 +125,10 @@ export interface ChatSendMessage {
   stepDoneId?: string
   /** 回答某个提问（问题卡上的选项 / 直接打字）：值为 `chat.ask` 下发的 questionId */
   questionId?: string
+  /** 本轮附带的文件内容（CSV / JSON / TXT 等，供 Agent 读取并批量调用页面能力） */
+  attachments?: ChatAttachment[]
+  /** 浏览器端用户启用的个人规则（仅作为补充参考，不可覆盖系统安全底线） */
+  userRules?: ChatUserRule[]
 }
 
 export interface ChatCancelMessage {

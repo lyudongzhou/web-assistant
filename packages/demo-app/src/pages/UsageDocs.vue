@@ -69,7 +69,7 @@
               <tr>
                 <td><code>@webassistant/wc-runtime-vue</code></td>
                 <td>前端业务项目</td>
-                <td>Vue 宿主运行时桥接（<code>createVueHostRuntimeBinding</code>），把 <code>vue-router</code> 与 Agent 指令汇入同一真相源</td>
+                <td>Vue 宿主运行时桥接（<code>createVueHostRuntimeBinding</code>），兼容 <code>vue-router</code> v4/v5（支持无 <code>name</code> 路由按 <code>path</code> 兜底）及自定义 <code>HostRouterAdapter</code>（如 Framework7 移动端）</td>
               </tr>
               <tr>
                 <td><code>@webassistant/chat-client</code></td>
@@ -471,6 +471,10 @@
           <div class="faq-item">
             <strong>4. 公网演示站如何防止 API Key 被恶意刷爆？</strong>
             <p>同时启用两层防护：Nginx 侧 <code>limit_conn</code> 限制单 IP 并发连接数，<code>agent-server</code> 侧通过 <code>CHAT_RATE_LIMIT_PER_MIN</code>、<code>CHAT_RATE_LIMIT_PER_DAY</code> 与 <code>SESSION_MAX_TURNS</code> 强制限流，并给 LLM 账号设置月度消费硬上限。</p>
+          </div>
+          <div class="faq-item">
+            <strong>5. 老项目路由没写 <code>name</code>，或移动端用了 Framework7 等非 <code>vue-router</code> 路由怎么办？</strong>
+            <p><code>@webassistant/wc-runtime-vue</code> 支持 <code>vue-router</code> v4/v5，若宿主路由只配了 <code>path</code> 没配 <code>name</code> 会自动按 <code>path</code> 兜底匹配与跳转；如果宿主不使用 <code>vue-router</code>（如 Framework7 移动端或自定义 Tab），可直接向 <code>createVueHostRuntimeBinding</code> 传入 <code>routerAdapter</code> + <code>createPageExposeRegistry()</code> 接入。</p>
           </div>
         </div>
       </section>

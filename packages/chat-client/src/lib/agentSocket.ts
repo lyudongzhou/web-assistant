@@ -6,6 +6,8 @@
 // 会话语义：每次握手（session.hello → session.ready）都由服务端新建会话；
 // 客户端不保存、不复用 sessionId —— 刷新页面或断线重连 = 全新会话（由 `onSessionReset` 通知上层重置 UI）。
 import type {
+  ChatAttachment,
+  ChatUserRule,
   ClientMessage,
   ServerMessage,
   ToolResultMessage,
@@ -23,6 +25,8 @@ export const DEFAULT_WC_BASE = '/wc'
  * - `revisePlanId`：对当前计划的修改意见（计划卡「修改计划」）
  * - `stepDoneId`：人工步骤完成回执（计划卡「我已完成，下一步」）—— 被推进的步骤 id
  * - `questionId`：回答某个提问（问题卡选项 / 直接打字）
+ * - `attachments`：随本轮上传的文件内容（CSV / JSON / TXT 等）
+ * - `userRules`：浏览器端启用的个人规则
  */
 export interface ChatSendOptions {
   mode?: AgentMode
@@ -33,6 +37,8 @@ export interface ChatSendOptions {
   /** 用户点「我已完成，下一步」的步骤 id（计划卡上的人工步骤） */
   stepDoneId?: string
   questionId?: string
+  attachments?: ChatAttachment[]
+  userRules?: ChatUserRule[]
 }
 
 export type AgentSocketState = 'connecting' | 'connected' | 'disconnected'
@@ -298,6 +304,8 @@ export function createAgentSocket(options: AgentSocketOptions): AgentSocket {
         ...(options?.revisePlanId ? { revisePlanId: options.revisePlanId } : {}),
         ...(options?.stepDoneId ? { stepDoneId: options.stepDoneId } : {}),
         ...(options?.questionId ? { questionId: options.questionId } : {}),
+        ...(options?.attachments?.length ? { attachments: options.attachments } : {}),
+        ...(options?.userRules?.length ? { userRules: options.userRules } : {}),
       })
     },
     sendCancel() { sendRaw({ t: 'chat.cancel' }) },

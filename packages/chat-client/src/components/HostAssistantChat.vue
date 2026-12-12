@@ -29,6 +29,16 @@
            用户自己的话保持纯文本（那是他的原话；而且蓝底气泡上 md 的配色会打架）。 -->
       <div v-for="(message, index) in bubbles" :key="index" class="message" :class="message.role">
         <div class="bubble" :class="{ md: isMarkdown(message) }">
+          <div v-if="message.attachments?.length" class="bubble-files">
+            <span
+              v-for="(file, fileIdx) in message.attachments"
+              :key="`${file.name}-${fileIdx}`"
+              class="bubble-file"
+            >
+              📎 {{ file.name }} · {{ formatFileSize(file.size) }}
+              <em v-if="file.truncated">（已截断）</em>
+            </span>
+          </div>
           <MarkdownText v-if="isMarkdown(message)" :text="message.content" />
           <template v-else>{{ message.content }}</template>
         </div>
@@ -71,15 +81,79 @@
 
     <ModeSwitch v-if="showModeSwitch" :mode="mode" @change="emit('change-mode', $event)" />
 
+    <!-- 待发送附件预览条 -->
+    <div v-if="pendingAttachments.length || attachError" class="attach-strip">
+      <div v-if="pendingAttachments.length" class="attach-list">
+        <span
+          v-for="(item, idx) in pendingAttachments"
+          :key="`${item.name}-${idx}`"
+          class="attach-chip"
+          :title="item.truncated ? `${item.name}（内容较长已自动截断）` : item.name"
+        >
+          <span class="attach-name">📎 {{ item.name }}</span>
+          <span class="attach-size">{{ formatFileSize(item.size) }}</span>
+          <button
+            class="attach-remove"
+            type="button"
+            aria-label="移除附件"
+            @click="removeAttachment(idx)"
+          >
+            ×
+          </button>
+        </span>
+      </div>
+      <p v-if="attachError" class="attach-error">{{ attachError }}</p>
+    </div>
+
     <!-- Enter 监听挂在**外层原生 div** 上：键盘事件从内部 textarea 冒泡上来，必然触发 -->
-    <div class="input-bar" @keydown="onKeydown">
-      <textarea v-model="text" class="input" rows="2" :placeholder="placeholder"></textarea>
+    <div
+      class="input-bar"
+      :class="{ 'is-dragover': fileDragOver }"
+      @keydown="onKeydown"
+      @dragover.prevent="onDragOver"
+      @dragleave="fileDragOver = false"
+      @drop.prevent="onDrop"
+    >
+      <template v-if="enableAttachments">
+        <input
+          ref="fileInputEl"
+          class="file-input-hidden"
+          type="file"
+          multiple
+          :accept="attachmentAccept"
+          @change="onFileChange"
+        />
+        <button
+          class="attach-btn"
+          type="button"
+          :disabled="loading || readingFiles"
+          title="上传文件（CSV / JSON / TXT 等，支持批量处理）"
+          aria-label="上传文件"
+          @click="openFilePicker"
+        >
+          <span v-if="readingFiles">…</span>
+          <span v-else>📎</span>
+        </button>
+      </template>
+      <textarea
+        v-model="text"
+        class="input"
+        rows="2"
+        :placeholder="placeholder"
+        @paste="onPaste"
+      ></textarea>
       <button v-if="loading" class="action" type="button" @click="emit('cancel')">打断</button>
-      <button v-else class="action primary" type="button" :disabled="!text.trim()" @click="submit">
+      <button
+        v-else
+        class="action primary"
+        type="button"
+        :disabled="!canSubmit"
+        @click="submit"
+      >
         发送
       </button>
     </div>
-    <p class="foot">Enter 发送 · Shift + Enter 换行</p>
+    <p class="foot">Enter 发送 · Shift + Enter 换行{{ enableAttachments ? ' · 支持拖拽/粘贴文件' : '' }}</p>
   </div>
 </template>
 
@@ -91,9 +165,16 @@
 // 保持 `ChatPanel` 原样 ⇒ 容器面（用法 A）的 DOM 与样式零回归。
 import { nextTick, computed, ref, useTemplateRef, watch } from 'vue'
 import type { AgentMode } from '@webassistant/protocol'
-import type { ChatModeMessage } from '@webassistant/protocol/websocket'
+import type { ChatAttachment, ChatModeMessage } from '@webassistant/protocol/websocket'
 import type { ChatMessage, WcActivity } from '../types.js'
 import { splitMessages } from '../lib/chatTrace.js'
+import {
+  DEFAULT_ATTACHMENT_ACCEPT,
+  DEFAULT_MAX_ATTACHMENTS,
+  formatFileSize,
+  readFileAsAttachment,
+  type FileProcessor,
+} from '../lib/attachments.js'
 import type { AskCard, PlanCard } from '../lib/turnState.js'
 import TraceTimeline from './TraceTimeline.vue'
 import PlanCardView from './PlanCard.vue'
@@ -140,6 +221,12 @@ const props = withDefaults(
     mode?: ChatModeMessage | null
     /** 是否渲染模式切换（缺省渲染） */
     showModeSwitch?: boolean
+    /** 是否启用文件上传（缺省 true） */
+    enableAttachments?: boolean
+    /** 文件选择器 accept 属性 */
+    attachmentAccept?: string
+    /** 宿主自定义文件预处理钩子（如解析 Excel / OCR） */
+    onFileProcess?: FileProcessor
   }>(),
   {
     messages: () => [],
@@ -158,11 +245,14 @@ const props = withDefaults(
     ask: null,
     mode: null,
     showModeSwitch: true,
+    enableAttachments: true,
+    attachmentAccept: DEFAULT_ATTACHMENT_ACCEPT,
+    onFileProcess: undefined,
   },
 )
 
 const emit = defineEmits<{
-  send: [text: string]
+  send: [text: string, attachments?: ChatAttachment[]]
   cancel: []
   /** 计划卡「开始执行」：宿主把它转成 `confirmPlan(plan)`（chat.send 带 planId） */
   'approve-plan': [plan: PlanCard]
@@ -207,14 +297,87 @@ function isMarkdown(message: ChatMessage): boolean {
 
 const text = ref('')
 const scrollEl = useTemplateRef<HTMLElement>('scrollEl')
+const fileInputEl = useTemplateRef<HTMLInputElement>('fileInputEl')
 /** 是否「贴着底部」：用户手动上滚看历史时不再强行拉回 */
 const pinned = ref(true)
+const pendingAttachments = ref<ChatAttachment[]>([])
+const attachError = ref('')
+const readingFiles = ref(false)
+const fileDragOver = ref(false)
+
+const canSubmit = computed(
+  () => !props.loading && !readingFiles.value && (text.value.trim().length > 0 || pendingAttachments.value.length > 0),
+)
+
+function openFilePicker(): void {
+  fileInputEl.value?.click()
+}
+
+async function ingestFiles(files: FileList | File[]): Promise<void> {
+  if (!props.enableAttachments) return
+  const list = Array.from(files)
+  if (!list.length) return
+  attachError.value = ''
+  readingFiles.value = true
+  try {
+    const processor = props.onFileProcess ?? readFileAsAttachment
+    for (const file of list) {
+      if (pendingAttachments.value.length >= DEFAULT_MAX_ATTACHMENTS) {
+        attachError.value = `单次最多上传 ${DEFAULT_MAX_ATTACHMENTS} 个文件`
+        break
+      }
+      const parsed = await processor(file)
+      pendingAttachments.value = [...pendingAttachments.value, parsed]
+    }
+  } catch (err) {
+    attachError.value = err instanceof Error ? err.message : '读取文件失败'
+  } finally {
+    readingFiles.value = false
+  }
+}
+
+function onFileChange(event: Event): void {
+  const input = event.target as HTMLInputElement
+  if (input.files?.length) {
+    void ingestFiles(input.files)
+  }
+  input.value = ''
+}
+
+function onDragOver(): void {
+  if (!props.enableAttachments || props.loading) return
+  fileDragOver.value = true
+}
+
+function onDrop(event: DragEvent): void {
+  fileDragOver.value = false
+  if (!props.enableAttachments || props.loading) return
+  const files = event.dataTransfer?.files
+  if (files?.length) void ingestFiles(files)
+}
+
+function onPaste(event: ClipboardEvent): void {
+  if (!props.enableAttachments || props.loading) return
+  const files = event.clipboardData?.files
+  if (files?.length) {
+    event.preventDefault()
+    void ingestFiles(files)
+  }
+}
+
+function removeAttachment(index: number): void {
+  pendingAttachments.value = pendingAttachments.value.filter((_, i) => i !== index)
+  attachError.value = ''
+}
 
 function submit(): void {
   const value = text.value.trim()
-  if (!value || props.loading) return
-  emit('send', value)
+  const files = pendingAttachments.value
+  if ((!value && !files.length) || props.loading || readingFiles.value) return
+  emit('send', value, files.length ? [...files] : undefined)
   text.value = ''
+  pendingAttachments.value = []
+  attachError.value = ''
   pinned.value = true
 }
 
@@ -398,5 +561,136 @@ watch(
   font-size: 11px;
   color: var(--wa-text-muted, #94a3b8);
   background: var(--wa-input-bar-bg, rgba(255, 255, 255, 0.65));
+}
+.bubble-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.bubble-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.bubble-file em {
+  font-style: normal;
+  opacity: 0.85;
+}
+.attach-strip {
+  padding: 6px 14px 4px;
+  border-top: 1px solid var(--wa-border-light, rgba(15, 23, 42, 0.06));
+  background: var(--wa-input-bar-bg, rgba(255, 255, 255, 0.72));
+}
+.attach-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--wa-primary, #2563eb) 28%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wa-primary, #2563eb) 8%, #fff);
+  color: var(--wa-text, #1e293b);
+  font-size: 11px;
+}
+.attach-name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.attach-size {
+  color: var(--wa-text-muted, #64748b);
+}
+.attach-remove {
+  border: 0;
+  background: transparent;
+  color: var(--wa-text-muted, #64748b);
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.attach-remove:hover {
+  color: #dc2626;
+}
+.attach-error {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #b91c1c;
+}
+.file-input-hidden {
+  display: none;
+}
+.attach-btn {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--wa-border-strong, rgba(15, 23, 42, 0.14));
+  border-radius: var(--wa-radius-sm, 10px);
+  background: var(--wa-surface, #fff);
+  color: var(--wa-text-secondary, #475569);
+  font-size: 15px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.attach-btn:hover:not(:disabled) {
+  border-color: var(--wa-primary, #2563eb);
+  color: var(--wa-primary, #2563eb);
+}
+.attach-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.input-bar.is-dragover {
+  background: color-mix(in srgb, var(--wa-primary, #2563eb) 10%, rgba(255, 255, 255, 0.9));
+  outline: 1.5px dashed var(--wa-primary, #2563eb);
+  outline-offset: -3px;
+}
+@media (max-width: 720px) {
+  .messages {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .input-bar {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+    align-items: center;
+  }
+  .input {
+    /* 16px 防止 iOS Safari 聚焦 textarea 时强制放大页面 */
+    font-size: 16px;
+    line-height: 1.4;
+    padding: 8px 10px;
+    min-height: 40px;
+    max-height: 96px;
+  }
+  .attach-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .action {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+  .foot {
+    display: none;
+  }
 }
 </style>

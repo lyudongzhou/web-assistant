@@ -56,7 +56,7 @@ function parseOriginList(raw: string | undefined): string[] {
 
 export function readGuardConfig(env: NodeJS.ProcessEnv = process.env): GuardConfig {
   return {
-    maxPayloadBytes: parseNonNegativeInt(env.WS_MAX_PAYLOAD_BYTES, 128 * 1024),
+    maxPayloadBytes: parseNonNegativeInt(env.WS_MAX_PAYLOAD_BYTES, 512 * 1024),
     maxConnections: parseNonNegativeInt(env.WS_MAX_CONNECTIONS, 200),
     maxConnPerIp: parseNonNegativeInt(env.WS_MAX_CONN_PER_IP, 5),
     chatPerMinPerIp: parseNonNegativeInt(env.CHAT_RATE_LIMIT_PER_MIN, 15),

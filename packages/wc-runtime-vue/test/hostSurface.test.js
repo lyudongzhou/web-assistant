@@ -314,3 +314,118 @@ test('hostSurface：直接消费**容器形状**的 manifest（一份清单 → 
   runtime.dispose()
 })
 
+test('hostSurface：无 name 路由按 path 兜底（adopt / agent 导航 / 宿主回流全链路）', async () => {
+  // 模拟 ezBookkeeping 这类老项目：路由表只配了 path，没配 name
+  const unnamedRouter = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/login', component: page },
+      { path: '/users', component: page },
+      { path: '/users/:id', component: page },
+    ],
+  })
+  await unnamedRouter.push('/users')
+
+  const runtime = makeHostRuntime(unnamedRouter)
+  const seen = []
+  runtime.on('navigate', (event) => seen.push(`${event.route.tag}:${event.source}`))
+  await runtime.init()
+
+  assert.equal(runtime.current.route.tag, 'user-list', '无 name 路由通过 path 成功 adopt')
+  seen.length = 0
+
+  // agent 导航到带动态参数的无 name 路由 → 自动插值 path 跳转
+  const result = await runtime.navigate({
+    tag: 'user-detail',
+    params: { id: '42' },
+    query: { tab: 'profile' },
+    source: 'agent',
+  })
+  assert.equal(result.ok, true, '无 name 路由通过 path 校验并导航成功')
+  assert.equal(unnamedRouter.currentRoute.value.path, '/users/42')
+  assert.equal(unnamedRouter.currentRoute.value.query.tab, 'profile')
+  assert.equal(runtime.current.route.tag, 'user-detail')
+
+  // 宿主自己按 path 切回 /users → 正常回流内核
+  seen.length = 0
+  await unnamedRouter.push('/users')
+  await tick()
+  assert.deepEqual(seen, ['user-list:host'], '无 name 宿主路由跳转正常回流内核')
+  assert.equal(runtime.current.route.tag, 'user-list')
+  runtime.dispose()
+})
+
+test('hostSurface：自定义 HostRouterAdapter + PageExposeRegistry（模拟 Framework7 移动端路由）', async () => {
+  const { createPageExposeRegistry } = await import('../dist/hostRouterAdapter.js')
+  const pageRegistry = createPageExposeRegistry()
+
+  // 极简内存路由，模拟 Framework7 这种不走 vue-router 的独立路由
+  const knownPaths = new Set(['/users', '/users/:id', '/login'])
+  let current = { path: '/users', params: {}, query: {} }
+  const afterListeners = new Set()
+  const navigateCalls = []
+
+  const f7LikeAdapter = {
+    getCurrent: () => current,
+    hasRoute: (route) => knownPaths.has(route.path),
+    navigate(location, replace) {
+      navigateCalls.push({ path: location.path, params: location.params, replace })
+      const resolvedPath = location.path.replace(':id', String(location.params?.id ?? ''))
+      current = { path: resolvedPath, matchedPaths: [location.path], params: location.params ?? {}, query: location.query ?? {} }
+      for (const fn of afterListeners) fn(current)
+    },
+    subscribe({ onAfter }) {
+      afterListeners.add(onAfter)
+      return () => afterListeners.delete(onAfter)
+    },
+  }
+
+  const runtime = createRuntime({
+    manifest: manifestInput,
+    surface: 'host',
+    hostSurface: createVueHostSurface({
+      routerAdapter: f7LikeAdapter,
+      pageRegistry,
+      shellMethods: { switchTheme: (t) => `theme:${t}` },
+    }),
+  })
+
+  const navEvents = []
+  runtime.on('navigate', (e) => navEvents.push(`${e.route.tag}:${e.source}`))
+  await runtime.init()
+
+  assert.equal(runtime.current.route.tag, 'user-list', '自定义 adapter adopt 当前路由')
+  assert.equal(runtime.getPageExposed('user-list')?.switchTheme?.('dark'), 'theme:dark')
+
+  // 页面 onMounted 注册暴露方法
+  const unregister = pageRegistry.register('user-list', {
+    filterUsers: (kw) => `filtered:${kw}`,
+  })
+  const exposed = runtime.getPageExposed('user-list')
+  assert.equal(exposed?.filterUsers?.('alice'), 'filtered:alice')
+  assert.equal(exposed?.switchTheme?.('light'), 'theme:light', 'shellMethods 与 pageRegistry 合并')
+
+  // agent 导航触发 adapter.navigate 且不回环
+  navEvents.length = 0
+  navigateCalls.length = 0
+  const navRes = await runtime.navigate({ tag: 'user-detail', params: { id: '9' }, source: 'agent' })
+  assert.equal(navRes.ok, true)
+  assert.equal(navigateCalls.length, 1)
+  assert.equal(current.path, '/users/9')
+  assert.deepEqual(navEvents, ['user-detail:agent'], '防回环生效：不会重复触发 host 回流')
+
+  // 用户在 Framework7 中主动切换回 /users → 回流内核
+  navEvents.length = 0
+  current = { path: '/users', params: {}, query: {} }
+  for (const fn of afterListeners) fn(current)
+  await tick()
+  assert.deepEqual(navEvents, ['user-list:host'], '宿主路由变更正常回流内核')
+
+  // 注销后方法消失（仅剩 shellMethods）
+  unregister()
+  assert.equal(runtime.getPageExposed('user-list')?.filterUsers, undefined)
+  assert.equal(typeof runtime.getPageExposed('user-list')?.switchTheme, 'function')
+  runtime.dispose()
+})
+
+
