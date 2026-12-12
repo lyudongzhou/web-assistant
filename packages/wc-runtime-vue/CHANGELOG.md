@@ -1,5 +1,20 @@
 # @webassistant/wc-runtime-vue
 
+## 0.6.0
+
+### Minor Changes
+
+- - **Shell MCP 一等支持**（`protocol` / `wc-runtime-vue` / `analyzer`）：支持应用级自定义 `shell` MCP 定义、manifest 提取与宿主运行时注册；修复 `analyzer` 的 `bin` 入口路径。
+  - **计划模式生命周期完善**（`protocol` / `chat-client`）：新增 `completed` / `cancelled` 状态与 `chat.plan.cancel` 消息，支持计划完成态与用户主动终止。
+  - **Chat Client 体验与移动端适配**（`chat-client`）：新增 `layout="sidebar"` 固定右侧栏模式、移动端 Bottom Sheet 抽屉与安全区适配、提问卡片可关闭、HTTP 环境 UUID 兼容修复。
+  - **Runtime Core 兼容修复**（`wc-runtime-core`）：修复非 HTTPS 环境下的 UUID 生成兼容问题。
+
+### Patch Changes
+
+- Updated dependencies
+  - @webassistant/protocol@0.7.0
+  - @webassistant/wc-runtime-core@0.4.3
+
 ## 0.5.3
 
 ### Patch Changes

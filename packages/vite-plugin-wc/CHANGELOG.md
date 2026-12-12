@@ -1,5 +1,14 @@
 # @webassistant/vite-plugin-wc
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @webassistant/protocol@0.7.0
+  - @webassistant/wc-runtime-core@0.4.3
+  - @webassistant/analyzer@0.4.0
+
 ## 0.2.2
 
 ### Patch Changes
