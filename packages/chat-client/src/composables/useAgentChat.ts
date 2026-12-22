@@ -8,10 +8,11 @@
 // 早期实现把过程行以 `\n> …\n` 追加进**同一条** assistant 消息的 content 里，
 // 结果 UI 只拿到一根字符串，思考过程与结果在界面上无法分离 —— 那正是本次修复的根因。
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
-import type { AgentMode, PlanStep } from '@webassistant/protocol'
+import type { AgentMode, CurrentPageSnapshot, PlanStep } from '@webassistant/protocol'
 import type {
   AgentStepMessage,
   ServerMessage,
+  ToolName,
   ToolResultMessage,
   RenderToolArgs,
   CallPageMethodToolArgs,
@@ -71,6 +72,17 @@ export interface UseAgentChatOptions {
     | { ok: true; value: unknown; async: boolean }
     | { ok: false; error: string }
   >
+  /**
+   * 可选：浏览器内 MCP 统一工具调度入口（client-mcp 模式）。
+   * 提供时优先路由 render / call_page_method / wait_for_observation / recall_page_context / search_pages；
+   * 未提供时保留原有 onRender / onCallPageMethod 分支以兼容旧宿主与单测。
+   */
+  onToolCall?: (name: ToolName, args: unknown) => Promise<
+    | { ok: true; data: unknown }
+    | { ok: false; error: string }
+  >
+  /** 可选：发送 chat.send 时自动附带当前页 MCP 动态快照 */
+  getPageContext?: () => CurrentPageSnapshot | null
 }
 
 export interface UseAgentChatReturn {
@@ -247,6 +259,33 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     const socket = options.socket()
     if (!socket) return
 
+    // client-mcp 模式：所有浏览器内工具统一交给 @webassistant/mcp-browser 执行
+    if (
+      options.onToolCall &&
+      (message.name === 'render' ||
+        message.name === 'call_page_method' ||
+        message.name === 'wait_for_observation' ||
+        message.name === 'recall_page_context' ||
+        message.name === 'search_pages')
+    ) {
+      const settled: ToolResultMessage = await options
+        .onToolCall(message.name, message.args)
+        .then(
+          (r): ToolResultMessage =>
+            r.ok
+              ? { t: 'tool.result', id: message.id, ok: true, data: r.data }
+              : { t: 'tool.result', id: message.id, ok: false, error: r.error },
+          (cause): ToolResultMessage => ({
+            t: 'tool.result',
+            id: message.id,
+            ok: false,
+            error: cause instanceof Error ? cause.message : String(cause),
+          }),
+        )
+      socket.sendToolResult(settled)
+      return
+    }
+
     // render 工具：收到即 ack「已完成」（server 只等 ack，不等页面数据就绪）
     if (message.name === 'render') {
       // ⚠️ 这里**不再**渲染「正在打开页面…」：过程文案唯一来源是 server 的 `agent.step`
@@ -338,7 +377,11 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     //（不带也能被服务端认下，但带上才能让"旧问题卡"与"新任务"区分开）
     const questionId = pendingQuestionId(turn.value)
     if (questionId) turn.value = answerAskCard(turn.value, message, questionId)
-    socket.sendChat(message, { ...(questionId ? { questionId } : {}) })
+    const pageContext = options.getPageContext?.() ?? undefined
+    socket.sendChat(message, {
+      ...(questionId ? { questionId } : {}),
+      ...(pageContext ? { pageContext } : {}),
+    })
   }
 
   /**
@@ -385,7 +428,8 @@ export function useAgentChat(options: UseAgentChatOptions): UseAgentChatReturn {
     } else {
       turn.value = clearAnsweredAsk(turn.value)
     }
-    socket.sendChat(message, chatOptions)
+    const pageContext = chatOptions.pageContext ?? options.getPageContext?.() ?? undefined
+    socket.sendChat(message, pageContext ? { ...chatOptions, pageContext } : chatOptions)
     return true
   }
 

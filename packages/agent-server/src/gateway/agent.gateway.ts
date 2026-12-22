@@ -105,8 +105,25 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: ClientSocket,
     @MessageBody() message: Extract<ClientMessage, { t: 'session.hello' }>,
   ) {
-    const manifestVersion = this.manifests.getManifestVersion()
-    if (message.manifestVersion !== manifestVersion) {
+    const useClientMcp = Boolean(message.clientMcp && message.manifestIndex)
+    if (useClientMcp) {
+      if (message.manifestVersion !== 2) {
+        this.logger.warn(
+          `session.hello rejected (client-mcp): manifest version mismatch client=${message.manifestVersion} server=2`,
+        )
+        return {
+          t: 'chat.error' as const,
+          message: `manifest version mismatch: client=${message.manifestVersion}, server=2`,
+        }
+      }
+      const decision = this.guard.validateManifestIndex(message.manifestIndex)
+      if (!decision.ok) {
+        this.logger.warn(`session.hello rejected (client-mcp): ${decision.code} ${decision.message}`)
+        return { t: 'chat.error' as const, message: decision.message }
+      }
+    }
+    const manifestVersion = useClientMcp ? 2 : this.manifests.getManifestVersion()
+    if (!useClientMcp && message.manifestVersion !== manifestVersion) {
       this.logger.warn(
         `session.hello rejected: manifest version mismatch client=${message.manifestVersion} server=${manifestVersion}`,
       )
@@ -120,19 +137,28 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const state = this.connections.get(client) ?? { id: ++this.connSeq, ip: 'unknown', turns: 0 }
     if (state.session) this.disposeSession(state.session.id, client)
     const session = this.sessions.create()
+    if (useClientMcp && message.manifestIndex) {
+      session.clientMcp = true
+      session.manifestIndex = message.manifestIndex
+    }
     state.session = session
     state.turns = 0
     this.connections.set(client, state)
     this.rpc.register(session.id, client)
     this.logger.log(
-      `session.hello conn#${state.id} session=${session.id} manifestVersion=${manifestVersion}`,
+      useClientMcp
+        ? `session.hello conn#${state.id} session=${session.id} clientMcp=true pages=${message.manifestIndex?.pages.length ?? 0}`
+        : `session.hello conn#${state.id} session=${session.id} manifestVersion=${manifestVersion}`,
     )
 
     // 每次建立连接都先说一段欢迎语（介绍能力，按 manifest 页面生成）。
     // session.ready 是本 handler 的返回值，Nest 在 return 之后同步发送；这里用 setTimeout(0)（宏任务）
     // 保证聊天气泡问候排在其后，客户端不会先收到 chat.text 再收到 session.ready。
     // 结构化载荷（welcome）随 session.ready 一并下发，供渲染区「欢迎页」渲染能力卡片。
-    const welcome = this.manifests.buildWelcome()
+    const welcome =
+      useClientMcp && message.manifestIndex
+        ? this.manifests.buildWelcomeForIndex(message.manifestIndex)
+        : this.manifests.buildWelcome()
     if (welcome) {
       setTimeout(() => {
         this.logger.debug(`welcome -> session=${session.id} capabilities=${welcome.capabilities.length}`)
@@ -183,6 +209,21 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
       return
     }
     state.turns += 1
+    if (message.pageContext) {
+      const snap = message.pageContext
+      session.currentPageSnapshot = snap
+      session.currentPage = {
+        tag: snap.tag,
+        params: snap.params ?? {},
+        source: 'host',
+        at: Date.now(),
+        ...(snap.title ? { title: snap.title } : {}),
+      }
+      session.pageExposedKeys = {
+        ...(session.pageExposedKeys ?? {}),
+        [snap.tag]: snap.exposedKeys,
+      }
+    }
     // 回合边界的"用户回应"必须先落到 session 上，再起本轮 run —— 顺序反了会出两个问题：
     // ① 计划确认晚于本轮第一次 render → 会被 plan 门禁拦下（approvedAt 还是空的）；
     // ② 回答没记上 → 同一问题在下一轮被重复提问。

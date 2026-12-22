@@ -28,6 +28,7 @@ COPY packages/agent-server/package.json    packages/agent-server/
 COPY packages/analyzer/package.json        packages/analyzer/
 COPY packages/chat-client/package.json     packages/chat-client/
 COPY packages/demo-app/package.json        packages/demo-app/
+COPY packages/mcp-browser/package.json     packages/mcp-browser/
 COPY packages/vite-plugin-wc/package.json  packages/vite-plugin-wc/
 COPY packages/wc-runtime-core/package.json packages/wc-runtime-core/
 COPY packages/wc-runtime-vue/package.json  packages/wc-runtime-vue/

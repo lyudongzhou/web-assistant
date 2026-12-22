@@ -11,9 +11,21 @@
       "params": [],
       "props": [],
       "events": [],
-      "description": "首页极简意图空间：交互式 Canvas 粒子流光背景 + 中央 AI 意图输入框 + 3D 空间光感主题卡片与快捷直达胶囊",
-      "keywords": [],
-      "exampleQueries": []
+      "description": "首页提供 AI 意图输入框、粒子流光背景和主题卡片，用户可在此输入意图并快捷直达常用功能。",
+      "keywords": [
+        "首页",
+        "AI意图",
+        "意图输入",
+        "快捷直达",
+        "主题卡片",
+        "智能助手"
+      ],
+      "exampleQueries": [
+        "我想在这里输入我的意图",
+        "首页有哪些快捷入口",
+        "帮我看看这个 AI 意图输入框怎么用",
+        "怎么切换首页的主题卡片"
+      ]
     },
     {
       "tag": "concept-studio",
@@ -25,32 +37,33 @@
         {
           "name": "topic",
           "type": "string",
-          "in": "query"
+          "in": "query",
+          "description": "指定要聚焦展示的概念专题（what / layers / upgrade-paths / safety / all），用于隐藏其余板块。"
         }
       ],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "focusTopic",
-          "signature": "(topic: \"all\" | \"what\" | \"layers\" | \"upgrade-paths\" | \"safety\") => { topic: \"all\" | \"what\" | \"layers\" | \"upgrade-paths\" | \"safety\"; label: string }",
-          "description": "聚焦展示某个概念专题（what / layers / upgrade-paths / safety / all），隐藏其余板块"
-        },
-        {
-          "name": "resetView",
-          "signature": "() => { restored: true }",
-          "description": "恢复展示全部概念板块"
-        }
+      "description": "Web-MCP 核心概念页，向用户讲解 Web-MCP 的定义、与传统后端 MCP 的差异、四层架构、升级路径和安全边界，并支持按专题聚焦展示。",
+      "keywords": [
+        "Web-MCP",
+        "核心概念",
+        "四层架构",
+        "升级路径",
+        "安全边界",
+        "专题聚焦",
+        "概念讲解"
       ],
-      "description": "Web-MCP 核心概念页：讲清什么是 Web-MCP、与传统后端 MCP 的差异、Shell+Stage+Overlay+AttentionFocus 四层架构、温和/颠覆双升级路径以及人机协同安全边界；支持 AI 按主题聚焦展示",
-      "keywords": [],
-      "exampleQueries": [],
-      "rules": [
-        {
-          "name": "concept-studio-rules",
-          "instructions": "按用户问题调用 `focusTopic('what' | 'layers' | 'upgrade-paths' | 'safety' | 'all')` 聚焦展示，用 2~3 句话精炼总结，不在聊天框堆砌长文。"
-        }
-      ]
+      "exampleQueries": [
+        "Web-MCP 是什么？和传统后端 MCP 有什么区别？",
+        "帮我看看 Web-MCP 的四层架构",
+        "只展示升级路径和安全边界这两部分",
+        "恢复显示全部概念板块"
+      ],
+      "exposeNames": [
+        "focusTopic",
+        "resetView"
+      ],
+      "hasRules": true
     },
     {
       "tag": "usage-docs",
@@ -62,32 +75,34 @@
         {
           "name": "section",
           "type": "string",
-          "in": "query"
+          "in": "query",
+          "description": "指定要聚焦展示的用法章节，可选 all、packages、legacy、new-spec、manifest、analyzer、deploy、troubleshoot、customize。"
         }
       ],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "focusSection",
-          "signature": "(section: \"all\" | \"packages\" | \"legacy\" | \"new-spec\" | \"manifest\" | \"analyzer\" | \"deploy\" | \"troubleshoot\" | \"customize\") => { section: \"all\" | \"packages\" | \"legacy\" | \"new-spec\" | \"manifest\" | \"analyzer\" | \"deploy\" | \"troubleshoot\" | \"customize\"; title: string }",
-          "description": "聚焦展示某个用法章节（packages / legacy / new-spec / manifest / analyzer / deploy / troubleshoot / customize / all）"
-        },
-        {
-          "name": "resetView",
-          "signature": "() => { restored: true }",
-          "description": "恢复展示全部 8 个用法章节"
-        }
+      "description": "WebAssistant 用法指南页面，介绍 Web-MCP 的安装、老项目改造、新项目规范、Manifest、分析工具、部署与排查，并支持按章节聚焦查看。",
+      "keywords": [
+        "用法指南",
+        "Web-MCP",
+        "安装",
+        "老项目改造",
+        "Manifest",
+        "部署",
+        "排查",
+        "章节聚焦"
       ],
-      "description": "Web-MCP 完整用法指南（聚焦用法 B 宿主直连）：涵盖包安装、老项目 4 步零侵入改造、新项目 AI-Native 规范、Manifest v2 与 rules 文档结构、wc-analyze 自动化分析工具、Agent Server 部署与公网防刷、常见排查；支持 AI 精准聚焦到指定章节",
-      "keywords": [],
-      "exampleQueries": [],
-      "rules": [
-        {
-          "name": "usage-docs-rules",
-          "instructions": "按用户问题调用 `focusSection('packages' | 'legacy' | 'new-spec' | 'manifest' | 'analyzer' | 'deploy' | 'troubleshoot' | 'customize' | 'all')` 把对应章节推到眼前；问换肤/改 Dock/改浮层/无头扩展时聚焦 `customize`。"
-        }
-      ]
+      "exampleQueries": [
+        "WebAssistant 怎么安装和使用？",
+        "老项目怎么零侵入接入 Web-MCP？",
+        "帮我看看部署和公网防刷的章节",
+        "Manifest v2 和 rules 文档结构是什么？"
+      ],
+      "exposeNames": [
+        "focusSection",
+        "resetView"
+      ],
+      "hasRules": true
     },
     {
       "tag": "playground-hub",
@@ -99,14 +114,28 @@
         {
           "name": "mode",
           "type": "string",
-          "in": "query"
+          "in": "query",
+          "description": "指定演练模式，用于在温和升级与颠覆升级之间选择初始展示方式。"
         }
       ],
       "props": [],
       "events": [],
-      "description": "在线实战演练入口（星河数码店铺后台）：支持在温和升级（左菜单+原生弹窗）与颠覆升级（无菜单+大屏去噪+多浮层子 MCP）之间一键切换，并提供严格隔离的两套快捷实战剧本",
-      "keywords": [],
-      "exampleQueries": []
+      "description": "在线实战演练入口，可在温和升级与颠覆升级两种店铺后台体验间一键切换，并运行两套相互隔离的快捷实战剧本。",
+      "keywords": [
+        "在线实战演练",
+        "演练入口",
+        "温和升级",
+        "颠覆升级",
+        "店铺后台",
+        "快捷剧本",
+        "模式切换"
+      ],
+      "exampleQueries": [
+        "我想进入在线实战演练入口",
+        "怎么切换温和升级和颠覆升级模式",
+        "帮我打开星河数码店铺后台的演练剧本",
+        "演练模式怎么选"
+      ]
     },
     {
       "tag": "store-overview",
@@ -117,37 +146,30 @@
       "params": [],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "focusModules",
-          "signature": "(modules: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]) => { focused: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
-          "description": "只聚焦展示指定的经营板块（kpi / trend / reviews / stock / channels / activities），隐藏其余无关模块"
-        },
-        {
-          "name": "focusLowStock",
-          "signature": "(options?: { columns?: \"stock\" | \"name\" | \"sku\" | \"category\" | \"price\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; image?: string | undefined; }[] }",
-          "description": "聚焦库存告急商品，并可裁剪表格列（name / sku / category / price / stock / sales7d / status）"
-        },
-        {
-          "name": "resetView",
-          "signature": "() => { restored: boolean }",
-          "description": "恢复完整 6 大经营板块与全部列"
-        },
-        {
-          "name": "refresh",
-          "signature": "() => { lowStockCount: number; reviewAlertsCount: number }",
-          "description": "刷新并上报当前经营总览数据"
-        }
+      "description": "展示店铺经营总览，包含核心成交指标、近7日趋势、差评预警、库存告急清单、渠道流量和店铺动态，并支持按需聚焦模块、裁剪商品列、打开改价补货与客诉补偿浮层。",
+      "keywords": [
+        "经营总览",
+        "店铺数据",
+        "库存告急",
+        "差评预警",
+        "成交指标",
+        "渠道流量",
+        "聚焦模块",
+        "刷新数据"
       ],
-      "description": "店铺经营总览（展示扁平化）：默认包含 6 大经营板块（核心成交指标、近7日趋势、差评预警、库存告急清单、渠道流量、店铺动态）；支持 AI 按需隐藏无关模块、裁剪商品列、打开改价补货与客诉补偿浮层",
-      "keywords": [],
-      "exampleQueries": [],
-      "rules": [
-        {
-          "name": "store-overview-rules",
-          "instructions": "包含 6 个模块：`kpi`、`trend`、`reviews`（差评预警）、`stock`（库存告急）、`channels`、`activities`。\n- 去噪聚焦调 `focusModules([...])`；库存表精简列调 `focusLowStock({ columns })`（可选列：`name`/`sku`/`category`/`price`/`stock`/`sales7d`/`status`）；恢复全部调 `resetView()`。"
-        }
-      ]
+      "exampleQueries": [
+        "帮我看一下店铺经营总览",
+        "只看库存告急的商品",
+        "把经营总览刷新一下",
+        "只展示核心成交指标和近7日趋势"
+      ],
+      "exposeNames": [
+        "focusModules",
+        "focusLowStock",
+        "resetView",
+        "refresh"
+      ],
+      "hasRules": true
     },
     {
       "tag": "campaign-center",
@@ -158,26 +180,26 @@
       "params": [],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "openCreateDrawer",
-          "signature": "(preset?: { name?: string; category?: string; threshold?: number; discount?: number; perUserLimit?: number; budget?: number; stackableWithVip?: boolean; notifyChannel?: \"短信\" | \"站内信\" | \"微信服务通知\" }) => { ui: string; open: boolean; form: { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"\" | \"短信\" | \"站内信\" | \"微信服务通知\" } }",
-          "description": "打开页面原生的「新建大促活动」抽屉并预填全部参数（不代点发布）"
-        },
-        {
-          "name": "getSummary",
-          "signature": "() => { campaignsCount: number; campaigns: { id: string; name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; status: \"进行中\" | \"待开始\"; }[] }"
-        }
+      "description": "营销活动配置页面，以表格展示活动列表，支持新建大促活动抽屉并预填参数，发布需人工确认。",
+      "keywords": [
+        "营销活动",
+        "活动列表",
+        "新建大促活动",
+        "活动配置",
+        "优惠活动",
+        "活动管理"
       ],
-      "description": "营销活动管理（标准 ToB 表格 + 抽屉形态）：默认展示活动列表 Table，点击「新建大促活动」或由 AI 调用 openCreateDrawer 弹出原生 el-drawer 并预填参数；发布由人工确认",
-      "keywords": [],
-      "exampleQueries": [],
-      "rules": [
-        {
-          "name": "campaign-center-rules",
-          "instructions": "新建满减/大促活动若未说明通知渠道，先 `ask_user(['短信', '站内信', '微信服务通知'])`，不要猜测。\n拿到渠道后：`gentle` 模式调 `openCreateDrawer(...)`；`disruptive` 模式用 `openOverlay({ kind: 'campaign-create', preset })`。"
-        }
-      ]
+      "exampleQueries": [
+        "帮我新建一个大促活动",
+        "查看当前营销活动列表",
+        "打开新建活动抽屉并预填参数",
+        "有哪些进行中的活动"
+      ],
+      "exposeNames": [
+        "openCreateDrawer",
+        "getSummary"
+      ],
+      "hasRules": true
     },
     {
       "tag": "product-list",
@@ -188,27 +210,27 @@
       "params": [],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "filterProducts",
-          "signature": "(options?: { keyword?: string; onlyLowStock?: boolean }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; image?: string | undefined; }[] }",
-          "description": "按关键词或是否仅看库存告急筛选商品列表"
-        },
-        {
-          "name": "openEditDialog",
-          "signature": "(preset?: { productName?: string; sku?: string; price?: number; stock?: number; discountTag?: string }) => { ui: string; open: boolean; form: { sku: string; productName: string; price: number; stock: number; discountTag: string } }",
-          "description": "打开页面原生的「改价补货」el-dialog 并预填参数（温和升级模式首选，不代点保存）"
-        }
+      "description": "商品与库存管理页面，用于查看商品售价、库存与销量，并支持筛选商品及打开改价补货弹窗。",
+      "keywords": [
+        "商品管理",
+        "库存管理",
+        "商品列表",
+        "改价补货",
+        "库存告急",
+        "销量查询",
+        "商品筛选"
       ],
-      "description": "商品与库存管理（Table + 原生 el-dialog）：展示商品售价、库存与销量；温和模式下点击或由 AI 调用 openEditDialog 弹出原生 el-dialog，颠覆模式下支持并发子 MCP 浮层",
-      "keywords": [],
-      "exampleQueries": [],
-      "rules": [
-        {
-          "name": "product-list-rules",
-          "instructions": "商品改价补货：`gentle` 模式调 `openEditDialog({ productName, price, stock, discountTag })`；`disruptive` 模式调 `openOverlay({ kind: 'sku-adjust', preset })`。"
-        }
-      ]
+      "exampleQueries": [
+        "帮我看看有哪些商品库存告急",
+        "搜索一下耳机类商品",
+        "给这个商品打开改价补货弹窗",
+        "查一下商品的价格和近7天销量"
+      ],
+      "exposeNames": [
+        "filterProducts",
+        "openEditDialog"
+      ],
+      "hasRules": true
     },
     {
       "tag": "store-orders",
@@ -219,27 +241,27 @@
       "params": [],
       "props": [],
       "events": [],
-      "exposes": [
-        {
-          "name": "filterOrders",
-          "signature": "(options?: { keyword?: string; onlyAbnormal?: boolean }) => { count: number; orders: { id: string; customerName: string; vipLevel: \"黑金 VIP\" | \"黄金会员\" | \"普通会员\"; productName: string; amount: number; logisticsStatus: \"卡滞 72h\" | \"卡滞 52h\" | \"申请退款\" | \"派送中\" | \"已签收\"; city: string; createdAt: string; }[] }",
-          "description": "按客户姓名/订单号/是否仅看异常筛选订单列表"
-        },
-        {
-          "name": "openRefundDialog",
-          "signature": "(preset?: { customerName?: string; orderId?: string; vipLevel?: string; solution?: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount?: number; note?: string }) => { ui: string; open: boolean; form: { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string } }",
-          "description": "打开页面原生的「售后补偿」el-dialog 并预填（温和升级模式首选，不代点提交）"
-        }
+      "description": "查看客户订单、会员等级与物流异常，并打开售后补偿弹窗处理退款或补发方案。",
+      "keywords": [
+        "订单管理",
+        "售后补偿",
+        "物流异常",
+        "会员等级",
+        "退款",
+        "补发",
+        "订单筛选"
       ],
-      "description": "订单与售后管理（Table + 原生 el-dialog）：查看客户订单、会员等级与物流异常；温和模式下弹出页面原生售后补偿弹窗，颠覆模式下支持并排独立浮层",
-      "keywords": [],
-      "exampleQueries": [],
-      "rules": [
-        {
-          "name": "store-orders-rules",
-          "instructions": "物流卡滞超 48h 赔付标准：黑金 VIP ¥100 券、黄金会员 ¥50、普通会员 ¥20。\n`gentle` 模式调 `openRefundDialog(...)`；`disruptive` 模式调 `openOverlay({ kind: 'refund-care', preset })`，预填后提醒人工确认发出。"
-        }
-      ]
+      "exampleQueries": [
+        "帮我看看有哪些物流异常的订单",
+        "给这个黑金 VIP 客户打开售后补偿弹窗",
+        "筛选一下客户张三的订单",
+        "这个订单申请退款了，帮我处理售后"
+      ],
+      "exposeNames": [
+        "filterOrders",
+        "openRefundDialog"
+      ],
+      "hasRules": true
     }
   ],
   "shell": {
@@ -247,37 +269,153 @@
       {
         "name": "openOverlay",
         "signature": "(input: { kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title?: string; scope?: \"stage\" | \"session\"; preset?: Record<string, unknown> }) => { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-        "description": "打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面；theme-customizer 任意模式可开）"
+        "description": "打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面；theme-customizer 任意模式可开）",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "sku-adjust",
+                    "refund-care",
+                    "campaign-create",
+                    "theme-customizer"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "stage",
+                    "session"
+                  ]
+                },
+                "preset": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            }
+          },
+          "required": [
+            "input"
+          ]
+        },
+        "paramNames": [
+          "input"
+        ]
       },
       {
         "name": "updateOverlay",
         "signature": "(instanceId: undefined | string, patch: Record<string, unknown>) => { ok: true; instanceId: string; title: string; state: unknown } | { ok: false; error: string }",
-        "description": "更新指定或当前焦点的子 MCP 浮层"
+        "description": "更新指定或当前焦点的子 MCP 浮层",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "instanceId": {
+              "type": "string"
+            },
+            "patch": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "instanceId",
+            "patch"
+          ]
+        },
+        "paramNames": [
+          "instanceId",
+          "patch"
+        ]
       },
       {
         "name": "closeOverlay",
         "signature": "(instanceId?: string) => { closed: null | string; remaining: number }",
-        "description": "关闭指定或当前焦点的子 MCP 浮层"
+        "description": "关闭指定或当前焦点的子 MCP 浮层",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "instanceId": {
+              "type": "string"
+            }
+          }
+        },
+        "paramNames": [
+          "instanceId"
+        ]
       },
       {
         "name": "listOverlays",
         "signature": "() => { layoutMode: \"gentle\" | \"disruptive\"; focusId: string; focusLabel: string; overlays: { instanceId: string; kind: \"sku-adjust\" | \"refund-care\" | \"campaign-create\" | \"theme-customizer\"; title: string; state: { productName: string; sku: string; price: number; stock: number; discountTag: string; saved?: boolean } | { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string; saved?: boolean } | { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; saved?: boolean } | { preset: ThemePresetId; radius: RadiusScale; dockWidth: DockWidthScale; overlaySkin: OverlaySkinId } }[] }",
-        "description": "列出当前所有已打开的子 MCP 浮层与焦点状态"
+        "description": "列出当前所有已打开的子 MCP 浮层与焦点状态",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
       },
       {
         "name": "setLayoutMode",
         "signature": "(mode: \"gentle\" | \"disruptive\") => { layoutMode: \"gentle\" | \"disruptive\"; sidebarVisible: boolean }",
-        "description": "切换温和升级（gentle）或颠覆升级（disruptive）模式"
+        "description": "切换温和升级（gentle）或颠覆升级（disruptive）模式",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "gentle",
+                "disruptive"
+              ]
+            }
+          },
+          "required": [
+            "mode"
+          ]
+        },
+        "paramNames": [
+          "mode"
+        ]
       },
       {
         "name": "setTheme",
         "signature": "(patch: { preset?: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius?: \"rounded\" | \"standard\" | \"sharp\"; dockWidth?: \"standard\" | \"compact\" | \"wide\"; overlaySkin?: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } & { reset?: boolean }) => { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" }",
-        "description": "切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度"
+        "description": "切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "patch": {}
+          },
+          "required": [
+            "patch"
+          ]
+        },
+        "paramNames": [
+          "patch"
+        ]
       },
       {
         "name": "openThemeCustomizer",
         "signature": "(open?: boolean) => { open: boolean; theme: { preset: \"spatial\" | \"midnight\" | \"emerald\" | \"amber\"; radius: \"rounded\" | \"standard\" | \"sharp\"; dockWidth: \"standard\" | \"compact\" | \"wide\"; overlaySkin: \"follow\" | \"glass\" | \"dark\" | \"wireframe\" } }",
-        "description": "打开或关闭外观定制子 MCP 浮层"
+        "description": "打开或关闭外观定制子 MCP 浮层",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "boolean"
+            }
+          }
+        },
+        "paramNames": [
+          "open"
+        ]
       }
     ]
   },
@@ -286,5 +424,6 @@
       "name": "retail-global-rules",
       "instructions": "演示站（数据非生产数据），采用 Shell + Stage + Overlay + Focus 架构。\n- 先读 `active-mcp-tree.shell.layoutMode`：\n  - `gentle`（老项目模式）：绝不调 `openOverlay`，直接 `render` 目标页并弹开原生弹窗/抽屉（建活动→`campaign-center`/`openCreateDrawer`，改价补货→`product-list`/`openEditDialog`，售后补偿→`store-orders`/`openRefundDialog`）。\n  - `disruptive`（颠覆模式）：保持主舞台不动，调 `openOverlay` 并发开浮层（`sku-adjust`/`refund-care`/`campaign-create`）。未点名修改时按 `currentFocus.id` 调 `updateOverlay`；若为 `global` 且存在多个同类浮层则 `ask_user`。\n- 切换模式调 `setLayoutMode('gentle' | 'disruptive')`；换肤/定制外观优先弹开 `openOverlay({ kind: 'theme-customizer', preset })`（或调 `setTheme({ preset?: 'spatial'|'midnight'|'emerald'|'amber', overlaySkin?: 'follow'|'glass'|'dark'|'wireframe', radius?: 'rounded'|'standard'|'sharp', dockWidth?: 'compact'|'standard'|'wide', reset?: boolean })`），让用户既能看到实时变化也能继续在浮层里微调并复制 CSS。\n- 问概念/用法先 `render('concept-studio')` 或 `render('usage-docs')` 再聚焦对应模块，回复精炼不堆长文。\n- 安全红线：改价、发券、发布活动只预填，绝不宣称已提交/已发布，提示人工确认。"
     }
-  ]
+  ],
+  "chunkDir": "pages"
 }

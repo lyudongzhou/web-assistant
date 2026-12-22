@@ -28,14 +28,18 @@ function applyCliArgs(): void {
     } else if (args[i] === '--manifest-url' && args[i + 1]) {
       process.env.MANIFEST_URL = args[++i]
       process.env.MANIFEST_PATH = ''
+    } else if (args[i] === '--no-manifest') {
+      process.env.MANIFEST_PATH = 'none'
+      process.env.MANIFEST_URL = ''
     } else if (args[i] === '--port' && args[i + 1]) process.env.PORT = args[++i]
   }
 }
 
 function describeManifestSource(): string {
   if (process.env.MANIFEST_URL) return process.env.MANIFEST_URL
+  if (process.env.MANIFEST_PATH === 'none') return '（client-mcp 模式：由浏览器按会话提供）'
   if (process.env.MANIFEST_PATH) return process.env.MANIFEST_PATH
-  return '（默认 demo-app/public/wc/manifest.json）'
+  return '（默认 demo-app/public/wc/manifest.json；不存在时自动进入 client-mcp 模式）'
 }
 
 async function bootstrap(): Promise<void> {

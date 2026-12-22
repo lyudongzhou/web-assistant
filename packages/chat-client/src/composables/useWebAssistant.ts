@@ -7,12 +7,13 @@
 //   - useRuntimeHost  → 渲染宿主（manifest / 容器 / 路由 / 样式）
 //   - useAgentChat    → 对话状态机（消息 / loading / 流式拼接 / tool.call 分发）
 //   - 本文件          → 把三者接起来，并负责「运行时事件 → socket 转发」的映射
-import { onMounted, onUnmounted, ref, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
+import { onUnmounted, ref, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
+import { createBrowserMcp, type BrowserMcpAbility } from '@webassistant/mcp-browser'
 import { createAgentSocket, type AgentSocket, type AgentSocketState, type ChatSendOptions } from '../lib/agentSocket.js'
 import { useRuntimeHost } from './useRuntimeHost.js'
 import { useAgentChat } from './useAgentChat.js'
 import { useWelcomePage } from './useWelcomePage.js'
-import type { ServerMessage, WelcomePayload, ChatModeMessage } from '@webassistant/protocol/websocket'
+import type { ChatUserRule, ServerMessage, WelcomePayload, ChatModeMessage } from '@webassistant/protocol/websocket'
 import type { AgentMode, PlanStep } from '@webassistant/protocol'
 import type { AskCard, PlanCard } from '../lib/turnState.js'
 import { withActivityOrigin, type WcActivity } from '@webassistant/wc-runtime-vue/host'
@@ -82,6 +83,12 @@ export interface UseWebAssistantOptions {
   activityLimit?: number
   /** 调试模式：每条活动打 console，并把 `globalThis.__waActivities` 指到时间线，便于控制台排查 */
   debug?: boolean
+  /** 是否将浏览器内 MCP 工具渐进注册到 W3C `document.modelContext`（缺省 `false`） */
+  enableWebMcp?: boolean
+  /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（缺省 `false`） */
+  enableWindowBridge?: boolean
+  /** 读取浏览器本地启用的个人规则（供 `webmcp://user-rules` 资源读取） */
+  getUserRules?: () => ChatUserRule[]
 }
 
 export interface UseWebAssistantReturn {
@@ -168,6 +175,8 @@ export interface UseWebAssistantReturn {
   navigationSource: Ref<NavigationSource | null>
   /** 宿主侧 runtime 句柄（init 后可用、卸载后回 null）—— 反向推数据/换服务/取页面 expose 用 */
   runtime: ShallowRef<Runtime | null>
+  /** 浏览器内 MCP 能力实例（manifest 就绪后创建，卸载后回 null） */
+  mcp: ShallowRef<BrowserMcpAbility | null>
   navigate: (target: NavigationTarget) => Promise<NavigationResult | undefined>
   back: () => void
   callPageMethod: <T = unknown>(name: string, args?: unknown[], page?: string) => Promise<
@@ -214,22 +223,16 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
   // socket 的回调统一转发到这里（消息分发 + 「重连 = 新会话」的 UI 重置）。
   const chatHandle = ref<((msg: ServerMessage) => void) | null>(null)
   const sessionResetHandle = ref<(() => void) | null>(null)
-
-  onMounted(() => {
-    const agentSocket = createAgentSocket({
-      wsBase,
-      wcBase,
-      onMessage: (message) => chatHandle.value?.(message),
-      onStateChange: (state) => { wsStatus.value = state },
-      // 会话 = 连接：重连/新连接都是新会话 → 清空聊天区并提示
-      onSessionReset: () => sessionResetHandle.value?.(),
-    })
-    socket.value = agentSocket
-    agentSocket.connect()
-      .catch((cause) => console.warn('[agentSocket] 连接失败', cause))
-  })
+  const mcp = shallowRef<BrowserMcpAbility | null>(null)
+  const mcpCleanups: Array<() => void> = []
+  let unmounted = false
+  let socketStarted = false
 
   onUnmounted(() => {
+    unmounted = true
+    for (const cleanup of mcpCleanups.splice(0)) cleanup()
+    mcp.value?.dispose()
+    mcp.value = null
     socket.value?.disconnect()
     socket.value = null
   })
@@ -296,6 +299,59 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     onError: (info) => options.onError?.(info),
   })
 
+  // 等 runtime init 完成（manifestSettled === true）后再创建 mcp ability 并建立 WS 连接，
+  // 确保首包 session.hello 即携带精简 manifestIndex（若 runtime/manifest 不可用则退回旧协议）。
+  const stopManifestWatch = watch(
+    manifestSettled,
+    (settled) => {
+      if (!settled || socketStarted || unmounted) return
+      socketStarted = true
+      if (hostRuntime.value?.manifest) {
+        const ability = createBrowserMcp(hostRuntime.value, {
+          chunkBaseUrl: wcBase,
+          getUserRules: options.getUserRules,
+        })
+        mcp.value = ability
+        if (options.enableWebMcp) mcpCleanups.push(ability.attachWebMcp())
+        if (options.enableWindowBridge) mcpCleanups.push(ability.attachWindowBridge())
+      }
+      const agentSocket = createAgentSocket({
+        wsBase,
+        wcBase,
+        getHelloExtra: () =>
+          mcp.value
+            ? { clientMcp: true, manifestIndex: mcp.value.getManifestIndex() }
+            : {},
+        onMessage: (message) => chatHandle.value?.(message),
+        onStateChange: (state) => { wsStatus.value = state },
+        // 会话 = 连接：重连/新连接都是新会话 → 清空聊天区并提示
+        onSessionReset: () => sessionResetHandle.value?.(),
+      })
+      socket.value = agentSocket
+      agentSocket.connect()
+        .catch((cause) => console.warn('[agentSocket] 连接失败', cause))
+    },
+    { immediate: true },
+  )
+  onUnmounted(stopManifestWatch)
+
+  const runRender = async ({ tag, params, props: directProps }: { tag: string; params?: Record<string, unknown>; props?: Record<string, unknown> }) => {
+    const result = await navigate({
+      tag,
+      params: params ?? directProps,
+      props: directProps,
+      source: 'agent',
+      replace: true,
+    })
+    if (result && !result.ok) {
+      console.warn(`[render] 导航 ${tag} 失败：${result.detail || result.reason}`)
+      options.onError?.({ message: `render ${tag} 失败：${result.detail || result.reason}`, cause: result })
+    }
+  }
+  const runCallPageMethod = async ({ name, args, page }: { name: string; args?: unknown[]; page?: string }) =>
+    // 标 origin=agent：容器包裹层记账时会带上，便于区分「agent 调的」与「宿主/页面自己调的」
+    withActivityOrigin('agent', () => callPageMethod(name, args, page))
+
   // ---- 对话状态机 ----
   const {
     messages,
@@ -328,22 +384,35 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     _handleSessionReset,
   } = useAgentChat({
     socket: () => socket.value,
-    onRender: async ({ tag, params, props: directProps }) => {
-      const result = await navigate({
-        tag,
-        params: params ?? directProps,
-        props: directProps,
-        source: 'agent',
-        replace: true,
-      })
-      if (result && !result.ok) {
-        console.warn(`[render] 导航 ${tag} 失败：${result.detail || result.reason}`)
-        options.onError?.({ message: `render ${tag} 失败：${result.detail || result.reason}`, cause: result })
+    onToolCall: async (name, args) => {
+      if (mcp.value) {
+        return mcp.value.callToolRaw(name, args as Record<string, unknown>)
       }
+      if (name === 'render') {
+        const renderArgs = args as { tag: string; params?: Record<string, unknown>; props?: Record<string, unknown> }
+        void runRender(renderArgs)
+        return { ok: true, data: { status: 'done', target: renderArgs.tag } }
+      }
+      if (name === 'call_page_method') {
+        const methodArgs = args as { name: string; args?: unknown[]; page?: string }
+        const r = await runCallPageMethod(methodArgs)
+        if (!r.ok) return { ok: false, error: r.error }
+        return {
+          ok: true,
+          data: {
+            status: 'success',
+            target: methodArgs.name,
+            async: r.async,
+            ...(r.value !== undefined ? { value: r.value } : {}),
+          },
+        }
+      }
+      if (name === 'wait_for_observation') return { ok: true, data: { observations: [] } }
+      return { ok: false, error: `mcp ability 未就绪: ${name}` }
     },
-    onCallPageMethod: async ({ name, args, page }) =>
-      // 标 origin=agent：容器包裹层记账时会带上，便于区分「agent 调的」与「宿主/页面自己调的」
-      withActivityOrigin('agent', () => callPageMethod(name, args, page)),
+    getPageContext: () => mcp.value?.getCurrentPageSnapshot() ?? null,
+    onRender: runRender,
+    onCallPageMethod: runCallPageMethod,
   })
 
   chatHandle.value = _handleServerMessage
@@ -416,6 +485,7 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     pageExposedKeys: currentPageExposedKeys,
     navigationSource,
     runtime: hostRuntime,
+    mcp,
     activities,
     clearActivities,
     navigate,

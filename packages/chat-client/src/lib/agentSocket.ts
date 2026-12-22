@@ -10,10 +10,11 @@ import type {
   ChatUserRule,
   ClientMessage,
   ServerMessage,
+  SessionHelloMessage,
   ToolResultMessage,
 } from '@webassistant/protocol/websocket'
 import type { NavigationSource } from '@webassistant/protocol/session'
-import type { AgentMode } from '@webassistant/protocol'
+import type { AgentMode, CurrentPageSnapshot } from '@webassistant/protocol'
 
 export const DEFAULT_WS_BASE = '/ws'
 export const DEFAULT_WC_BASE = '/wc'
@@ -27,6 +28,7 @@ export const DEFAULT_WC_BASE = '/wc'
  * - `questionId`：回答某个提问（问题卡选项 / 直接打字）
  * - `attachments`：随本轮上传的文件内容（CSV / JSON / TXT 等）
  * - `userRules`：浏览器端启用的个人规则
+ * - `pageContext`：本轮附带的当前页面 MCP 动态快照（client-mcp 模式）
  */
 export interface ChatSendOptions {
   mode?: AgentMode
@@ -39,6 +41,7 @@ export interface ChatSendOptions {
   questionId?: string
   attachments?: ChatAttachment[]
   userRules?: ChatUserRule[]
+  pageContext?: CurrentPageSnapshot
 }
 
 export type AgentSocketState = 'connecting' | 'connected' | 'disconnected'
@@ -52,6 +55,8 @@ export interface AgentSocketOptions {
   wcBase?: string
   /** manifest 版本号（session.hello 需要，防止客户端/服务端版本漂移） */
   manifestVersion?: number
+  /** 每次握手发送 session.hello 前动态附加的 client-mcp 字段 */
+  getHelloExtra?: () => Partial<Pick<SessionHelloMessage, 'clientMcp' | 'manifestIndex'>>
   /** 是否自动重连（默认 true） */
   autoReconnect?: boolean
   /** 心跳间隔 ms（默认 30 000） */
@@ -124,6 +129,7 @@ export function createAgentSocket(options: AgentSocketOptions): AgentSocket {
     wsBase = DEFAULT_WS_BASE,
     wcBase = DEFAULT_WC_BASE,
     manifestVersion = 2,
+    getHelloExtra,
     autoReconnect = true,
     heartbeatMs = 30_000,
     onMessage,
@@ -204,8 +210,13 @@ export function createAgentSocket(options: AgentSocketOptions): AgentSocket {
 
     socket.onopen = () => {
       // 会话 = 连接：hello **不带** sessionId（服务端每次新建会话）
+      const extra = getHelloExtra?.() ?? {}
       const hello: Extract<ClientMessage, { t: 'session.hello' }> = {
-        t: 'session.hello', wcBase, manifestVersion,
+        t: 'session.hello',
+        wcBase,
+        manifestVersion,
+        ...(extra.clientMcp ? { clientMcp: true } : {}),
+        ...(extra.manifestIndex ? { manifestIndex: extra.manifestIndex } : {}),
       }
       sendRaw(hello)
     }
@@ -306,6 +317,7 @@ export function createAgentSocket(options: AgentSocketOptions): AgentSocket {
         ...(options?.questionId ? { questionId: options.questionId } : {}),
         ...(options?.attachments?.length ? { attachments: options.attachments } : {}),
         ...(options?.userRules?.length ? { userRules: options.userRules } : {}),
+        ...(options?.pageContext ? { pageContext: options.pageContext } : {}),
       })
     },
     sendCancel() { sendRaw({ t: 'chat.cancel' }) },

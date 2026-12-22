@@ -1,0 +1,50 @@
+{
+  "found": true,
+  "tag": "concept-studio",
+  "title": "Web-MCP 核心概念",
+  "path": "/concept",
+  "description": "Web-MCP 核心概念页，向用户讲解 Web-MCP 的定义、与传统后端 MCP 的差异、四层架构、升级路径和安全边界，并支持按专题聚焦展示。",
+  "exposes": [
+    {
+      "name": "focusTopic",
+      "signature": "(topic: \"all\" | \"what\" | \"layers\" | \"upgrade-paths\" | \"safety\") => { topic: \"all\" | \"what\" | \"layers\" | \"upgrade-paths\" | \"safety\"; label: string }",
+      "description": "聚焦展示某个概念专题（what / layers / upgrade-paths / safety / all），隐藏其余板块",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": [
+              "all",
+              "what",
+              "layers",
+              "upgrade-paths",
+              "safety"
+            ]
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      },
+      "paramNames": [
+        "topic"
+      ]
+    },
+    {
+      "name": "resetView",
+      "signature": "() => { restored: true }",
+      "description": "恢复展示全部概念板块",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "rules": [
+    {
+      "name": "concept-studio-rules",
+      "instructions": "按用户问题调用 `focusTopic('what' | 'layers' | 'upgrade-paths' | 'safety' | 'all')` 聚焦展示，用 2~3 句话精炼总结，不在聊天框堆砌长文。"
+    }
+  ]
+}

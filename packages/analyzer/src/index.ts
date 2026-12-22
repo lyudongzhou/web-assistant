@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import dotenv from 'dotenv'
 import { MANIFEST_FILE } from '@webassistant/protocol'
-import { analyze } from './analyze.js'
+import { analyze, writeManifestArtifacts } from './analyze.js'
 
 interface Args {
   config?: string
@@ -13,10 +13,11 @@ interface Args {
   tsconfig?: string
   envFile?: string
   noAi: boolean
+  inline: boolean
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { noAi: false }
+  const args: Args = { noAi: false, inline: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--config' || arg === '-c') args.config = argv[++i]
@@ -25,6 +26,7 @@ function parseArgs(argv: string[]): Args {
     else if (arg === '--tsconfig') args.tsconfig = argv[++i]
     else if (arg === '--env-file') args.envFile = argv[++i]
     else if (arg === '--no-ai') args.noAi = true
+    else if (arg === '--inline') args.inline = true
   }
   return args
 }
@@ -33,7 +35,7 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
   const configPath = path.resolve(process.cwd(), args.config ?? process.env.WC_PAGES ?? '')
   if (!args.config && !process.env.WC_PAGES) {
-    console.error('用法：analyzer --config <wc.pages.json> [--out <manifest.json>] [--tsconfig <tsconfig.json>] [--env-file <file>] [--ai-cache <file>] [--no-ai]')
+    console.error('用法：analyzer --config <wc.pages.json> [--out <manifest.json>] [--tsconfig <tsconfig.json>] [--env-file <file>] [--ai-cache <file>] [--no-ai] [--inline]')
     process.exit(1)
   }
   if (!fs.existsSync(configPath)) {
@@ -67,9 +69,12 @@ async function main(): Promise<void> {
     tsconfigPath: args.tsconfig ? path.resolve(process.cwd(), args.tsconfig) : undefined,
     aiCacheFile,
   })
-  fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  const written = writeManifestArtifacts(manifest, outPath, { inline: args.inline })
 
-  console.log(`✓ 生成 ${outPath}（manifest v${manifest.version}，${manifest.pages.length} 个页面，${manifest.rules?.length ?? 0} 条规则）`)
+  const modeLabel = args.inline
+    ? '单文件内联（--inline）'
+    : `按页切片（${written.chunkFiles.length} 个切片 → ${written.chunkDirPath}）`
+  console.log(`✓ 生成 ${outPath}（manifest v${manifest.version}，${manifest.pages.length} 个页面，${manifest.rules?.length ?? 0} 条规则，模式：${modeLabel}）`)
   console.log(`  AI 缓存：${aiCacheFile}`)
   console.log(
     `  AI 环境：${loadedEnvFiles.length ? loadedEnvFiles.join(', ') : '未找到宿主 .env，使用进程环境'}`,
@@ -86,7 +91,7 @@ async function main(): Promise<void> {
     )
   }
   for (const page of manifest.pages) {
-    console.log(`  - <${page.tag}> ${page.title ?? ''}（${page.path}）→ ${page.bundle}`)
+    console.log(`  - <${page.tag}> ${page.title ?? ''}（${page.path}）→ ${page.bundle ?? '(host)'}`)
     console.log(`      keywords: ${page.keywords?.join(', ') || '(无)'}`)
     console.log(
       `      props: ${page.props?.map((p) => p.name).join(', ') || '(无)'}` +

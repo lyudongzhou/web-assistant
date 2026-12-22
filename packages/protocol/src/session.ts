@@ -209,4 +209,10 @@ export interface AgentSession {
   stepTurn?: StepTurn
   /** 最近一次提问（含已回答的历史：`answeredAt` 非空表示已有答复） */
   pendingQuestion?: PendingQuestion
+  /** 客户端是否启用了浏览器内 mcp ability（工具经 RPC 下发浏览器执行） */
+  clientMcp?: boolean
+  /** 浏览器在 session.hello 中提供的精简能力索引（clientMcp 模式使用） */
+  manifestIndex?: import('./mcp.js').ManifestIndex
+  /** 浏览器在 chat.send 中附带的当前页动态快照（clientMcp 模式使用） */
+  currentPageSnapshot?: import('./mcp.js').CurrentPageSnapshot
 }

@@ -19,6 +19,7 @@ import { apiBus } from './apiBus.js'
 import { sanitizeData } from './sanitize.js'
 import { matchDataSource, summarizeData } from './dataSources.js'
 import type { KernelHandles, PageSurface, SurfaceRenderContext } from './surface.js'
+import { MANIFEST_VERSION, resolveTag, type RuntimeManifest } from '@webassistant/protocol'
 import type {
   CreateRuntimeOptions,
   NavigationResult,
@@ -106,6 +107,7 @@ export function createKernel(deps: KernelDeps): Runtime {
   })
 
   let manifest: NormalizedManifest | null = null
+  let rawManifest: RuntimeManifest | null = null
   let surface: PageSurface | null = null
   let status: RuntimeStatus = 'idle'
   let error: RuntimeErrorInfo | undefined
@@ -424,6 +426,29 @@ export function createKernel(deps: KernelDeps): Runtime {
       forHostSurface: wantsHostSurface,
       defaultFramework: surface.framework ?? undefined,
     })
+    const rawPages = raw.pages ?? []
+    rawManifest = {
+      version: MANIFEST_VERSION,
+      containers: Object.fromEntries(
+        manifest.containers.map((c) => [c.framework, { bundle: c.bundle ?? '', tagName: c.tagName }]),
+      ),
+      ...(raw.styles ? { styles: raw.styles } : {}),
+      ...(raw.chunkDir ? { chunkDir: raw.chunkDir } : {}),
+      ...(raw.shell ? { shell: raw.shell } : {}),
+      ...(raw.rules ? { rules: raw.rules } : {}),
+      pages: rawPages.map((page, index) => {
+        const route = manifest!.routes[index]
+        const tag = route?.tag ?? resolveTag(page)
+        const framework = route?.framework ?? page.framework ?? surface?.framework ?? ''
+        const path = route?.path ?? page.path ?? `/${tag}`
+        return {
+          ...page,
+          tag,
+          path,
+          framework,
+        }
+      }),
+    }
     nav.setRoutes(manifest.routes)
     await surface.attach(manifest, root ?? null)
     ready = true
@@ -496,6 +521,9 @@ export function createKernel(deps: KernelDeps): Runtime {
     get routes() {
       return nav.routes
     },
+    get manifest() {
+      return rawManifest
+    },
     getPageExposed(page) {
       return getPageExposedRuntime(page)
     },
@@ -539,6 +567,7 @@ export function createKernel(deps: KernelDeps): Runtime {
       // 渲染面自己收尾（container: 卸载容器 + 释放样式登记 + 清页级 scope）
       surface?.dispose()
       surface = null
+      rawManifest = null
       nav.dispose()
       servicesRef.dispose()
       bus.clear()

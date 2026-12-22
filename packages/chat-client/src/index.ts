@@ -37,6 +37,7 @@ export { PanelSection }
 // 不必为了 import apiBus 额外引入 @webassistant/wc-runtime-vue。
 // 与 wc-runtime-vue / wc-runtime-core 转出的是**同一个全局单例**（Symbol.for + globalThis）。
 export { apiBus, type ApiReport } from '@webassistant/wc-runtime-core'
+export { createBrowserMcp, type BrowserMcpAbility } from '@webassistant/mcp-browser'
 export { useWebAssistant } from './composables/useWebAssistant.js'
 export { useRuntimeHost } from './composables/useRuntimeHost.js'
 export { useAgentChat } from './composables/useAgentChat.js'

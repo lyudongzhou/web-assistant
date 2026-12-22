@@ -10,6 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  MANIFEST_CHUNK_DIR,
   MANIFEST_VERSION,
   containerBundlePath,
   containerTagName,
@@ -17,6 +18,7 @@ import {
   resolveTag,
   DEFAULT_FRAMEWORK,
   type ManifestPage,
+  type PageContextSlice,
   type RuntimeManifest,
   type WcPagesConfig,
 } from '@webassistant/protocol'
@@ -222,4 +224,131 @@ export async function analyze(options: AnalyzeOptions): Promise<RuntimeManifest>
   const rules = resolveRuleEntries(root, config.rules)
   if (rules.length) manifest.rules = rules
   return manifest
+}
+
+export interface SplitManifestResult {
+  /** 精简索引 manifest（含 chunkDir 声明，不含每页厚重的 exposes/rules/emits/dataSources） */
+  indexManifest: RuntimeManifest
+  /** 按 tag 索引的单页上下文切片（写入 <chunkDir>/<tag>.json） */
+  chunks: Record<string, PageContextSlice>
+}
+
+/**
+ * 将完整 RuntimeManifest 拆分为「精简索引 manifest + 按页 PageContextSlice 切片」。
+ * 浏览器首屏只加载轻量的 manifest.json，切页或 recall_page_context 时再按需拉取 <chunkDir>/<tag>.json。
+ */
+export function splitManifestIntoChunks(
+  manifest: RuntimeManifest,
+  chunkDir = MANIFEST_CHUNK_DIR,
+): SplitManifestResult {
+  const chunks: Record<string, PageContextSlice> = {}
+  const indexPages: ManifestPage[] = manifest.pages.map((page) => {
+    const activeRules = (page.rules ?? []).filter((r) => !r.disabled)
+    const exposes = (page.exposes ?? []).map((m) => ({
+      name: m.name,
+      ...(m.signature ? { signature: m.signature } : {}),
+      ...(m.description ? { description: m.description } : {}),
+      ...(m.inputSchema ? { inputSchema: m.inputSchema } : {}),
+      ...(m.paramNames?.length ? { paramNames: m.paramNames } : {}),
+    }))
+    const dataSources = (page.dataSources ?? []).map((ds) => ({
+      match: ds.match,
+      ...(ds.description ? { description: ds.description } : {}),
+      ...(ds.fields ? { fields: ds.fields } : {}),
+      ...(ds.primaryKey ? { primaryKey: ds.primaryKey } : {}),
+    }))
+    chunks[page.tag] = {
+      found: true,
+      tag: page.tag,
+      title: page.title || page.name,
+      path: page.path,
+      ...(page.description ? { description: page.description } : {}),
+      ...(exposes.length ? { exposes } : {}),
+      ...(activeRules.length
+        ? { rules: activeRules.map((r) => ({ name: r.name, instructions: r.instructions })) }
+        : {}),
+      ...(page.emits?.length ? { emits: page.emits } : {}),
+      ...(dataSources.length ? { dataSources } : {}),
+    }
+
+    const {
+      exposes: _exposes,
+      rules: _rules,
+      emits: _emits,
+      dataSources: _dataSources,
+      ...slim
+    } = page
+    return {
+      ...slim,
+      ...(exposes.length ? { exposeNames: exposes.map((m) => m.name) } : {}),
+      ...(activeRules.length ? { hasRules: true } : {}),
+      ...(dataSources.length ? { dataSourceCount: dataSources.length } : {}),
+    }
+  })
+
+  const indexManifest: RuntimeManifest = {
+    ...manifest,
+    chunkDir,
+    pages: indexPages,
+  }
+  return { indexManifest, chunks }
+}
+
+export interface WriteManifestArtifactsOptions {
+  /** 设为 true 时写出传统单文件全量 manifest.json（不切片）；缺省 false（默认切片） */
+  inline?: boolean
+  /** 切片子目录名（缺省 'pages'） */
+  chunkDir?: string
+}
+
+export interface WriteManifestArtifactsResult {
+  manifest: RuntimeManifest
+  chunkDirPath?: string
+  chunkFiles: string[]
+}
+
+/**
+ * 将分析结果落盘：
+ * - 默认（inline !== true）：写出精简 manifest.json（带 chunkDir）+ <outDir>/<chunkDir>/<tag>.json，
+ *   并清理已删除页面的过期切片文件。
+ * - inline === true：写出单文件全量 manifest.json（不含 chunkDir）。
+ */
+export function writeManifestArtifacts(
+  manifest: RuntimeManifest,
+  outPath: string,
+  options: WriteManifestArtifactsOptions = {},
+): WriteManifestArtifactsResult {
+  const outDir = path.dirname(outPath)
+  fs.mkdirSync(outDir, { recursive: true })
+
+  if (options.inline) {
+    fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`)
+    return { manifest, chunkFiles: [] }
+  }
+
+  const chunkDir = options.chunkDir || MANIFEST_CHUNK_DIR
+  const { indexManifest, chunks } = splitManifestIntoChunks(manifest, chunkDir)
+  fs.writeFileSync(outPath, `${JSON.stringify(indexManifest, null, 2)}\n`)
+
+  const chunkDirPath = path.join(outDir, chunkDir)
+  fs.mkdirSync(chunkDirPath, { recursive: true })
+
+  const expectedFiles = new Set<string>()
+  const chunkFiles: string[] = []
+  for (const [tag, slice] of Object.entries(chunks)) {
+    const fileName = `${tag}.json`
+    expectedFiles.add(fileName)
+    const filePath = path.join(chunkDirPath, fileName)
+    fs.writeFileSync(filePath, `${JSON.stringify(slice, null, 2)}\n`)
+    chunkFiles.push(filePath)
+  }
+
+  // 清理已下线页面的过期切片，避免目录里残留旧 json
+  for (const entry of fs.readdirSync(chunkDirPath)) {
+    if (entry.endsWith('.json') && !expectedFiles.has(entry)) {
+      fs.rmSync(path.join(chunkDirPath, entry), { force: true })
+    }
+  }
+
+  return { manifest: indexManifest, chunkDirPath, chunkFiles }
 }

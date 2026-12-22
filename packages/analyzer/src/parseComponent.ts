@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import { parse as parseSfc } from '@vue/compiler-sfc'
 import { parse as parseScript } from '@babel/parser'
 import type { ManifestEvent, ManifestMethod, ManifestParam, ManifestProp } from '@webassistant/protocol'
-import type { TypeResolver } from './typeResolver.js'
+import type { TypeResolver, SignatureSchemaInfo } from './typeResolver.js'
 
 export interface ParsedComponent {
   description: string
@@ -41,6 +41,8 @@ interface ExpandContext {
   typeText(node: AnyNode | undefined): string | undefined
   /** 节点函数签名 → 展开文本 */
   signatureText(node: AnyNode | undefined): string | undefined
+  /** 节点函数参数 → JSON Schema 与参数名顺序 */
+  signatureSchema(node: AnyNode | undefined): SignatureSchemaInfo | undefined
 }
 
 function createExpandContext(
@@ -48,7 +50,7 @@ function createExpandContext(
   filePath: string,
   blockOffset: number,
 ): ExpandContext {
-  const at = (node: AnyNode | undefined, serialize: (offset: number) => string | undefined) => {
+  const at = <T>(node: AnyNode | undefined, serialize: (offset: number) => T | undefined): T | undefined => {
     if (!resolver || !node || typeof node.start !== 'number') return undefined
     return serialize(blockOffset + node.start)
   }
@@ -58,6 +60,7 @@ function createExpandContext(
     blockOffset,
     typeText: (node) => at(node, (offset) => resolver!.serializeTypeAt(filePath, offset)),
     signatureText: (node) => at(node, (offset) => resolver!.serializeSignatureAt(filePath, offset)),
+    signatureSchema: (node) => at(node, (offset) => resolver!.extractSignatureSchemaAt(filePath, offset)),
   }
 }
 
@@ -280,29 +283,36 @@ function extractExpose(call: AnyNode, exposes: ManifestMethod[], localFns: Map<s
     // 值为标识符时（defineExpose({ refresh })），签名与 JSDoc 回到顶层声明处取
     const local = prop.value?.type === 'Identifier' ? localFns.get(String(prop.value.name)) : undefined
     const description = leadingComment(prop) || local?.description || ''
+    const schema = ctx.signatureSchema(prop.value) ?? extractFunctionSchema(prop.value, localFns)
     exposes.push({
       name: String(name),
       // 有 typeResolver 时直接用 checker 定函数签名（自定义类型会展开，import 来的函数也认）；
       // 否则回退到顶层函数表 / 内联箭头函数的语法级签名。
       signature: ctx.signatureText(prop.value) ?? serializeFunctionType(prop.value, localFns),
       description: description || undefined,
+      ...(schema?.inputSchema ? { inputSchema: schema.inputSchema } : {}),
+      ...(schema?.paramNames.length ? { paramNames: schema.paramNames } : {}),
     })
   }
 }
 
-/** 顶层函数登记：function foo(){} / const foo = () => {} → { signature, description } */
+/** 顶层函数登记：function foo(){} / const foo = () => {} → { signature, description, schema } */
 interface LocalFn {
   signature?: string
   description?: string
+  schema?: SignatureSchemaInfo
 }
 
 function collectLocalFunctions(body: AnyNode[]): Map<string, LocalFn> {
   const out = new Map<string, LocalFn>()
   const register = (name: AnyNode | undefined, init: AnyNode | undefined, commentNode?: AnyNode): void => {
     const signature = serializeFunctionType(init)
+    const schema = extractFunctionSchema(init)
     const commentSource = commentNode ?? init
     const description = commentSource ? leadingComment(commentSource) : ''
-    if (signature || description) out.set(String(name), { signature, description: description || undefined })
+    if (signature || description || schema) {
+      out.set(String(name), { signature, description: description || undefined, schema })
+    }
   }
   for (const statement of body) {
     if (statement.type === 'FunctionDeclaration' && statement.id?.name) {
@@ -320,6 +330,146 @@ function collectLocalFunctions(body: AnyNode[]): Map<string, LocalFn> {
     }
   }
   return out
+}
+
+/** 语法级回退：从函数 AST 提取 paramNames 与标准 JSON Schema（无 typeResolver 时使用） */
+function extractFunctionSchema(
+  node: AnyNode | undefined,
+  localFns?: Map<string, LocalFn>,
+): SignatureSchemaInfo | undefined {
+  if (!node) return undefined
+  if (node.type === 'Identifier') return localFns?.get(node.name)?.schema
+  if (
+    node.type !== 'FunctionExpression' &&
+    node.type !== 'ArrowFunctionExpression' &&
+    node.type !== 'FunctionDeclaration'
+  ) {
+    return undefined
+  }
+  const params = (node.params ?? []) as AnyNode[]
+  const paramNames: string[] = []
+  const properties: Record<string, unknown> = {}
+  const required: string[] = []
+
+  for (let i = 0; i < params.length; i += 1) {
+    const param = params[i]
+    let name = `arg${i}`
+    let optional = false
+    let typeNode: AnyNode | undefined
+
+    if (param.type === 'Identifier') {
+      name = String(param.name)
+      optional = Boolean(param.optional)
+      typeNode = param.typeAnnotation?.typeAnnotation
+    } else if (param.type === 'AssignmentPattern') {
+      optional = true
+      if (param.left?.type === 'Identifier') {
+        name = String(param.left.name)
+        typeNode = param.left.typeAnnotation?.typeAnnotation
+      } else {
+        typeNode = param.left?.typeAnnotation?.typeAnnotation
+      }
+    } else if (param.type === 'RestElement') {
+      optional = true
+      name = param.argument?.type === 'Identifier' ? String(param.argument.name) : `rest${i}`
+      typeNode = param.typeAnnotation?.typeAnnotation
+    } else {
+      optional = Boolean(param.optional)
+      typeNode = param.typeAnnotation?.typeAnnotation
+    }
+
+    paramNames.push(name)
+    properties[name] = astTypeToJsonSchema(typeNode)
+    if (!optional) required.push(name)
+  }
+
+  return {
+    paramNames,
+    inputSchema: {
+      type: 'object',
+      properties,
+      ...(required.length ? { required } : {}),
+    },
+  }
+}
+
+function astTypeToJsonSchema(node: AnyNode | undefined, depth = 0): Record<string, unknown> {
+  if (!node || depth > 4) return {}
+  switch (node.type) {
+    case 'TSStringKeyword':
+      return { type: 'string' }
+    case 'TSNumberKeyword':
+      return { type: 'number' }
+    case 'TSBooleanKeyword':
+      return { type: 'boolean' }
+    case 'TSNullKeyword':
+      return { type: 'null' }
+    case 'TSArrayType':
+      return { type: 'array', items: astTypeToJsonSchema(node.elementType, depth + 1) }
+    case 'TSLiteralType': {
+      const v = node.literal?.value
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+        return { enum: [v] }
+      }
+      return {}
+    }
+    case 'TSUnionType': {
+      const types = ((node.types ?? []) as AnyNode[]).filter(
+        (t) => t.type !== 'TSUndefinedKeyword',
+      )
+      if (!types.length) return {}
+      if (types.length === 1) return astTypeToJsonSchema(types[0], depth + 1)
+      const literals: Array<string | number | boolean> = []
+      let allLiterals = true
+      for (const item of types) {
+        if (item.type === 'TSLiteralType') {
+          const v = item.literal?.value
+          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+            literals.push(v)
+            continue
+          }
+        }
+        allLiterals = false
+        break
+      }
+      if (allLiterals && literals.length) {
+        const firstType = typeof literals[0]
+        const sameKind = literals.every((v) => typeof v === firstType)
+        return sameKind ? { type: firstType, enum: literals } : { enum: literals }
+      }
+      return { anyOf: types.map((item) => astTypeToJsonSchema(item, depth + 1)) }
+    }
+    case 'TSTypeLiteral': {
+      const properties: Record<string, unknown> = {}
+      const required: string[] = []
+      for (const member of (node.members ?? []) as AnyNode[]) {
+        if (member.type !== 'TSPropertySignature') continue
+        const key = member.key?.name ?? member.key?.value
+        if (!key) continue
+        properties[String(key)] = astTypeToJsonSchema(
+          member.typeAnnotation?.typeAnnotation,
+          depth + 1,
+        )
+        if (!member.optional) required.push(String(key))
+      }
+      return {
+        type: 'object',
+        properties,
+        ...(required.length ? { required } : {}),
+      }
+    }
+    case 'TSTypeReference': {
+      const refName = String(node.typeName?.name ?? node.typeName?.right?.name ?? '')
+      const typeArgs = (node.typeParameters?.params ?? node.typeArguments?.params) as AnyNode[] | undefined
+      if (refName === 'Array' && typeArgs?.[0]) {
+        return { type: 'array', items: astTypeToJsonSchema(typeArgs[0], depth + 1) }
+      }
+      if (refName === 'Record') return { type: 'object' }
+      return {}
+    }
+    default:
+      return {}
+  }
 }
 
 /** 序列化函数签名：`(p: Foo, q?: Bar) => number` 形式，仅给 agent 看个大概 */

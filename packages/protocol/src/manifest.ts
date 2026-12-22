@@ -3,6 +3,8 @@
 
 export const MANIFEST_VERSION = 2 as const
 export const MANIFEST_FILE = 'manifest.json'
+/** 默认按页切片目录名（相对 manifest.json 所在目录，产物为 <chunkDir>/<tag>.json） */
+export const MANIFEST_CHUNK_DIR = 'pages'
 
 export interface ManifestParam {
   name: string
@@ -82,6 +84,12 @@ export interface ManifestPage {
    * analyzer 静态解析事件名；payloadType MVP 可省略。
    */
   emits?: ManifestEvent[]
+  /** 切片模式下保留的可调用方法名索引（详细签名与 inputSchema 位于 <chunkDir>/<tag>.json） */
+  exposeNames?: string[]
+  /** 切片模式下标记该页是否含专属业务规则（完整正文位于 <chunkDir>/<tag>.json） */
+  hasRules?: boolean
+  /** 切片模式下记录该页声明的数据源数量 */
+  dataSourceCount?: number
   meta?: Record<string, unknown>
 }
 
@@ -94,6 +102,10 @@ export interface ManifestMethod {
   /** 形如 `(args: { status: 'paid' | 'all' }) => void` 的简要签名描述（analyzer 推断） */
   signature?: string
   description?: string
+  /** 结构化参数 JSON Schema（供浏览器内 MCP 工具投影 / WebMCP 使用，可选） */
+  inputSchema?: Record<string, unknown>
+  /** 原始形参名顺序（将 MCP 具名参数还原为位置参数，可选） */
+  paramNames?: string[]
 }
 
 /** 页面 emit 事件的元数据（agent 通知面参考）。 */
@@ -141,6 +153,12 @@ export interface RuntimeManifest {
   version: typeof MANIFEST_VERSION
   containers: Record<string, ManifestContainer>
   styles?: { shared?: string[] }
+  /**
+   * 按页切片目录（相对 manifest.json 所在目录，默认 `'pages'`）。
+   * 存在时表示 pages[] 为精简索引，单页详细方法/规则/数据源位于 `<chunkDir>/<tag>.json`；
+   * 缺省时表示传统单文件全量内联 manifest（向后兼容）。
+   */
+  chunkDir?: string
   /** 全局 Shell Ambient MCP 能力清单（可选） */
   shell?: ManifestShell
   /** 项目级 agent 规则（可选；随 manifest 下发，agent-server 注入 system prompt） */
@@ -153,6 +171,9 @@ export interface RuntimeManifestInput {
   version?: number
   containers?: Record<string, { bundle?: string; tagName?: string }>
   styles?: { shared?: string[] }
+  chunkDir?: string
+  shell?: ManifestShell
+  rules?: ManifestRule[]
   pages?: Array<{
     tag?: string
     name: string
@@ -167,7 +188,13 @@ export interface RuntimeManifestInput {
     description?: string
     keywords?: string[]
     exampleQueries?: string[]
+    rules?: ManifestRule[]
     dataSources?: ManifestDataSource[]
+    exposes?: ManifestMethod[]
+    emits?: ManifestEvent[]
+    exposeNames?: string[]
+    hasRules?: boolean
+    dataSourceCount?: number
     meta?: Record<string, unknown>
   }>
 }

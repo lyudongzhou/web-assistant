@@ -1,0 +1,96 @@
+{
+  "found": true,
+  "tag": "store-overview",
+  "title": "经营总览（展示扁平化）",
+  "path": "/overview",
+  "description": "展示店铺经营总览，包含核心成交指标、近7日趋势、差评预警、库存告急清单、渠道流量和店铺动态，并支持按需聚焦模块、裁剪商品列、打开改价补货与客诉补偿浮层。",
+  "exposes": [
+    {
+      "name": "focusModules",
+      "signature": "(modules: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]) => { focused: \"kpi\" | \"trend\" | \"reviews\" | \"stock\" | \"channels\" | \"activities\"[]; hiddenCount: number }",
+      "description": "只聚焦展示指定的经营板块（kpi / trend / reviews / stock / channels / activities），隐藏其余无关模块",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "kpi",
+                "trend",
+                "reviews",
+                "stock",
+                "channels",
+                "activities"
+              ]
+            }
+          }
+        },
+        "required": [
+          "modules"
+        ]
+      },
+      "paramNames": [
+        "modules"
+      ]
+    },
+    {
+      "name": "focusLowStock",
+      "signature": "(options?: { columns?: \"stock\" | \"name\" | \"sku\" | \"category\" | \"price\" | \"sales7d\" | \"status\"[] }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; image?: string | undefined; }[] }",
+      "description": "聚焦库存告急商品，并可裁剪表格列（name / sku / category / price / stock / sales7d / status）",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "stock",
+                    "name",
+                    "sku",
+                    "category",
+                    "price",
+                    "sales7d",
+                    "status"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "paramNames": [
+        "options"
+      ]
+    },
+    {
+      "name": "resetView",
+      "signature": "() => { restored: boolean }",
+      "description": "恢复完整 6 大经营板块与全部列",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "refresh",
+      "signature": "() => { lowStockCount: number; reviewAlertsCount: number }",
+      "description": "刷新并上报当前经营总览数据",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "rules": [
+    {
+      "name": "store-overview-rules",
+      "instructions": "包含 6 个模块：`kpi`、`trend`、`reviews`（差评预警）、`stock`（库存告急）、`channels`、`activities`。\n- 去噪聚焦调 `focusModules([...])`；库存表精简列调 `focusLowStock({ columns })`（可选列：`name`/`sku`/`category`/`price`/`stock`/`sales7d`/`status`）；恢复全部调 `resetView()`。"
+    }
+  ]
+}

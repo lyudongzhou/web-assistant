@@ -19,7 +19,12 @@ test('analyze：events(名字数组) + emits(富信息) + exposes 双写进 mani
   // emits / exposes 是给 agent 的富信息
   assert.deepEqual(page.emits, [{ name: 'search' }])
   assert.deepEqual(page.exposes, [
-    { name: 'refresh', signature: '() => number', description: '刷新列表，返回条数' },
+    {
+      name: 'refresh',
+      signature: '() => number',
+      description: '刷新列表，返回条数',
+      inputSchema: { type: 'object', properties: {} },
+    },
   ])
 
   // 无 define* 的页面：字段省略而不是空数组（避免 manifest 噪音）

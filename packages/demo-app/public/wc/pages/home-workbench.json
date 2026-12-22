@@ -1,0 +1,7 @@
+{
+  "found": true,
+  "tag": "home-workbench",
+  "title": "意图首页",
+  "path": "/",
+  "description": "首页提供 AI 意图输入框、粒子流光背景和主题卡片，用户可在此输入意图并快捷直达常用功能。"
+}

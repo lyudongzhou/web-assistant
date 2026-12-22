@@ -100,6 +100,60 @@ export function isOriginAllowed(origin: string | undefined, allowedOrigins: stri
   return allowedOrigins.includes(normalized)
 }
 
+const MAX_MANIFEST_INDEX_PAGES = 200
+const MAX_MANIFEST_INDEX_BYTES = 256 * 1024
+
+/** 校验浏览器握手上传的精简 ManifestIndex（防止伪造超大索引耗尽内存 / Prompt Token） */
+export function validateManifestIndex(index: unknown): GuardDecision {
+  if (!index || typeof index !== 'object' || Array.isArray(index)) {
+    return { ok: false, code: 'INVALID_MANIFEST_INDEX', message: 'manifestIndex 必须是对象。' }
+  }
+  const candidate = index as { version?: unknown; pages?: unknown }
+  if (candidate.version !== 2) {
+    return {
+      ok: false,
+      code: 'INVALID_MANIFEST_INDEX',
+      message: `不支持的 manifestIndex 版本：${String(candidate.version)}`,
+    }
+  }
+  if (!Array.isArray(candidate.pages)) {
+    return { ok: false, code: 'INVALID_MANIFEST_INDEX', message: 'manifestIndex.pages 必须是数组。' }
+  }
+  if (candidate.pages.length > MAX_MANIFEST_INDEX_PAGES) {
+    return {
+      ok: false,
+      code: 'MANIFEST_INDEX_TOO_MANY_PAGES',
+      message: `manifestIndex.pages 超出上限（最多 ${MAX_MANIFEST_INDEX_PAGES} 页）。`,
+    }
+  }
+  for (const page of candidate.pages) {
+    if (!page || typeof page !== 'object' || typeof (page as { tag?: unknown }).tag !== 'string' || !(page as { tag: string }).tag) {
+      return { ok: false, code: 'INVALID_MANIFEST_INDEX', message: 'manifestIndex.pages[] 缺少有效 tag。' }
+    }
+    if (typeof (page as { name?: unknown }).name !== 'string') {
+      return {
+        ok: false,
+        code: 'INVALID_MANIFEST_INDEX',
+        message: `manifestIndex.pages[${(page as { tag: string }).tag}] 缺少有效 name。`,
+      }
+    }
+  }
+  let serializedBytes = 0
+  try {
+    serializedBytes = Buffer.byteLength(JSON.stringify(index), 'utf8')
+  } catch {
+    return { ok: false, code: 'INVALID_MANIFEST_INDEX', message: 'manifestIndex 无法序列化为 JSON。' }
+  }
+  if (serializedBytes > MAX_MANIFEST_INDEX_BYTES) {
+    return {
+      ok: false,
+      code: 'MANIFEST_INDEX_TOO_LARGE',
+      message: `manifestIndex 体积超出上限（${serializedBytes}B > ${MAX_MANIFEST_INDEX_BYTES}B）。`,
+    }
+  }
+  return { ok: true }
+}
+
 /**
  * 内存防刷守卫（单实例足够；多副本部署时可在 Nginx/Caddy 层再叠加限流）。
  *
@@ -116,6 +170,10 @@ export class AbuseGuard {
     readonly config: GuardConfig = readGuardConfig(),
     private readonly now: () => number = () => Date.now(),
   ) {}
+
+  validateManifestIndex(index: unknown): GuardDecision {
+    return validateManifestIndex(index)
+  }
 
   /** 尝试登记一条新 WS 连接；超限时拒绝且不增加计数 */
   acquireConnection(ip: string): GuardDecision {

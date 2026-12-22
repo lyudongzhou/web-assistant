@@ -59,20 +59,31 @@ test('parseComponent + vue-tsc 内核：类型写法 props / emits 载荷 / expo
     { name: 'close', payloadType: VO_SHAPE, description: '' },
     { name: 'filter', payloadType: FILTER_PATCH_SHAPE, description: '' },
   ])
-  assert.deepEqual(parsed.exposes[0], {
-    name: 'save',
-    signature: `(data: ${REQUEST_SHAPE}, dryRun?: boolean) => Promise<${VO_SHAPE}>`,
-    description: '保存数据源',
+  assert.equal(parsed.exposes[0].name, 'save')
+  assert.equal(
+    parsed.exposes[0].signature,
+    `(data: ${REQUEST_SHAPE}, dryRun?: boolean) => Promise<${VO_SHAPE}>`,
+  )
+  assert.equal(parsed.exposes[0].description, '保存数据源')
+  assert.deepEqual(parsed.exposes[0].paramNames, ['data', 'dryRun'])
+  assert.deepEqual(parsed.exposes[0].inputSchema?.required, ['data'])
+  assert.deepEqual(parsed.exposes[0].inputSchema?.properties?.data?.properties?.status, {
+    type: 'string',
+    enum: ['active', 'disabled'],
   })
   // Partial<T> 这类外部泛型包装的项目内类型：按对象展开（字段变可选），不再退化成 `Partial<DatasourceFilter>`
-  assert.deepEqual(parsed.exposes[1], {
-    name: 'setFilter',
-    signature: `(patch: ${FILTER_PATCH_SHAPE}) => Promise<${FILTER_SHAPE}>`,
-    description: '设置过滤条件（增量合并），返回生效后的条件',
-  })
+  assert.equal(parsed.exposes[1].name, 'setFilter')
+  assert.equal(
+    parsed.exposes[1].signature,
+    `(patch: ${FILTER_PATCH_SHAPE}) => Promise<${FILTER_SHAPE}>`,
+  )
+  assert.equal(parsed.exposes[1].description, '设置过滤条件（增量合并），返回生效后的条件')
+  assert.deepEqual(parsed.exposes[1].paramNames, ['patch'])
+  assert.equal(parsed.exposes[1].inputSchema?.properties?.patch?.type, 'object')
   // 内联箭头函数：形参名 + 类型都来自 checker
   assert.equal(parsed.exposes[2].name, 'count')
   assert.equal(parsed.exposes[2].signature, '(id: number) => number')
+  assert.deepEqual(parsed.exposes[2].paramNames, ['id'])
 })
 
 test('parseComponent 不带 resolver：降级为语法级输出（名字串），不破坏老宿主', () => {

@@ -1,0 +1,54 @@
+{
+  "found": true,
+  "tag": "usage-docs",
+  "title": "WebAssistant 用法指南",
+  "path": "/docs",
+  "description": "WebAssistant 用法指南页面，介绍 Web-MCP 的安装、老项目改造、新项目规范、Manifest、分析工具、部署与排查，并支持按章节聚焦查看。",
+  "exposes": [
+    {
+      "name": "focusSection",
+      "signature": "(section: \"all\" | \"packages\" | \"legacy\" | \"new-spec\" | \"manifest\" | \"analyzer\" | \"deploy\" | \"troubleshoot\" | \"customize\") => { section: \"all\" | \"packages\" | \"legacy\" | \"new-spec\" | \"manifest\" | \"analyzer\" | \"deploy\" | \"troubleshoot\" | \"customize\"; title: string }",
+      "description": "聚焦展示某个用法章节（packages / legacy / new-spec / manifest / analyzer / deploy / troubleshoot / customize / all）",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "all",
+              "packages",
+              "legacy",
+              "new-spec",
+              "manifest",
+              "analyzer",
+              "deploy",
+              "troubleshoot",
+              "customize"
+            ]
+          }
+        },
+        "required": [
+          "section"
+        ]
+      },
+      "paramNames": [
+        "section"
+      ]
+    },
+    {
+      "name": "resetView",
+      "signature": "() => { restored: true }",
+      "description": "恢复展示全部 8 个用法章节",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "rules": [
+    {
+      "name": "usage-docs-rules",
+      "instructions": "按用户问题调用 `focusSection('packages' | 'legacy' | 'new-spec' | 'manifest' | 'analyzer' | 'deploy' | 'troubleshoot' | 'customize' | 'all')` 把对应章节推到眼前；问换肤/改 Dock/改浮层/无头扩展时聚焦 `customize`。"
+    }
+  ]
+}

@@ -19,11 +19,21 @@ test('defineExpose：标识符引用回查顶层函数的签名与 JSDoc', () =>
     name: 'refresh',
     signature: '() => Promise<number>',
     description: '重新拉取当前筛选条件下的数据，返回条数',
+    inputSchema: { type: 'object', properties: {} },
   })
   assert.deepEqual(parsed.exposes[1], {
     name: 'setStatus',
     signature: '(next: "paid" | "all", keepPage?) => boolean',
     description: '切换筛选状态',
+    paramNames: ['next', 'keepPage'],
+    inputSchema: {
+      type: 'object',
+      properties: {
+        next: { type: 'string', enum: ['paid', 'all'] },
+        keepPage: {},
+      },
+      required: ['next'],
+    },
   })
   // 引用了未登记的标识符（重导出别名）：只给名字，不编造 signature
   assert.equal(parsed.exposes[2].signature, undefined)
@@ -35,7 +45,14 @@ test('defineExpose：标识符引用回查顶层函数的签名与 JSDoc', () =>
 
 test('defineExpose：内联箭头函数直接取形参签名', () => {
   const parsed = parseComponent(fixture('EmitsArrayPage.vue'))
-  assert.deepEqual(parsed.exposes, [{ name: 'search', signature: '()', description: undefined }])
+  assert.deepEqual(parsed.exposes, [
+    {
+      name: 'search',
+      signature: '()',
+      description: undefined,
+      inputSchema: { type: 'object', properties: {} },
+    },
+  ])
 })
 
 test('defineEmits：数组写法取名字；泛型写法取 payloadType 与调用签名', () => {

@@ -26,6 +26,13 @@ export interface TypeResolverOptions {
   maxDepth?: number
 }
 
+export interface SignatureSchemaInfo {
+  /** 原始形参名顺序（用于将 MCP 具名参数还原为位置参数） */
+  paramNames: string[]
+  /** 对应的标准 JSON Schema（顶层为 type: 'object'） */
+  inputSchema: Record<string, unknown>
+}
+
 export interface TypeResolver {
   /** vue-tsc 建出来的 program（.vue 已在其中，作为虚拟 TS） */
   program: ts.Program
@@ -50,6 +57,11 @@ export interface TypeResolver {
    * 节点不是函数类型时返回 undefined。
    */
   serializeSignatureAt(filePath: string, offset: number): string | undefined
+  /**
+   * 取原始文件 offset 处节点的函数参数名顺序与标准 JSON Schema（供 MCP / WebMCP 使用）。
+   * 节点不是函数类型时返回 undefined。
+   */
+  extractSignatureSchemaAt(filePath: string, offset: number): SignatureSchemaInfo | undefined
 }
 
 /* -------------------------------------------------------------------------- */
@@ -171,6 +183,13 @@ export function createTypeResolver(options: TypeResolverOptions): TypeResolver {
       const signature = found.type.getCallSignatures()[0]
       if (!signature) return undefined
       return serializeSignature(checker, signature, found.node, 0, new Set(), maxDepth)
+    },
+    extractSignatureSchemaAt(filePath, offset) {
+      const found = locate(filePath, offset)
+      if (!found) return undefined
+      const signature = found.type.getCallSignatures()[0]
+      if (!signature) return undefined
+      return extractSignatureSchema(checker, signature, found.node, maxDepth)
     },
   }
 }
@@ -497,4 +516,156 @@ function intrinsicName(type: ts.Type, fallback: string): string {
 
 function propertyName(name: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : JSON.stringify(name)
+}
+
+/* -------------------------------------------------------------------------- */
+/* 函数签名 → 标准 JSON Schema（供 MCP / WebMCP 工具参数使用）                  */
+/* -------------------------------------------------------------------------- */
+
+function extractSignatureSchema(
+  checker: ts.TypeChecker,
+  signature: ts.Signature,
+  node: ts.Node,
+  maxDepth: number,
+): SignatureSchemaInfo {
+  const paramNames: string[] = []
+  const properties: Record<string, unknown> = {}
+  const required: string[] = []
+
+  for (const param of signature.getParameters()) {
+    const name = param.getName()
+    const decl = param.valueDeclaration as ts.ParameterDeclaration | undefined
+    const optional = Boolean(
+      (param.flags & ts.SymbolFlags.Optional) ||
+        decl?.questionToken ||
+        decl?.initializer ||
+        decl?.dotDotDotToken,
+    )
+    const rawType = checker.getTypeOfSymbolAtLocation(param, node)
+    const effectiveType = optional ? checker.getNonNullableType(rawType) : rawType
+    paramNames.push(name)
+    properties[name] = tsTypeToJsonSchema(checker, effectiveType, node, 0, new Set(), maxDepth)
+    if (!optional) required.push(name)
+  }
+
+  return {
+    paramNames,
+    inputSchema: {
+      type: 'object',
+      properties,
+      ...(required.length ? { required } : {}),
+    },
+  }
+}
+
+function tsTypeToJsonSchema(
+  checker: ts.TypeChecker,
+  type: ts.Type,
+  node: ts.Node,
+  depth: number,
+  seen: Set<ts.Type>,
+  maxDepth: number,
+): Record<string, unknown> {
+  if (depth > maxDepth || seen.has(type)) return {}
+
+  if (type.isUnion()) {
+    if (type.flags & ts.TypeFlags.Boolean) return { type: 'boolean' }
+    const members = type.types.filter((t) => !(t.flags & ts.TypeFlags.Undefined))
+    if (!members.length) return {}
+    if (members.length === 1) {
+      return tsTypeToJsonSchema(checker, members[0], node, depth, seen, maxDepth)
+    }
+    const literals: Array<string | number | boolean> = []
+    let allLiterals = true
+    for (const item of members) {
+      if (item.isStringLiteral()) {
+        literals.push(item.value)
+      } else if (item.isNumberLiteral()) {
+        literals.push(item.value)
+      } else if (item.flags & ts.TypeFlags.BooleanLiteral) {
+        literals.push(intrinsicName(item, 'false') === 'true')
+      } else {
+        allLiterals = false
+        break
+      }
+    }
+    if (allLiterals && literals.length) {
+      const firstType = typeof literals[0]
+      const sameKind = literals.every((v) => typeof v === firstType)
+      return sameKind ? { type: firstType, enum: literals } : { enum: literals }
+    }
+    return {
+      anyOf: members.map((item) => tsTypeToJsonSchema(checker, item, node, depth + 1, seen, maxDepth)),
+    }
+  }
+
+  if (type.flags & ts.TypeFlags.BooleanLiteral) {
+    return { type: 'boolean', enum: [intrinsicName(type, 'false') === 'true'] }
+  }
+  if (type.isStringLiteral()) return { type: 'string', enum: [type.value] }
+  if (type.isNumberLiteral()) return { type: 'number', enum: [type.value] }
+
+  if (type.flags & ts.TypeFlags.String) return { type: 'string' }
+  if (type.flags & ts.TypeFlags.Number) return { type: 'number' }
+  if (type.flags & ts.TypeFlags.Boolean) return { type: 'boolean' }
+  if (type.flags & ts.TypeFlags.Null) return { type: 'null' }
+  if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void | ts.TypeFlags.Undefined)) {
+    return {}
+  }
+
+  if (checker.isArrayType(type)) {
+    const [element] = checker.getTypeArguments(type as ts.TypeReference)
+    return {
+      type: 'array',
+      items: element ? tsTypeToJsonSchema(checker, element, node, depth + 1, seen, maxDepth) : {},
+    }
+  }
+
+  if (checker.isTupleType(type)) {
+    const elements = checker.getTypeArguments(type as ts.TypeReference)
+    return {
+      type: 'array',
+      prefixItems: elements.map((item) =>
+        tsTypeToJsonSchema(checker, item, node, depth + 1, seen, maxDepth),
+      ),
+    }
+  }
+
+  if (isProjectType(type) || isMappedWithProjectArgument(type)) {
+    const properties = checker.getPropertiesOfType(type)
+    if (properties.length) {
+      seen.add(type)
+      try {
+        const schemaProps: Record<string, unknown> = {}
+        const required: string[] = []
+        for (const prop of properties) {
+          const optional = Boolean(prop.flags & ts.SymbolFlags.Optional)
+          const rawPropType = checker.getTypeOfSymbolAtLocation(prop, node)
+          const propType = optional ? checker.getNonNullableType(rawPropType) : rawPropType
+          schemaProps[prop.getName()] = tsTypeToJsonSchema(
+            checker,
+            propType,
+            node,
+            depth + 1,
+            seen,
+            maxDepth,
+          )
+          if (!optional) required.push(prop.getName())
+        }
+        return {
+          type: 'object',
+          properties: schemaProps,
+          ...(required.length ? { required } : {}),
+        }
+      } finally {
+        seen.delete(type)
+      }
+    }
+  }
+
+  if (type.flags & ts.TypeFlags.Object) {
+    return { type: 'object' }
+  }
+
+  return {}
 }

@@ -1,0 +1,80 @@
+{
+  "found": true,
+  "tag": "store-orders",
+  "title": "订单与售后管理",
+  "path": "/orders",
+  "description": "查看客户订单、会员等级与物流异常，并打开售后补偿弹窗处理退款或补发方案。",
+  "exposes": [
+    {
+      "name": "filterOrders",
+      "signature": "(options?: { keyword?: string; onlyAbnormal?: boolean }) => { count: number; orders: { id: string; customerName: string; vipLevel: \"黑金 VIP\" | \"黄金会员\" | \"普通会员\"; productName: string; amount: number; logisticsStatus: \"卡滞 72h\" | \"卡滞 52h\" | \"申请退款\" | \"派送中\" | \"已签收\"; city: string; createdAt: string; }[] }",
+      "description": "按客户姓名/订单号/是否仅看异常筛选订单列表",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "onlyAbnormal": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "paramNames": [
+        "options"
+      ]
+    },
+    {
+      "name": "openRefundDialog",
+      "signature": "(preset?: { customerName?: string; orderId?: string; vipLevel?: string; solution?: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount?: number; note?: string }) => { ui: string; open: boolean; form: { customerName: string; orderId: string; vipLevel: string; solution: \"加急补发 + 优惠券\" | \"仅退款不退货\" | \"退货退款 + 运费险\"; couponAmount: number; note: string } }",
+      "description": "打开页面原生的「售后补偿」el-dialog 并预填（温和升级模式首选，不代点提交）",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "object",
+            "properties": {
+              "customerName": {
+                "type": "string"
+              },
+              "orderId": {
+                "type": "string"
+              },
+              "vipLevel": {
+                "type": "string"
+              },
+              "solution": {
+                "type": "string",
+                "enum": [
+                  "加急补发 + 优惠券",
+                  "仅退款不退货",
+                  "退货退款 + 运费险"
+                ]
+              },
+              "couponAmount": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "paramNames": [
+        "preset"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "store-orders-rules",
+      "instructions": "物流卡滞超 48h 赔付标准：黑金 VIP ¥100 券、黄金会员 ¥50、普通会员 ¥20。\n`gentle` 模式调 `openRefundDialog(...)`；`disruptive` 模式调 `openOverlay({ kind: 'refund-care', preset })`，预填后提醒人工确认发出。"
+    }
+  ]
+}

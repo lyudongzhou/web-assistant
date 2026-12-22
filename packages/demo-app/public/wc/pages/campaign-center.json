@@ -1,0 +1,71 @@
+{
+  "found": true,
+  "tag": "campaign-center",
+  "title": "营销活动配置（配置扁平化）",
+  "path": "/campaigns",
+  "description": "营销活动配置页面，以表格展示活动列表，支持新建大促活动抽屉并预填参数，发布需人工确认。",
+  "exposes": [
+    {
+      "name": "openCreateDrawer",
+      "signature": "(preset?: { name?: string; category?: string; threshold?: number; discount?: number; perUserLimit?: number; budget?: number; stackableWithVip?: boolean; notifyChannel?: \"短信\" | \"站内信\" | \"微信服务通知\" }) => { ui: string; open: boolean; form: { name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"\" | \"短信\" | \"站内信\" | \"微信服务通知\" } }",
+      "description": "打开页面原生的「新建大促活动」抽屉并预填全部参数（不代点发布）",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "category": {
+                "type": "string"
+              },
+              "threshold": {
+                "type": "number"
+              },
+              "discount": {
+                "type": "number"
+              },
+              "perUserLimit": {
+                "type": "number"
+              },
+              "budget": {
+                "type": "number"
+              },
+              "stackableWithVip": {
+                "type": "boolean"
+              },
+              "notifyChannel": {
+                "type": "string",
+                "enum": [
+                  "短信",
+                  "站内信",
+                  "微信服务通知"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "paramNames": [
+        "preset"
+      ]
+    },
+    {
+      "name": "getSummary",
+      "signature": "() => { campaignsCount: number; campaigns: { id: string; name: string; category: string; threshold: number; discount: number; perUserLimit: number; budget: number; stackableWithVip: boolean; notifyChannel: \"短信\" | \"站内信\" | \"微信服务通知\"; status: \"进行中\" | \"待开始\"; }[] }",
+      "description": "获取当前活动数量及活动概要列表。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "rules": [
+    {
+      "name": "campaign-center-rules",
+      "instructions": "新建满减/大促活动若未说明通知渠道，先 `ask_user(['短信', '站内信', '微信服务通知'])`，不要猜测。\n拿到渠道后：`gentle` 模式调 `openCreateDrawer(...)`；`disruptive` 模式用 `openOverlay({ kind: 'campaign-create', preset })`。"
+    }
+  ]
+}

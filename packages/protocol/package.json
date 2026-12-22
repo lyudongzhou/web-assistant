@@ -46,6 +46,11 @@
       "types": "./dist/websocket.d.ts",
       "import": "./dist/websocket.js",
       "default": "./dist/websocket.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js",
+      "default": "./dist/mcp.js"
     }
   },
   "files": [

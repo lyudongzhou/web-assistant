@@ -1,0 +1,72 @@
+{
+  "found": true,
+  "tag": "product-list",
+  "title": "商品与库存管理",
+  "path": "/products",
+  "description": "商品与库存管理页面，用于查看商品售价、库存与销量，并支持筛选商品及打开改价补货弹窗。",
+  "exposes": [
+    {
+      "name": "filterProducts",
+      "signature": "(options?: { keyword?: string; onlyLowStock?: boolean }) => { count: number; products: { id: string; sku: string; name: string; category: \"音频耳机\" | \"键鼠外设\" | \"移动电源\" | \"显示设备\"; price: number; stock: number; sales7d: number; status: \"库存告急\" | \"正常在售\"; discountTag?: string | undefined; image?: string | undefined; }[] }",
+      "description": "按关键词或是否仅看库存告急筛选商品列表",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "object",
+            "properties": {
+              "keyword": {
+                "type": "string"
+              },
+              "onlyLowStock": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "paramNames": [
+        "options"
+      ]
+    },
+    {
+      "name": "openEditDialog",
+      "signature": "(preset?: { productName?: string; sku?: string; price?: number; stock?: number; discountTag?: string }) => { ui: string; open: boolean; form: { sku: string; productName: string; price: number; stock: number; discountTag: string } }",
+      "description": "打开页面原生的「改价补货」el-dialog 并预填参数（温和升级模式首选，不代点保存）",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "object",
+            "properties": {
+              "productName": {
+                "type": "string"
+              },
+              "sku": {
+                "type": "string"
+              },
+              "price": {
+                "type": "number"
+              },
+              "stock": {
+                "type": "number"
+              },
+              "discountTag": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "paramNames": [
+        "preset"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "name": "product-list-rules",
+      "instructions": "商品改价补货：`gentle` 模式调 `openEditDialog({ productName, price, stock, discountTag })`；`disruptive` 模式调 `openOverlay({ kind: 'sku-adjust', preset })`。"
+    }
+  ]
+}

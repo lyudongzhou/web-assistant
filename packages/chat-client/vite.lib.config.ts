@@ -18,6 +18,7 @@ export default defineConfig({
     rollupOptions: {
       external: [
         'vue',
+        /^@webassistant\/mcp-browser(\/.*)?$/,
         /^@webassistant\/protocol(\/.*)?$/,
         /^@webassistant\/wc-runtime-core(\/.*)?$/,
         /^@webassistant\/wc-runtime-vue(\/.*)?$/,

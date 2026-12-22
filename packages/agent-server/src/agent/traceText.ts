@@ -6,7 +6,9 @@
 // 独立成模块便于单测（不拉起 Nest / SDK），与 turnProjection.ts 同款。
 import type {
   CallPageMethodToolArgs,
+  RecallPageContextToolArgs,
   RenderToolArgs,
+  SearchPagesToolArgs,
   WaitForObservationToolArgs,
 } from '@webassistant/protocol/websocket'
 
@@ -43,6 +45,14 @@ export function describeToolStep(tool: string, args?: unknown): ToolStepDescript
   if (tool === 'wait_for_observation') {
     const page = str((args as WaitForObservationToolArgs | undefined)?.page)
     return page ? { text: `正在等待页面数据 <${page}>`, target: page } : { text: '正在等待页面数据' }
+  }
+  if (tool === 'recall_page_context') {
+    const tag = str((args as RecallPageContextToolArgs | undefined)?.tag)
+    return tag ? { text: `正在读取页面上下文 <${tag}>`, target: tag } : { text: '正在读取页面上下文' }
+  }
+  if (tool === 'search_pages') {
+    const query = str((args as SearchPagesToolArgs | undefined)?.query)
+    return query ? { text: `正在检索页面「${query}」`, target: query } : { text: '正在检索页面' }
   }
   // 收尾工具（`lifecycle.completesRun`）：它们不改页面，但会结束本轮 —— 过程区仍要有一行，
   // 否则用户只看到「对话突然结束，多了一张卡片」，无从知道 agent 做了什么。

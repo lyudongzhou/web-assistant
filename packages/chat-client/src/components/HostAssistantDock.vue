@@ -312,6 +312,8 @@ const props = withDefaults(defineProps<HostAssistantDockProps>(), {
   onFileProcess: undefined,
   enableUserRules: true,
   userRulesStorageKey: DEFAULT_USER_RULES_STORAGE_KEY,
+  enableWebMcp: false,
+  enableWindowBridge: false,
 })
 
 const emit = defineEmits<{
@@ -435,6 +437,9 @@ const {
   services: props.services,
   activityLimit: props.activityLimit,
   debug: props.debug,
+  enableWebMcp: props.enableWebMcp,
+  enableWindowBridge: props.enableWindowBridge,
+  getUserRules: () => (props.enableUserRules ? userRules.activeRules.value : []),
   onRuntimeReady: (runtime) => props.onRuntimeReady?.(runtime),
   onPageChange: (info) => emit('page-change', info),
   onPageEvent: (payload) => emit('page-event', payload),

@@ -28,6 +28,7 @@
     "prepublishOnly": "pnpm build:lib"
   },
   "dependencies": {
+    "@webassistant/mcp-browser": "workspace:^",
     "@webassistant/protocol": "workspace:^",
     "@webassistant/wc-runtime-core": "workspace:^",
     "@webassistant/wc-runtime-vue": "workspace:^",

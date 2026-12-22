@@ -50,6 +50,8 @@ export type ToolName =
   | 'render'
   | 'wait_for_observation'
   | 'call_page_method'
+  | 'recall_page_context'
+  | 'search_pages'
   | 'propose_plan'
   | 'revise_plan'
   | 'handoff_step'
@@ -73,6 +75,10 @@ export interface SessionHelloMessage {
   t: 'session.hello'
   wcBase: string
   manifestVersion: number
+  /** 客户端是否启用了浏览器内 mcp ability（启用后服务端无需挂载业务 manifest.json） */
+  clientMcp?: boolean
+  /** 精简能力索引（clientMcp 模式由浏览器握手时提供） */
+  manifestIndex?: import('./mcp.js').ManifestIndex
 }
 
 /** 用户上传的文件附件（前端文本解析或宿主 onFileProcess 预处理后的内容） */
@@ -129,6 +135,8 @@ export interface ChatSendMessage {
   attachments?: ChatAttachment[]
   /** 浏览器端用户启用的个人规则（仅作为补充参考，不可覆盖系统安全底线） */
   userRules?: ChatUserRule[]
+  /** 当前页动态上下文快照（clientMcp 模式每轮随消息附带） */
+  pageContext?: import('./mcp.js').CurrentPageSnapshot
 }
 
 export interface ChatCancelMessage {
@@ -455,10 +463,21 @@ export interface FinishTurnToolArgs {
   doneAll?: boolean
 }
 
+export interface RecallPageContextToolArgs {
+  tag: string
+}
+
+export interface SearchPagesToolArgs {
+  query: string
+  limit?: number
+}
+
 export type ToolArgs =
   | RenderToolArgs
   | WaitForObservationToolArgs
   | CallPageMethodToolArgs
+  | RecallPageContextToolArgs
+  | SearchPagesToolArgs
   | ProposePlanToolArgs
   | RevisePlanToolArgs
   | HandoffStepToolArgs

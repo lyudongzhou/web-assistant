@@ -1,0 +1,48 @@
+{
+  "name": "@webassistant/mcp-browser",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "运行在浏览器内的标准 MCP 能力层（mcp ability）：工具双投影、按页切片懒加载、本地观察缓冲、WebMCP 渐进桥与同源 postMessage 桥",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./webmcp": {
+      "types": "./dist/webMcpAdapter.d.ts",
+      "import": "./dist/webMcpAdapter.js",
+      "default": "./dist/webMcpAdapter.js"
+    },
+    "./bridge": {
+      "types": "./dist/windowBridge.d.ts",
+      "import": "./dist/windowBridge.js",
+      "default": "./dist/windowBridge.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build && node --test test/*.test.mjs",
+    "prepublishOnly": "pnpm build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@webassistant/protocol": "workspace:^",
+    "@webassistant/wc-runtime-core": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

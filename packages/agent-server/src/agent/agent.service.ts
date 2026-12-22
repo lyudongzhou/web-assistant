@@ -23,8 +23,10 @@ import type {
   FinishTurnToolArgs,
   HandoffStepToolArgs,
   ProposePlanToolArgs,
+  RecallPageContextToolArgs,
   RevisePlanToolArgs,
   RenderToolArgs,
+  SearchPagesToolArgs,
   WaitForObservationToolArgs,
 } from '@webassistant/protocol/websocket'
 import type {
@@ -33,6 +35,7 @@ import type {
   AgentRunStatus,
   AgentSession,
   ModeDecision,
+  PageContextSlice,
   PlanStep,
 } from '@webassistant/protocol'
 import { DEFAULT_MAX_TURN_MESSAGES, projectTurnMessages } from './turnProjection.js'
@@ -334,6 +337,22 @@ export class AgentService {
       },
       execute: async (input: RenderToolArgs) => {
         const result = await this.rpc.call(sessionId, 'render', input, TOOL_TIMEOUT_MS)
+        if (session.clientMcp) {
+          const maybeObj = result && typeof result === 'object' ? (result as Record<string, unknown>) : null
+          const pc = maybeObj?.pageContext as PageContextSlice | undefined
+          if (pc && pc.found === true && pc.tag) {
+            const exposedKeys =
+              session.pageExposedKeys?.[pc.tag] ?? (pc.exposes ?? []).map((m) => m.name)
+            session.currentPageSnapshot = {
+              tag: pc.tag,
+              ...(pc.title ? { title: pc.title } : {}),
+              ...(pc.path ? { path: pc.path } : {}),
+              exposedKeys,
+              pageContext: pc,
+            }
+          }
+          return result
+        }
         const pageContext = this.manifests.buildPageRecall(input.tag)
         if (result && typeof result === 'object') {
           return { ...result, pageContext }
@@ -342,7 +361,7 @@ export class AgentService {
       },
     })
 
-    const recallPageContextTool = createTool<{ tag: string }, unknown>({
+    const recallPageContextTool = createTool<RecallPageContextToolArgs, unknown>({
       name: 'recall_page_context',
       description:
         '按需召回指定页面的完整上下文（可调用方法参数签名、页面专属业务规则与数据源）。' +
@@ -357,8 +376,62 @@ export class AgentService {
         },
         required: ['tag'],
       },
-      execute: async (input: { tag: string }) => {
+      execute: async (input: RecallPageContextToolArgs) => {
+        if (session.clientMcp) {
+          return this.rpc.call(sessionId, 'recall_page_context', input, TOOL_TIMEOUT_MS)
+        }
         return this.manifests.buildPageRecall(input.tag)
+      },
+    })
+
+    const searchPagesTool = createTool<SearchPagesToolArgs, unknown>({
+      name: 'search_pages',
+      description: '按关键词搜索站点可用页面（适用于大站点页面目录检索）。',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: '搜索关键词' },
+          limit: { type: 'number', description: '最多返回条数（默认 8，最大 20）' },
+        },
+        required: ['query'],
+      },
+      execute: async (input: SearchPagesToolArgs) => {
+        if (session.clientMcp) {
+          return this.rpc.call(sessionId, 'search_pages', input, TOOL_TIMEOUT_MS)
+        }
+        const query = (input.query ?? '').trim().toLowerCase()
+        const limit = Math.min(Math.max(1, Math.floor(input.limit ?? 8)), 20)
+        const pages = this.manifests.getPages()
+        if (!query) {
+          return pages.slice(0, limit).map((p) => ({
+            tag: p.tag,
+            title: p.title || p.name,
+            path: p.path,
+            ...(p.description ? { description: p.description } : {}),
+            score: 1,
+          }))
+        }
+        return pages
+          .map((p) => {
+            let score = 0
+            if (p.tag.toLowerCase().includes(query)) score += 5
+            if ((p.title ?? '').toLowerCase().includes(query)) score += 4
+            if (p.name.toLowerCase().includes(query)) score += 3
+            if ((p.description ?? '').toLowerCase().includes(query)) score += 2
+            if ((p.keywords ?? []).some((k) => k.toLowerCase().includes(query))) score += 2
+            if ((p.exampleQueries ?? []).some((q) => q.toLowerCase().includes(query))) score += 1
+            return { p, score }
+          })
+          .filter((item) => item.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, limit)
+          .map(({ p, score }) => ({
+            tag: p.tag,
+            title: p.title || p.name,
+            path: p.path,
+            ...(p.description ? { description: p.description } : {}),
+            score,
+          }))
       },
     })
 
@@ -382,10 +455,19 @@ export class AgentService {
         },
       },
       execute: async (input: WaitForObservationToolArgs) => {
+        const clampedTimeout = Math.min(input.timeoutMs || OBSERVATION_TIMEOUT_MS, OBSERVATION_TIMEOUT_MS)
+        if (session.clientMcp) {
+          return this.rpc.call(
+            sessionId,
+            'wait_for_observation',
+            { ...input, timeoutMs: clampedTimeout },
+            clampedTimeout + 2_000,
+          )
+        }
         return this.sessions.waitForObservation(
           sessionId,
           { ...(input.match || {}), ...(input.page ? { page: input.page } : {}) },
-          Math.min(input.timeoutMs || OBSERVATION_TIMEOUT_MS, OBSERVATION_TIMEOUT_MS),
+          clampedTimeout,
         )
       },
     })
@@ -692,6 +774,7 @@ export class AgentService {
         tools: [
           renderTool,
           recallPageContextTool,
+          searchPagesTool,
           waitTool,
           callPageMethodTool,
           proposePlanTool,
@@ -753,11 +836,11 @@ export class AgentService {
           },
         },
         prepareTurn: (context: PrepareTurnContext) => {
-          // 每轮取「此刻」的页面上下文 —— manifest 热重载 / 切页 / 新观察下一轮即生效
+          // 每轮取「此刻」的页面上下文 —— manifest 热重载 / 切页 / 新观察 / client-mcp 快照下一轮即生效
           const projected = projectTurnMessages(context.messages, MAX_TURN_MESSAGES)
           return {
             systemPrompt:
-              this.manifests.buildAgentContext(session) + formatUserRulesBlock(entry.userRules),
+              this.manifests.buildAgentContextForSession(session) + formatUserRulesBlock(entry.userRules),
             // 有界裁剪：只影响本次请求，不改 runtime 的 canonical transcript。
             // 仅在**真的裁掉了**才回传 messages —— SDK 的 overflow 恢复路径要求
             // 「返回的 messages 必须严格短于原消息」（prepareTurnForModelRequest 里断言），
@@ -808,9 +891,13 @@ export class AgentService {
     return turnEnd
   }
 
-  /** 从 manifest 派生模式判定所需的页面线索（标签 / 关键词 / 必填路径参数个数） */
-  private modePageHints(): ModePageHint[] {
-    return this.manifests.getPages().map((page) => ({
+  /** 从 manifest（或 client-mcp 会话的 manifestIndex）派生模式判定所需的页面线索 */
+  private modePageHints(session: AgentSession): ModePageHint[] {
+    const pages =
+      session.clientMcp && session.manifestIndex
+        ? session.manifestIndex.pages
+        : this.manifests.getPages()
+    return pages.map((page) => ({
       tag: page.tag,
       ...(page.title ? { title: page.title } : {}),
       ...(page.keywords ? { keywords: page.keywords } : {}),
@@ -831,7 +918,7 @@ export class AgentService {
         requested,
         sessionMode: session.mode,
         text,
-        pages: this.modePageHints(),
+        pages: this.modePageHints(session),
       },
       MODE_DEFAULT,
     )

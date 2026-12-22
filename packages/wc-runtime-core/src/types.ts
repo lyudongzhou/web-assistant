@@ -11,11 +11,17 @@ export type Unsubscribe = () => void
 // ---------------------------------------------------------------- 路由 / manifest
 
 // manifest 的线上 schema 由 @webassistant/protocol 定义（analyzer 产出、core 消费、agent-server 读取）
-import type { ManifestDataSource, ManifestParam, ManifestProp, RuntimeManifestInput } from '@webassistant/protocol'
+import type {
+  ManifestDataSource,
+  ManifestParam,
+  ManifestProp,
+  RuntimeManifest,
+  RuntimeManifestInput,
+} from '@webassistant/protocol'
 
 export type RouteParamDef = ManifestParam
 export type RoutePropDef = ManifestProp
-export type { RuntimeManifestInput }
+export type { RuntimeManifest, RuntimeManifestInput }
 
 /** 归一化后的页面路由（一个 tag = 一个业务 WC = 一条路由） */
 export interface RuntimeRoute {
@@ -431,6 +437,8 @@ export interface Runtime {
   readonly view: RuntimeView
   readonly current: NavigationRecord | null
   readonly routes: readonly RuntimeRoute[]
+  /** 保留完整的原始 manifest（含 description / exposes / rules / shell），供 mcp ability 消费 */
+  readonly manifest: RuntimeManifest | null
   readonly nav: RuntimeNavApi
   setServices(patch: Partial<RuntimeServices>): void
   setState(patch: Record<string, unknown>): void

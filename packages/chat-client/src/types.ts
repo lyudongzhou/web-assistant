@@ -367,6 +367,10 @@ export interface HostAssistantDockProps {
   enableUserRules?: boolean
   /** 本地规则的 localStorage 存储 key（缺省 `'wa:user-rules:v1'`） */
   userRulesStorageKey?: string
+  /** 是否自动将浏览器内 MCP 工具注册到 W3C `document.modelContext`（缺省 `false`） */
+  enableWebMcp?: boolean
+  /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（缺省 `false`） */
+  enableWindowBridge?: boolean
 }
 
 export type { PageEventPayload, Runtime, RuntimeErrorInfo, RuntimeRoute, RuntimeServices, RuntimeStatus }
