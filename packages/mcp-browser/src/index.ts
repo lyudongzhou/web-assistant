@@ -30,10 +30,13 @@ export {
   attachWebMcpAdapter,
   type ModelContextLike,
   type WebMcpAdapterOptions,
+  type WebMcpAdapterState,
+  type WebMcpSource,
 } from './webMcpAdapter.js'
 export {
   WINDOW_BRIDGE_CHANNEL,
   attachWindowBridge,
+  type WindowBridgeActivity,
   type WindowBridgeHandle,
   type WindowBridgeOptions,
   type WindowBridgeTarget,

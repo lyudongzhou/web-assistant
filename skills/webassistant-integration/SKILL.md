@@ -110,7 +110,7 @@ defineExpose({ openEditDialog })
 pnpm analyze
 ```
 
-> ⚠️ **每次新增或修改页面的 `defineExpose` 方法签名或注释后，必须重新执行 `pnpm analyze` 刷新 `public/wc/manifest.json`**。
+> ⚠️ **每次新增或修改页面的 `defineExpose` 方法签名或注释后，必须重新执行 `pnpm analyze` 刷新 `public/wc/manifest.json` 与 `public/wc/pages/*.json` 切片**（`wc-analyze` 默认输出精简索引 + 按页切片，并自动提取 `inputSchema`/`paramNames`；如需单文件可追加 `--inline`）。
 
 ---
 
@@ -123,7 +123,10 @@ pnpm analyze
 
 ### 方式 1：开箱即用 `<HostAssistantDock>`（推荐）
 
-在根布局组件（如 `App.vue` 与 `<RouterView />` 并列）挂载：
+在根布局组件（如 `App.vue` 与 `<RouterView />` 并列）挂载。通过 `agent-provider` 可选择接入模式：
+- `agent-provider="server"`（默认）：仅连服务端 `agent-server`（推荐带 `--no-manifest` 启动，浏览器按会话上传能力索引）；
+- `agent-provider="local"`：纯本地客户端 Agent 模式（**零后端部署**，自动注册 W3C `document.modelContext`，Dock 内置 `chrome-devtools-mcp` 一键复制配置与工具监控，接入后自动最小化）；
+- `agent-provider="both"`：同时允许本地与服务端，检测到本地客户端 MCP 时优先自动最小化，用户可随时中断或切回在线对话。
 
 ```vue
 <template>
@@ -131,6 +134,7 @@ pnpm analyze
     :create-runtime="createRuntime"
     :services="services"
     ws-base="/ws"
+    agent-provider="both"
     layout="dock"
     title="AI 助手"
     placeholder="直接说你想查什么，或帮我预填某个表单…"

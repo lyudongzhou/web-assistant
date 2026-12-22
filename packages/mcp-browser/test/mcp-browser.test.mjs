@@ -507,3 +507,56 @@ test('browserMcp: 切片 manifest（chunkDir）自动按 chunkBaseUrl 懒加载�
 
   mcp.dispose()
 })
+
+test('webMcpAdapter & windowBridge: 上报注册/活跃状态，支持用户主动暂停拦截', async () => {
+  const runtime = createMockRuntime(SAMPLE_MANIFEST)
+  const mcp = createBrowserMcp(runtime)
+
+  const states = []
+  const registeredTools = new Map()
+  const modelContext = {
+    async registerTool(tool) {
+      registeredTools.set(tool.name, tool)
+    },
+  }
+  const detachWebMcp = attachWebMcpAdapter(mcp, {
+    modelContext,
+    onStateChange: (st) => states.push({ ...st }),
+  })
+  await new Promise((r) => setTimeout(r, 30))
+  assert.ok(states.some((s) => s.available && s.registeredCount > 0))
+
+  // 通过注册的 execute 触发调用，验证 busy 与 lastActivityAt 上报
+  const searchTool = registeredTools.get('search_pages')
+  assert.ok(searchTool)
+  await searchTool.execute({ query: '订单' })
+  assert.ok(states.some((s) => s.busy === true))
+  assert.ok(states[states.length - 1].lastActivityAt != null)
+
+  // windowBridge 暂停拦截
+  let paused = false
+  const activities = []
+  const listeners = new Set()
+  const fakeWindow = {
+    location: { origin: 'https://app.example.com' },
+    addEventListener(type, fn) { if (type === 'message') listeners.add(fn) },
+    removeEventListener(type, fn) { if (type === 'message') listeners.delete(fn) },
+    postMessage() {},
+  }
+  const detachBridge = attachWindowBridge(mcp, {
+    targetWindow: fakeWindow,
+    isPaused: () => paused,
+    onActivity: (a) => activities.push(a),
+  })
+  const okRes = await fakeWindow.__webmcp.handleJsonRpc({ jsonrpc: '2.0', id: 1, method: 'ping' })
+  assert.deepEqual(okRes.result, {})
+  assert.equal(activities.length, 2)
+
+  paused = true
+  const pausedRes = await fakeWindow.__webmcp.handleJsonRpc({ jsonrpc: '2.0', id: 2, method: 'ping' })
+  assert.equal(pausedRes.error.code, -32001)
+
+  detachBridge()
+  detachWebMcp()
+  mcp.dispose()
+})

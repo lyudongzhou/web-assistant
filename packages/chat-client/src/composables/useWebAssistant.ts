@@ -32,6 +32,13 @@ import type { ChatMessage, PageChangeInfo, PageEventPayload, WebAssistantRuntime
 import type { UseWelcomePageReturn } from './useWelcomePage.js'
 import type { TraceSummary } from '../lib/chatTrace.js'
 import { resolveSurfaceKind } from '../lib/surface.js'
+import {
+  createInitialLocalMcpState,
+  readLocalPausedFlag,
+  writeLocalPausedFlag,
+  type AgentProviderMode,
+  type LocalMcpState,
+} from '../lib/localMcpState.js'
 
 export interface UseWebAssistantOptions {
   /** manifest 在 {wcBase}/manifest.json，WC 产物在 {wcBase}/dist-ce（默认 '/wc'） */
@@ -83,9 +90,16 @@ export interface UseWebAssistantOptions {
   activityLimit?: number
   /** 调试模式：每条活动打 console，并把 `globalThis.__waActivities` 指到时间线，便于控制台排查 */
   debug?: boolean
-  /** 是否将浏览器内 MCP 工具渐进注册到 W3C `document.modelContext`（缺省 `false`） */
+  /**
+   * Agent 接入提供方模式（缺省 `'server'`）：
+   * - `'server'`：仅连服务端 `agent-server`
+   * - `'local'`：纯本地客户端 Agent（不建 WS 连接，自动开启 WebMCP 与同源桥）
+   * - `'both'`：两者都允许
+   */
+  agentProvider?: AgentProviderMode
+  /** 是否将浏览器内 MCP 工具渐进注册到 W3C `document.modelContext`（`local`/`both` 默认 `true`） */
   enableWebMcp?: boolean
-  /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（缺省 `false`） */
+  /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（`local`/`both` 默认 `true`） */
   enableWindowBridge?: boolean
   /** 读取浏览器本地启用的个人规则（供 `webmcp://user-rules` 资源读取） */
   getUserRules?: () => ChatUserRule[]
@@ -177,6 +191,14 @@ export interface UseWebAssistantReturn {
   runtime: ShallowRef<Runtime | null>
   /** 浏览器内 MCP 能力实例（manifest 就绪后创建，卸载后回 null） */
   mcp: ShallowRef<BrowserMcpAbility | null>
+  /** 当前生效的 Agent 提供方模式（server / local / both） */
+  agentProvider: AgentProviderMode
+  /** 本地客户端 MCP 实时连接与工具注册状态 */
+  localMcpState: Ref<LocalMcpState>
+  /** 用户主动中断本地 Agent 接管（立即注销 WebMCP 工具、拒绝桥接新请求，并记住本标签页暂停态） */
+  pauseLocalMcp: () => void
+  /** 恢复本地 Agent 监听与 WebMCP 工具注册 */
+  resumeLocalMcp: () => void
   navigate: (target: NavigationTarget) => Promise<NavigationResult | undefined>
   back: () => void
   callPageMethod: <T = unknown>(name: string, args?: unknown[], page?: string) => Promise<
@@ -203,6 +225,11 @@ export interface UseWebAssistantReturn {
 export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAssistantReturn {
   const wcBase = options.wcBase ?? '/wc'
   const wsBase = options.wsBase ?? '/ws'
+  const agentProvider: AgentProviderMode = options.agentProvider ?? 'server'
+  const serverEnabled = agentProvider === 'server' || agentProvider === 'both'
+  const localEnabled = agentProvider === 'local' || agentProvider === 'both'
+  const wantWebMcp = options.enableWebMcp ?? localEnabled
+  const wantWindowBridge = options.enableWindowBridge ?? localEnabled
 
   // 渲染面只推导一次（lib/surface.ts）：给了 `createRuntime` ⇒ host。
   // 显式 host 却没给 createRuntime 属于**用错**，这里直接报清楚 ——
@@ -225,11 +252,84 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
   const sessionResetHandle = ref<(() => void) | null>(null)
   const mcp = shallowRef<BrowserMcpAbility | null>(null)
   const mcpCleanups: Array<() => void> = []
+  let webMcpDetach: (() => void) | null = null
+  let localPaused = localEnabled ? readLocalPausedFlag() : false
+  let bridgeActiveCalls = 0
+  const localMcpState = ref<LocalMcpState>(createInitialLocalMcpState(localEnabled, localPaused))
   let unmounted = false
   let socketStarted = false
 
+  function refreshLocalTools(): void {
+    if (!mcp.value) return
+    localMcpState.value = {
+      ...localMcpState.value,
+      tools: mcp.value.listTools('direct'),
+    }
+  }
+
+  function attachLocalWebMcp(ability: BrowserMcpAbility): void {
+    webMcpDetach?.()
+    webMcpDetach = null
+    if (!wantWebMcp || localPaused) return
+    webMcpDetach = ability.attachWebMcp({
+      onStateChange: (state) => {
+        if (localPaused) return
+        const nextStatus = !state.available
+          ? localMcpState.value.transport === 'bridge'
+            ? 'active'
+            : 'listening'
+          : state.busy || state.lastActivityAt != null
+            ? 'active'
+            : 'ready'
+        localMcpState.value = {
+          ...localMcpState.value,
+          status: nextStatus,
+          transport: state.available ? 'webmcp' : localMcpState.value.transport,
+          registeredToolCount: state.registeredCount,
+          busy: state.busy || bridgeActiveCalls > 0,
+          lastActivityAt: state.lastActivityAt ?? localMcpState.value.lastActivityAt,
+          tools: ability.listTools('direct'),
+        }
+      },
+    })
+  }
+
+  function pauseLocalMcp(): void {
+    if (!localEnabled) return
+    localPaused = true
+    writeLocalPausedFlag(true)
+    webMcpDetach?.()
+    webMcpDetach = null
+    localMcpState.value = {
+      ...localMcpState.value,
+      status: 'paused',
+      registeredToolCount: 0,
+      busy: false,
+      tools: mcp.value ? mcp.value.listTools('direct') : localMcpState.value.tools,
+    }
+  }
+
+  function resumeLocalMcp(): void {
+    if (!localEnabled) return
+    localPaused = false
+    writeLocalPausedFlag(false)
+    localMcpState.value = {
+      ...localMcpState.value,
+      status: 'listening',
+      transport: null,
+      registeredToolCount: 0,
+      busy: false,
+      tools: mcp.value ? mcp.value.listTools('direct') : localMcpState.value.tools,
+    }
+    if (mcp.value) {
+      attachLocalWebMcp(mcp.value)
+    }
+  }
+
   onUnmounted(() => {
     unmounted = true
+    webMcpDetach?.()
+    webMcpDetach = null
     for (const cleanup of mcpCleanups.splice(0)) cleanup()
     mcp.value?.dispose()
     mcp.value = null
@@ -299,8 +399,8 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     onError: (info) => options.onError?.(info),
   })
 
-  // 等 runtime init 完成（manifestSettled === true）后再创建 mcp ability 并建立 WS 连接，
-  // 确保首包 session.hello 即携带精简 manifestIndex（若 runtime/manifest 不可用则退回旧协议）。
+  // 等 runtime init 完成（manifestSettled === true）后再创建 mcp ability；
+  // 仅在允许服务端（server / both）时建立 WS 连接，确保首包 session.hello 即携带精简 manifestIndex。
   const stopManifestWatch = watch(
     manifestSettled,
     (settled) => {
@@ -312,9 +412,39 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
           getUserRules: options.getUserRules,
         })
         mcp.value = ability
-        if (options.enableWebMcp) mcpCleanups.push(ability.attachWebMcp())
-        if (options.enableWindowBridge) mcpCleanups.push(ability.attachWindowBridge())
+        refreshLocalTools()
+        mcpCleanups.push(
+          ability.subscribe((notification) => {
+            if (notification.method === 'notifications/tools/list_changed') {
+              refreshLocalTools()
+            }
+          }),
+        )
+        if (wantWebMcp) attachLocalWebMcp(ability)
+        if (wantWindowBridge) {
+          mcpCleanups.push(
+            ability.attachWindowBridge({
+              isPaused: () => localPaused,
+              onActivity: (act) => {
+                if (localPaused) return
+                if (act.phase === 'start') bridgeActiveCalls += 1
+                else bridgeActiveCalls = Math.max(0, bridgeActiveCalls - 1)
+                const tools = ability.listTools('direct')
+                localMcpState.value = {
+                  ...localMcpState.value,
+                  status: 'active',
+                  transport: localMcpState.value.transport ?? 'bridge',
+                  registeredToolCount: localMcpState.value.registeredToolCount || tools.length,
+                  busy: bridgeActiveCalls > 0,
+                  lastActivityAt: act.at,
+                  tools,
+                }
+              },
+            }),
+          )
+        }
       }
+      if (!serverEnabled) return
       const agentSocket = createAgentSocket({
         wsBase,
         wcBase,
@@ -486,6 +616,10 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     navigationSource,
     runtime: hostRuntime,
     mcp,
+    agentProvider,
+    localMcpState,
+    pauseLocalMcp,
+    resumeLocalMcp,
     activities,
     clearActivities,
     navigate,

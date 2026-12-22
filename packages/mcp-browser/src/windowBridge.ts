@@ -13,11 +13,21 @@ export interface WindowBridgeTarget {
   postMessage(message: unknown, targetOrigin: string): void
 }
 
+export interface WindowBridgeActivity {
+  method: string
+  phase: 'start' | 'end'
+  at: number
+}
+
 export interface WindowBridgeOptions {
   /** 自定义 window 对象（供单测注入） */
   targetWindow?: WindowBridgeTarget
   /** 自定义通道名（缺省 'webmcp-ability-v1'） */
   channel?: string
+  /** 用户主动暂停本地 Agent 接管时返回 true，拒绝新的外部 JSON-RPC 请求 */
+  isPaused?: () => boolean
+  /** 外部通过 postMessage 或 window.__webmcp 发起请求时的活跃回调 */
+  onActivity?: (activity: WindowBridgeActivity) => void
 }
 
 export interface WindowBridgeHandle {
@@ -47,13 +57,33 @@ export function attachWindowBridge(
   const channel = options.channel ?? WINDOW_BRIDGE_CHANNEL
   const expectedOrigin = win.location.origin
 
+  async function dispatchJsonRpc(request: JsonRpcRequest) {
+    if (options.isPaused?.()) {
+      return {
+        jsonrpc: '2.0' as const,
+        id: request.id ?? null,
+        error: {
+          code: -32001,
+          message: '本地 Agent 接管已被用户在页面端暂停',
+        },
+      }
+    }
+    const method = typeof request?.method === 'string' ? request.method : 'unknown'
+    options.onActivity?.({ method, phase: 'start', at: Date.now() })
+    try {
+      return await mcp.handleJsonRpc(request)
+    } finally {
+      options.onActivity?.({ method, phase: 'end', at: Date.now() })
+    }
+  }
+
   const handle: WindowBridgeHandle = {
     channel,
     listTools: (projection) => mcp.listTools(projection),
     listResources: () => mcp.listResources(),
     getManifestIndex: () => mcp.getManifestIndex(),
     getCurrentPageSnapshot: () => mcp.getCurrentPageSnapshot(),
-    handleJsonRpc: (req) => mcp.handleJsonRpc(req),
+    handleJsonRpc: (req) => dispatchJsonRpc(req),
   }
 
   let definedOnWindow = false
@@ -77,7 +107,7 @@ export function attachWindowBridge(
     const request = data.payload as JsonRpcRequest | undefined
     if (!request || typeof request !== 'object') return
 
-    void mcp.handleJsonRpc(request).then((response) => {
+    void dispatchJsonRpc(request).then((response) => {
       win.postMessage(
         {
           channel,
@@ -92,6 +122,7 @@ export function attachWindowBridge(
   win.addEventListener('message', onMessage)
 
   const unsub = mcp.subscribe((notification) => {
+    if (options.isPaused?.()) return
     win.postMessage(
       {
         channel,

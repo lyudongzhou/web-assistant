@@ -367,9 +367,16 @@ export interface HostAssistantDockProps {
   enableUserRules?: boolean
   /** 本地规则的 localStorage 存储 key（缺省 `'wa:user-rules:v1'`） */
   userRulesStorageKey?: string
-  /** 是否自动将浏览器内 MCP 工具注册到 W3C `document.modelContext`（缺省 `false`） */
+  /**
+   * Agent 接入提供方模式（缺省 `'server'`，保持完全向后兼容）：
+   * - `'server'`：仅使用服务端 `agent-server` 对话
+   * - `'local'`：纯本地客户端 Agent 模式（不连 `agent-server`，自动开启 WebMCP；已对接时默认最小化）
+   * - `'both'`：两者都允许（检测到本地客户端 MCP 优先自动最小化，未检测到时默认服务端对话，支持随时切换与主动中断）
+   */
+  agentProvider?: import('./lib/localMcpState.js').AgentProviderMode
+  /** 是否自动将浏览器内 MCP 工具注册到 W3C `document.modelContext`（`local`/`both` 模式默认自动开启） */
   enableWebMcp?: boolean
-  /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（缺省 `false`） */
+  /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（`local`/`both` 模式默认自动开启） */
   enableWindowBridge?: boolean
 }
 
@@ -377,3 +384,4 @@ export type { PageEventPayload, Runtime, RuntimeErrorInfo, RuntimeRoute, Runtime
 export type { NavigationSource, RuntimeSurfaceKind }
 export type { WelcomeCapability, WelcomePayload }
 export type { WelcomeVariant }
+export type { AgentProviderMode, DockRuntimeView, LocalMcpConnectionStatus, LocalMcpState, LocalMcpTransport } from './lib/localMcpState.js'

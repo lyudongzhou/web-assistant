@@ -72,24 +72,29 @@
                 <td>Vue 宿主运行时桥接（<code>createVueHostRuntimeBinding</code>），兼容 <code>vue-router</code> v4/v5（支持无 <code>name</code> 路由按 <code>path</code> 兜底）及自定义 <code>HostRouterAdapter</code>（如 Framework7 移动端）</td>
               </tr>
               <tr>
+                <td><code>@webassistant/mcp-browser</code></td>
+                <td>前端业务项目</td>
+                <td>浏览器内标准 MCP 能力层（框架无关）：精简索引 + 按页切片懒加载、零竞态观察缓冲、W3C <code>document.modelContext</code> 适配与同源 JSON-RPC 桥</td>
+              </tr>
+              <tr>
                 <td><code>@webassistant/chat-client</code></td>
                 <td>前端业务项目</td>
-                <td>开箱即用的右下角 AI 浮窗组件 <code>&lt;HostAssistantDock&gt;</code>（含流式消息、计划卡、追问卡与焦点插槽）</td>
+                <td>开箱即用的浮窗/侧栏组件 <code>&lt;HostAssistantDock&gt;</code>，支持 <code>agent-provider="server | local | both"</code>（内置服务端对话 + 本地 WebMCP 接入指南与自动最小化胶囊）</td>
               </tr>
               <tr>
                 <td><code>@webassistant/analyzer</code></td>
                 <td>前端 devDep / CLI</td>
-                <td>提供 <code>wc-analyze</code> 命令，静态解析源码 + LLM 语义增强，自动产出 <code>manifest.json</code></td>
+                <td>提供 <code>wc-analyze</code> 命令，提取 <code>inputSchema</code> / <code>paramNames</code>，默认输出精简 <code>manifest.json</code> + 按页切片 <code>pages/&lt;tag&gt;.json</code>（加 <code>--inline</code> 输出单文件）</td>
               </tr>
               <tr>
                 <td><code>@webassistant/protocol</code></td>
                 <td>前后端共享类型</td>
-                <td><code>wc.pages.json</code>、<code>manifest v2</code> 与 WebSocket 协议纯 TS 类型定义（零运行时依赖）</td>
+                <td><code>wc.pages.json</code>、<code>manifest v2</code>、MCP 契约与 WebSocket 协议纯 TS 类型定义（零运行时依赖）</td>
               </tr>
               <tr>
                 <td><code>agent-server</code></td>
-                <td>独立后端服务</td>
-                <td>NestJS + Fastify + WebSocket + LLM ReAct 决策引擎，读取 <code>manifest.json</code> 驱动前端</td>
+                <td>独立后端服务（可选）</td>
+                <td>NestJS + Fastify + WebSocket + LLM 决策网关，支持 <code>--no-manifest</code> 完全解耦（多业务站点共用同一实例，由浏览器按会话提供能力索引）</td>
               </tr>
             </tbody>
           </table>
@@ -123,7 +128,7 @@
           </div>
           <div class="step-box">
             <strong>Step 2 · 配置 Vite 代理 <code>/ws</code></strong>
-            <p>在 <code>vite.config.ts</code> 把 <code>/ws</code> 转发到本地 <code>agent-server</code>（默认 <code>ws://localhost:3000</code>），避免前端连不上 WebSocket。</p>
+            <p>在 <code>vite.config.ts</code> 把 <code>/ws</code> 转发到本地 <code>agent-server</code>（默认 <code>ws://localhost:3000</code>）；若使用纯本地模式 <code>agent-provider="local"</code> 可跳过本步。</p>
           </div>
           <div class="step-box">
             <strong>Step 3 · 挂载 <code>&lt;HostAssistantDock&gt;</code></strong>
@@ -135,11 +140,11 @@
           </div>
           <div class="step-box">
             <strong>Step 5 · 写 <code>wc.pages.json</code> 并跑 <code>wc-analyze</code></strong>
-            <p>登记页面路径、全局规则与页面专属 <code>.md</code> 规则，执行分析脚本产出 <code>public/wc/manifest.json</code>。</p>
+            <p>登记页面路径、全局规则与页面专属 <code>.md</code> 规则，执行分析脚本默认产出精简 <code>public/wc/manifest.json</code> + <code>pages/*.json</code> 切片。</p>
           </div>
           <div class="step-box">
-            <strong>Step 6 · 启动 <code>agent-server</code> 联调验收</strong>
-            <p>在 <code>agent-server/.env</code> 配好 <code>DEEPSEEK_API_KEY</code>，指向刚才生成的 <code>manifest.json</code>，刷新页面即可对话操控。</p>
+            <strong>Step 6 · 启动 <code>agent-server --no-manifest</code> 或本地接入</strong>
+            <p>服务端只需配好 <code>DEEPSEEK_API_KEY</code> 并带 <code>--no-manifest</code> 启动即可；若用 <code>local</code> / <code>both</code> 模式，还可直接点 Dock 内「本地 Agent」一键复制 <code>chrome-devtools-mcp</code> 配置用 Cursor / Claude 操控页面。</p>
           </div>
         </div>
 
@@ -187,8 +192,12 @@
                 <td>由 <code>createVueHostRuntimeBinding({ router, app, services })</code> 返回，用于接管宿主路由与页面方法调用</td>
               </tr>
               <tr>
+                <td><code>agent-provider</code></td>
+                <td><code>"server"</code>（默认，仅服务端对话）| <code>"local"</code>（纯本地 WebMCP，零后端）| <code>"both"</code>（双模式：本地已对接时自动最小化胶囊，随时可中断或切回在线对话）</td>
+              </tr>
+              <tr>
                 <td><code>ws-base</code></td>
-                <td>WebSocket 地址，本地开发填 <code>"/ws"</code>（走 Vite 代理），生产跨域填 <code>"wss://你的后端域名/ws"</code></td>
+                <td>WebSocket 地址，本地开发填 <code>"/ws"</code>（走 Vite 代理），生产跨域填 <code>"wss://你的后端域名/ws"</code>（<code>local</code> 模式无需配置）</td>
               </tr>
               <tr>
                 <td><code>layout</code> / <code>placement</code></td>
@@ -844,25 +853,30 @@ name: retail-workbench-rules
   }
 }
 
-# 运行（配置 DEEPSEEK_API_KEY 自动启用 LLM 语义增强，未配置则纯静态解析）
-pnpm analyze`,
+# 默认输出精简 manifest.json（带 chunkDir: "pages"）+ 按页切片 pages/<tag>.json
+# 并自动提取 defineExpose 方法的 inputSchema 与 paramNames
+pnpm analyze
 
-  deployDev: `# 方式 1：本地文件热重载（修改 manifest.json 后自动生效）
-pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json
+# 如需传统单文件全量内联 manifest，可追加 --inline：
+# wc-analyze --config wc.pages.json --out public/wc/manifest.json --inline`,
 
-# 方式 2：远程 URL 拉取（适合前后端分离部署）
-pnpm dev:agent -- --manifest-url http://localhost:5173/wc/manifest.json`,
+  deployDev: `# 推荐：client-mcp 解耦模式（无需任何业务 manifest，一个后端可同时服务多个站点）
+pnpm dev:agent -- --no-manifest
+
+# 兼容旧版：本地文件热重载（若指向切片 manifest.json 会自动合并同目录 pages/*.json）
+# pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json`,
 
   deployEnv: `# 必填：大模型 API Key
 DEEPSEEK_API_KEY=sk-your-key-here
 
-# Manifest 来源（二选一）
-MANIFEST_PATH=/var/www/web-assistant/wc/manifest.json
-# MANIFEST_URL=https://your-domain.com/wc/manifest.json
+# 推荐：client-mcp 解耦模式（浏览器按会话上传精简 manifestIndex）
+MANIFEST_PATH=none
+# 可选：跨站点通用的服务端全局规则
+# SERVER_RULES=所有资金类写操作均须提醒人工二次确认。
 
 # 公网防刷与安全兜底
 WS_ALLOWED_ORIGINS=https://your-domain.com
-WS_MAX_PAYLOAD_BYTES=131072
+WS_MAX_PAYLOAD_BYTES=524288
 WS_MAX_CONNECTIONS=200
 WS_MAX_CONN_PER_IP=5
 CHAT_RATE_LIMIT_PER_MIN=15

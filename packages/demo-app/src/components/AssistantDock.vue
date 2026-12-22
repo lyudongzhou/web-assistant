@@ -4,6 +4,7 @@
     :create-runtime="createRuntime"
     :services="services"
     :ws-base="wsBase"
+    agent-provider="both"
     :default-open="false"
     :layout="dockLayout"
     open-label="AI 助手"

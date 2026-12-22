@@ -5,6 +5,7 @@ import WebAssistant from './WebAssistant.vue'
 import WelcomePage from './components/WelcomePage.vue'
 import HostAssistantDock from './components/HostAssistantDock.vue'
 import HostAssistantChat from './components/HostAssistantChat.vue'
+import LocalAgentPanel from './components/LocalAgentPanel.vue'
 import HostAssistantActivities from './components/HostAssistantActivities.vue'
 import TraceTimeline from './components/TraceTimeline.vue'
 import MarkdownText from './components/MarkdownText.vue'
@@ -19,12 +20,13 @@ export { WelcomePage }
 // 宿主直连（用法 B）开箱即用的组件：
 //   HostAssistantDock        悬浮窗（接线 + 壳 + 对话 + 状态行 + 过程区）—— 第三方首选
 //   HostAssistantChat        对话区（数据进 / 事件出，可塞进宿主自己的布局）
+//   LocalAgentPanel          本地客户端 MCP（WebMCP）接入指南、工具清单与实时监控面板
 //   TraceTimeline            过程区（agent 步骤 + 思考 + runtime 活动合并去重）
 //   HostAssistantActivities  纯 runtime 活动折叠条（带「清空」）
 //   MarkdownText             结果气泡的 Markdown 渲染（只吃 text，不认 socket / runtime）
 //   PlanCard / AskCard / ModeSwitch  回合边界的交互件（计划确认 / 澄清提问 / 模式切换），
 //                                    自写 UI 可单独复用（状态迁移规则在 lib/turnState.ts）
-export { HostAssistantDock, HostAssistantChat, HostAssistantActivities, TraceTimeline }
+export { HostAssistantDock, HostAssistantChat, LocalAgentPanel, HostAssistantActivities, TraceTimeline }
 export { PlanCardView, AskCardView, ModeSwitch }
 // 结果气泡的 Markdown 渲染（数据进、无事件）：自写气泡时用它就能与内置两条渲染面同一份口径
 // （安全约束与「宽松解析 + breaks」的取舍都在 lib/markdown.ts 里）
@@ -155,6 +157,21 @@ export type {
   WelcomePayload,
   WelcomeVariant,
 } from './types.js'
+export {
+  LOCAL_MCP_PAUSED_STORAGE_KEY,
+  buildChromeDevToolsMcpConfig,
+  buildLocalAgentPromptHint,
+  createInitialLocalMcpState,
+  isLocalMcpConnected,
+  readLocalPausedFlag,
+  resolveDockRuntimeView,
+  writeLocalPausedFlag,
+  type AgentProviderMode,
+  type DockRuntimeView,
+  type LocalMcpConnectionStatus,
+  type LocalMcpState,
+  type LocalMcpTransport,
+} from './lib/localMcpState.js'
 export type { UseRuntimeHostOptions, UseRuntimeHostReturn } from './composables/useRuntimeHost.js'
 export type { UseAgentChatOptions, UseAgentChatReturn } from './composables/useAgentChat.js'
 export type { ChatSendOptions } from './lib/agentSocket.js'

@@ -44,12 +44,22 @@
           :class="{ draggable: layout === 'dock' && !isMobile }"
           @pointerdown="onHeaderPointerDown"
         >
-          <span class="dot" :class="wsStatus"></span>
+          <span class="dot" :class="headerDotClass"></span>
           <strong class="title">{{ title }}</strong>
-          <span v-if="badge && !isMobile" class="badge">{{ badge }}</span>
+          <span v-if="headerBadgeText && !isMobile" class="badge">{{ headerBadgeText }}</span>
           <span class="spacer"></span>
           <button
-            v-if="enableUserRules"
+            v-if="agentProvider === 'both'"
+            class="link"
+            :class="{ active: isLocalView }"
+            type="button"
+            :title="isLocalView ? '切回在线服务端对话' : '切到本地 Agent（WebMCP）接入'"
+            @click="onToggleProviderView"
+          >
+            {{ isLocalView ? (isMobile ? '💬' : '在线对话') : (isMobile ? '🔌' : '本地 Agent') }}
+          </button>
+          <button
+            v-if="enableUserRules && !isLocalView"
             class="link"
             :class="{ active: rulesOpen || activeUserRulesCount > 0 }"
             type="button"
@@ -77,6 +87,7 @@
             {{ mobileSheet === 'full' ? '⤡' : '⤢' }}
           </button>
           <button
+            v-if="!isLocalView"
             class="link"
             :class="{ 'icon-btn': isMobile }"
             type="button"
@@ -97,7 +108,7 @@
         </header>
 
         <!-- 浏览器本地个人规则 / Skill 管理面板（localStorage 持久化） -->
-        <div v-if="enableUserRules && rulesOpen" class="rules-drawer">
+        <div v-if="enableUserRules && !isLocalView && rulesOpen" class="rules-drawer">
           <div class="rules-head">
             <strong>我的本地规则 / Skill</strong>
             <span class="rules-hint">仅存本机浏览器，按需注入本轮上下文</span>
@@ -185,7 +196,7 @@
 
         <!-- 移动端折叠态状态摘要条：把屏幕留给对话区，点击可展开完整状态 -->
         <button
-          v-if="showStatusLine && isMobile"
+          v-if="showStatusLine && !isLocalView && isMobile"
           class="mobile-status-bar"
           type="button"
           @click="mobileStatusExpanded = !mobileStatusExpanded"
@@ -197,7 +208,7 @@
           <span class="mobile-status-arrow">{{ mobileStatusExpanded ? '▴' : '▾' }}</span>
         </button>
 
-        <div v-if="showStatusLine && (!isMobile || mobileStatusExpanded)" class="status">
+        <div v-if="showStatusLine && !isLocalView && (!isMobile || mobileStatusExpanded)" class="status">
           <span class="chip" :class="wsStatus">连接：{{ WS_TEXT[wsStatus] }}</span>
           <span class="chip" :class="{ hot: navigationSource === 'agent' }">
             导航：{{ navigationSource ?? '—' }}
@@ -206,12 +217,35 @@
           <span class="chip wide" :title="pageExposedKeys.join('、')">
             当前页：{{ pageTitle || currentTag || '（空态）' }} · expose {{ pageExposedKeys.length }}
           </span>
+          <button
+            v-if="agentProvider === 'both' && wsStatus === 'disconnected'"
+            class="status-fallback-btn"
+            type="button"
+            @click="switchToLocalView()"
+          >
+            服务端离线 · 切到本地 Agent
+          </button>
           <slot name="status" />
         </div>
 
         <p v-if="error" class="alert">{{ error.message }}</p>
 
+        <LocalAgentPanel
+          v-if="isLocalView"
+          :local-state="localMcpState"
+          :current-tag="currentTag"
+          :page-title="pageTitle"
+          :activities="activities"
+          :can-switch-server="agentProvider === 'both'"
+          @pause="onPauseLocal"
+          @resume="onResumeLocal"
+          @switch-server="switchToServerView"
+          @minimize="open = false"
+          @clear-activities="clearActivities()"
+        />
+
         <HostAssistantChat
+          v-else
           class="body"
           :messages="messages"
           :loading="loading"
@@ -250,15 +284,20 @@
       <button
         v-show="!open"
         class="toggle"
-        :class="{ 'is-fab': isMobile, 'is-busy': loading }"
+        :class="{
+          'is-fab': isMobile,
+          'is-busy': loading || localMcpState.busy,
+          'is-local-connected': dockView === 'local-connected',
+          'is-local-paused': dockView === 'local-paused',
+        }"
         type="button"
-        :aria-label="openLabel"
+        :aria-label="toggleLabel"
         @pointerdown="onDragStart($event, 'toggle')"
         @click="onToggleClick"
       >
-        <span class="dot" :class="wsStatus"></span>
-        <span v-if="!isMobile">{{ openLabel }}</span>
-        <span v-else class="fab-icon">AI</span>
+        <span class="dot" :class="headerDotClass"></span>
+        <span v-if="!isMobile">{{ toggleLabel }}</span>
+        <span v-else class="fab-icon">{{ dockView === 'local-connected' ? 'MCP' : 'AI' }}</span>
       </button>
     </div>
   </div>
@@ -274,10 +313,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AgentMode } from '@webassistant/protocol'
 import type { ChatAttachment } from '@webassistant/protocol/websocket'
 import HostAssistantChat from './HostAssistantChat.vue'
+import LocalAgentPanel from './LocalAgentPanel.vue'
 import { useWebAssistant } from '../composables/useWebAssistant.js'
 import { useUserRules } from '../composables/useUserRules.js'
 import { DEFAULT_ATTACHMENT_ACCEPT } from '../lib/attachments.js'
 import { DEFAULT_USER_RULES_STORAGE_KEY } from '../lib/userRulesStorage.js'
+import {
+  isLocalMcpConnected,
+  resolveDockRuntimeView,
+  type DockRuntimeView,
+} from '../lib/localMcpState.js'
 import type { AgentSocketState } from '../lib/agentSocket.js'
 import type {
   HostAssistantDockProps,
@@ -312,8 +357,9 @@ const props = withDefaults(defineProps<HostAssistantDockProps>(), {
   onFileProcess: undefined,
   enableUserRules: true,
   userRulesStorageKey: DEFAULT_USER_RULES_STORAGE_KEY,
-  enableWebMcp: false,
-  enableWindowBridge: false,
+  agentProvider: 'server',
+  enableWebMcp: undefined,
+  enableWindowBridge: undefined,
 })
 
 const emit = defineEmits<{
@@ -348,7 +394,9 @@ const open = ref(
 watch(
   () => props.layout,
   (next) => {
-    if (next === 'sidebar' && !isMobile.value) open.value = true
+    if (next === 'sidebar' && !isMobile.value && dockView.value === 'server-chat') {
+      open.value = true
+    }
   },
 )
 
@@ -419,6 +467,7 @@ const {
   wsStatus,
   error,
   activities,
+  clearActivities,
   status,
   currentTag,
   pageTitle,
@@ -431,12 +480,17 @@ const {
   mode,
   plan,
   ask,
+  agentProvider,
+  localMcpState,
+  pauseLocalMcp,
+  resumeLocalMcp,
 } = useWebAssistant({
   wsBase: props.wsBase,
   createRuntime: props.createRuntime,
   services: props.services,
   activityLimit: props.activityLimit,
   debug: props.debug,
+  agentProvider: props.agentProvider,
   enableWebMcp: props.enableWebMcp,
   enableWindowBridge: props.enableWindowBridge,
   getUserRules: () => (props.enableUserRules ? userRules.activeRules.value : []),
@@ -445,6 +499,93 @@ const {
   onPageEvent: (payload) => emit('page-event', payload),
   onError: (info) => emit('error', info),
 })
+
+// ── 四态切换：本地客户端优先、对接后自动最小化、随时可中断 ──────────────────
+const preferredView = ref<'auto' | 'server' | 'local'>('auto')
+
+const dockView = computed<DockRuntimeView>(() =>
+  resolveDockRuntimeView({
+    provider: agentProvider,
+    localStatus: localMcpState.value.status,
+    preferredView: preferredView.value,
+  }),
+)
+
+const isLocalView = computed(() => dockView.value !== 'server-chat')
+
+watch(
+  () => localMcpState.value.status,
+  (next, prev) => {
+    if (isLocalMcpConnected(next) && !isLocalMcpConnected(prev ?? 'disabled')) {
+      // 刚检测到本地客户端 MCP 对接成功：优先交由本地接管并自动最小化，让出页面空间
+      preferredView.value = 'auto'
+      open.value = false
+    }
+  },
+  { immediate: true },
+)
+
+const headerDotClass = computed(() => {
+  if (!isLocalView.value) return wsStatus.value
+  const st = localMcpState.value.status
+  if (st === 'active' || st === 'ready') return 'connected'
+  if (st === 'listening') return 'listening'
+  if (st === 'paused') return 'paused'
+  return 'disconnected'
+})
+
+const headerBadgeText = computed(() => {
+  if (dockView.value === 'local-connected') {
+    return localMcpState.value.busy ? '本地执行中' : '本地 MCP'
+  }
+  if (dockView.value === 'local-listening') return '监听本地 MCP'
+  if (dockView.value === 'local-paused') return '本地已暂停'
+  return props.badge
+})
+
+const toggleLabel = computed(() => {
+  if (dockView.value === 'local-connected') {
+    const count = localMcpState.value.registeredToolCount || localMcpState.value.tools.length
+    if (localMcpState.value.busy) return '本地 Agent 执行中…'
+    if (localMcpState.value.status === 'active') return `本地 Agent 已连接 · ${count} 工具`
+    return `WebMCP 就绪 · ${count} 工具`
+  }
+  if (dockView.value === 'local-listening') return '监听本地 Agent…'
+  if (dockView.value === 'local-paused') return '本地接管已暂停'
+  return props.openLabel
+})
+
+function switchToLocalView(): void {
+  if (localMcpState.value.status === 'paused') {
+    resumeLocalMcp()
+  }
+  preferredView.value = 'local'
+  rulesOpen.value = false
+}
+
+function switchToServerView(): void {
+  preferredView.value = 'server'
+}
+
+function onToggleProviderView(): void {
+  if (isLocalView.value) switchToServerView()
+  else switchToLocalView()
+}
+
+function onPauseLocal(): void {
+  pauseLocalMcp()
+  if (agentProvider === 'both') {
+    // 双模式中断本地接管后自动切回服务端在线对话，保持可用
+    preferredView.value = 'auto'
+  }
+}
+
+function onResumeLocal(): void {
+  resumeLocalMcp()
+  if (agentProvider === 'both') {
+    preferredView.value = 'local'
+  }
+}
 
 const suggestList = computed<string[]>(() => {
   if (props.suggestions) return props.suggestions
@@ -927,6 +1068,27 @@ defineExpose({ openPanel, sendPrompt })
 .dot.connecting {
   background: #f59e0b;
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+.dot.listening {
+  background: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+}
+.dot.paused {
+  background: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2);
+}
+.status-fallback-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.status-fallback-btn:hover {
+  background: #dbeafe;
 }
 .title {
   font-size: 13px;

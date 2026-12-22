@@ -49,13 +49,14 @@
 
 ```text
 packages/
-├── protocol/         # 跨包协议契约：wc.pages.json / manifest v2 / WebSocket 消息（纯类型，零依赖）
+├── protocol/         # 跨包协议契约：wc.pages.json / manifest v2 / MCP 契约 / WebSocket 消息（纯类型，零依赖）
 ├── wc-runtime-core/  # 框架无关运行时内核：NavigationController / 路由表同步 / 服务与事件总线
+├── mcp-browser/      # 浏览器内标准 MCP 能力层（框架无关）：切片懒加载 / 零竞态观察缓冲 / WebMCP 适配 / 同源桥
 ├── wc-runtime-vue/   # Vue 3 实现与对外门面（宿主直连 host-router 桥 / 容器模式）
 ├── vite-plugin-wc/   # Vite 构建插件（容器/WC 模式按 framework 批次构建）
-├── analyzer/         # CLI 工具 wc-analyze：静态 + AI 解析页面源码与 rules/*.md → manifest v2
-├── chat-client/      # 前端客户端：<HostAssistantDock> / <WebAssistant> / useWebAssistant() 无头 Hook
-├── agent-server/     # Agent 后端（NestJS + Fastify + WebSocket + 防刷限流 Guard）
+├── analyzer/         # CLI 工具 wc-analyze：提取 inputSchema 与 paramNames，默认产出精简 manifest + pages/*.json 切片
+├── chat-client/      # 前端客户端：<HostAssistantDock>（支持 server / local / both 模式）/ <LocalAgentPanel> / useWebAssistant()
+├── agent-server/     # 通用无状态 Agent 网关（支持 --no-manifest 解耦，多业务站点共用同一实例）
 └── demo-app/         # 交互式展示站：首页 Canvas 意图空间 / 概念全景 / 工程手册 / 星河数码实战工作台
 
 skills/
@@ -77,27 +78,29 @@ pnpm build:libs
 # 2. 启动 Mock API 服务（8080，供 demo-app /api 代理使用）
 pnpm preview:ce
 
-# 3. 启动 Agent 后端（3000，本地 manifest 热重载）
-pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json
-# 也可改用远程 manifest（随前端刷新）：
-# pnpm dev:agent -- --manifest-url http://localhost:5173/wc/manifest.json
+# 3. 启动 Agent 后端（3000，推荐 --no-manifest 解耦模式，由浏览器按会话提供能力索引）
+pnpm dev:agent -- --no-manifest
+# 如需兼容旧版服务端直读 manifest 模式：
+# pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json
 
 # 4. 启动前端演示站（5173）
 pnpm dev
 ```
 
+> **纯本地 Agent 模式（零后端部署）**：将 `<HostAssistantDock agent-provider="local" />`（或 `"both"`）开启后，无需启动 `agent-server`，直接通过 Dock 内置的「本地 Agent 接入指南」一键复制 Google 官方 `chrome-devtools-mcp` 配置到 Cursor / Claude Desktop 即可操控当前页面。
+
 打开浏览器访问 `http://localhost:5173/`：
 - **首页**：Canvas 交互粒子星图 + AI 意图入口 + 三大核心模块
 - **01 · 概念全景**：Web-MCP 四层架构模型与双升级路径
-- **02 · 工程手册**：包安装、老项目 4 步改造、Manifest v2、部署防刷、样式定制与无头扩展
+- **02 · 工程手册**：包安装、老项目 6 步改造、Manifest v2 默认切片、无 manifest 部署与本地 WebMCP 接入、样式定制与无头扩展
 - **03 · 在线实战**：星河数码店铺后台，实时对比「温和升级（左菜单 + 原生弹窗）」与「颠覆升级（无菜单 + 去噪 + 多浮层子 MCP）」，右上角可打开「外观定制」实时换肤并复制 CSS Token
 
 ### 常用开发命令
 
 ```bash
-pnpm analyze      # 根据 wc.pages.json 与源码重新生成 packages/demo-app/public/wc/manifest.json
+pnpm analyze      # 生成 packages/demo-app/public/wc/manifest.json + pages/*.json 切片（加 --inline 输出单文件）
 pnpm typecheck    # 全仓 TypeScript / vue-tsc 类型检查
-pnpm test         # 运行各核心包单元测试（core / vue / chat-client / analyzer / agent-server / demo-app）
+pnpm test         # 运行各核心包单元测试（core / mcp-browser / vue / chat-client / analyzer / agent-server / demo-app）
 pnpm build:demo   # 构建可部署的前端静态产物
 ```
 
