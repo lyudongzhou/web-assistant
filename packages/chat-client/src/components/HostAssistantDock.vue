@@ -237,6 +237,8 @@
           :page-title="pageTitle"
           :activities="activities"
           :can-switch-server="agentProvider === 'both'"
+          @connect-ws="connectLocalWs"
+          @disconnect-ws="disconnectLocalWs"
           @pause="onPauseLocal"
           @resume="onResumeLocal"
           @switch-server="switchToServerView"
@@ -484,6 +486,8 @@ const {
   localMcpState,
   pauseLocalMcp,
   resumeLocalMcp,
+  connectLocalWs,
+  disconnectLocalWs,
 } = useWebAssistant({
   wsBase: props.wsBase,
   createRuntime: props.createRuntime,
@@ -538,7 +542,7 @@ const headerBadgeText = computed(() => {
   if (dockView.value === 'local-connected') {
     return localMcpState.value.busy ? '本地执行中' : '本地 MCP'
   }
-  if (dockView.value === 'local-listening') return '监听本地 MCP'
+  if (dockView.value === 'local-listening') return '本地 MCP'
   if (dockView.value === 'local-paused') return '本地已暂停'
   return props.badge
 })
@@ -546,11 +550,12 @@ const headerBadgeText = computed(() => {
 const toggleLabel = computed(() => {
   if (dockView.value === 'local-connected') {
     const count = localMcpState.value.registeredToolCount || localMcpState.value.tools.length
-    if (localMcpState.value.busy) return '本地 Agent 执行中…'
-    if (localMcpState.value.status === 'active') return `本地 Agent 已连接 · ${count} 工具`
+    const who = localMcpState.value.clientName || '本地 Agent'
+    if (localMcpState.value.busy) return `${who} 执行中…`
+    if (localMcpState.value.status === 'active') return `${who} 已连接 · ${count} 工具`
     return `WebMCP 就绪 · ${count} 工具`
   }
-  if (dockView.value === 'local-listening') return '监听本地 Agent…'
+  if (dockView.value === 'local-listening') return '连接本地 Agent'
   if (dockView.value === 'local-paused') return '本地接管已暂停'
   return props.openLabel
 })

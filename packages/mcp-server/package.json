@@ -1,0 +1,43 @@
+{
+  "name": "@webassistant/mcp-server",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "WebAssistant 收敛版标准 MCP Server：通过本地反向 WebSocket 独占连接单个浏览器页面，仅暴露站点声明的语义业务工具与规则，绝不暴露通用 DOM 点击/脚本执行权限",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "webassistant-mcp": "./dist/cli.js",
+    "wa": "./dist/waCli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build && node --test test/*.test.mjs",
+    "prepublishOnly": "pnpm build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@webassistant/protocol": "workspace:^",
+    "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.8.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

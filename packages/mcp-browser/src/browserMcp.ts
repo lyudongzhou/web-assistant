@@ -20,6 +20,7 @@ import { createObservationBuffer } from './observationBuffer.js'
 import { createToolExecutor, type RawToolResult, type ToolProjection } from './toolExecutor.js'
 import { attachWebMcpAdapter, type WebMcpAdapterOptions } from './webMcpAdapter.js'
 import { attachWindowBridge, type WindowBridgeOptions } from './windowBridge.js'
+import { createWsBridge, type WsBridgeController, type WsBridgeOptions } from './wsBridge.js'
 
 export interface BrowserMcpOptions {
   /** 大站点按页懒加载切片回调（可选；优先级高于 chunkBaseUrl 自动拉取） */
@@ -55,6 +56,7 @@ export interface BrowserMcpAbility {
   subscribe(listener: (notification: McpNotification) => void): () => void
   attachWebMcp(options?: WebMcpAdapterOptions): () => void
   attachWindowBridge(options?: WindowBridgeOptions): () => void
+  createWsBridge(options?: WsBridgeOptions): WsBridgeController
   dispose(): void
 }
 
@@ -359,6 +361,7 @@ export function createBrowserMcp(
     },
     attachWebMcp: (adapterOpts) => attachWebMcpAdapter(ability, adapterOpts),
     attachWindowBridge: (bridgeOpts) => attachWindowBridge(ability, bridgeOpts),
+    createWsBridge: (wsOpts) => createWsBridge(ability, wsOpts),
     dispose() {
       if (disposed) return
       disposed = true

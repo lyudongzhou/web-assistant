@@ -8,7 +8,11 @@
 //   - useAgentChat    → 对话状态机（消息 / loading / 流式拼接 / tool.call 分发）
 //   - 本文件          → 把三者接起来，并负责「运行时事件 → socket 转发」的映射
 import { onUnmounted, ref, shallowRef, watch, type ComputedRef, type Ref, type ShallowRef } from 'vue'
-import { createBrowserMcp, type BrowserMcpAbility } from '@webassistant/mcp-browser'
+import {
+  createBrowserMcp,
+  type BrowserMcpAbility,
+  type WsBridgeController,
+} from '@webassistant/mcp-browser'
 import { createAgentSocket, type AgentSocket, type AgentSocketState, type ChatSendOptions } from '../lib/agentSocket.js'
 import { useRuntimeHost } from './useRuntimeHost.js'
 import { useAgentChat } from './useAgentChat.js'
@@ -34,8 +38,11 @@ import type { TraceSummary } from '../lib/chatTrace.js'
 import { resolveSurfaceKind } from '../lib/surface.js'
 import {
   createInitialLocalMcpState,
+  DEFAULT_LOCAL_MCP_WS_URL,
   readLocalPausedFlag,
+  readLocalWsAuthorizedFlag,
   writeLocalPausedFlag,
+  writeLocalWsAuthorizedFlag,
   type AgentProviderMode,
   type LocalMcpState,
 } from '../lib/localMcpState.js'
@@ -101,6 +108,8 @@ export interface UseWebAssistantOptions {
   enableWebMcp?: boolean
   /** 是否挂载同源 `window.__webmcp` 与 `window.postMessage` JSON-RPC 桥（`local`/`both` 默认 `true`） */
   enableWindowBridge?: boolean
+  /** 本地 @webassistant/mcp-server 反向 WebSocket 地址（缺省 `ws://127.0.0.1:19527`） */
+  localMcpWsUrl?: string
   /** 读取浏览器本地启用的个人规则（供 `webmcp://user-rules` 资源读取） */
   getUserRules?: () => ChatUserRule[]
 }
@@ -195,10 +204,14 @@ export interface UseWebAssistantReturn {
   agentProvider: AgentProviderMode
   /** 本地客户端 MCP 实时连接与工具注册状态 */
   localMcpState: Ref<LocalMcpState>
-  /** 用户主动中断本地 Agent 接管（立即注销 WebMCP 工具、拒绝桥接新请求，并记住本标签页暂停态） */
+  /** 用户主动中断本地 Agent 接管（立即注销 WebMCP 工具、断开反向 WS、拒绝桥接新请求，并记住本标签页暂停态） */
   pauseLocalMcp: () => void
   /** 恢复本地 Agent 监听与 WebMCP 工具注册 */
   resumeLocalMcp: () => void
+  /** 一键通过反向 WebSocket 连接本地 @webassistant/mcp-server（1 Agent 独占 1 Page） */
+  connectLocalWs: (override?: { url?: string; token?: string }) => void
+  /** 主动断开与本地 @webassistant/mcp-server 的反向 WebSocket 连接 */
+  disconnectLocalWs: () => void
   navigate: (target: NavigationTarget) => Promise<NavigationResult | undefined>
   back: () => void
   callPageMethod: <T = unknown>(name: string, args?: unknown[], page?: string) => Promise<
@@ -253,9 +266,11 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
   const mcp = shallowRef<BrowserMcpAbility | null>(null)
   const mcpCleanups: Array<() => void> = []
   let webMcpDetach: (() => void) | null = null
+  let wsBridge: WsBridgeController | null = null
+  const localWsUrl = options.localMcpWsUrl?.trim() || DEFAULT_LOCAL_MCP_WS_URL
   let localPaused = localEnabled ? readLocalPausedFlag() : false
   let bridgeActiveCalls = 0
-  const localMcpState = ref<LocalMcpState>(createInitialLocalMcpState(localEnabled, localPaused))
+  const localMcpState = ref<LocalMcpState>(createInitialLocalMcpState(localEnabled, localPaused, localWsUrl))
   let unmounted = false
   let socketStarted = false
 
@@ -274,6 +289,14 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     webMcpDetach = ability.attachWebMcp({
       onStateChange: (state) => {
         if (localPaused) return
+        // 若已通过反向 WS 连接本地 @webassistant/mcp-server，优先保留 WS 活跃态
+        if (localMcpState.value.wsStatus === 'connected') {
+          localMcpState.value = {
+            ...localMcpState.value,
+            tools: ability.listTools('direct'),
+          }
+          return
+        }
         const nextStatus = !state.available
           ? localMcpState.value.transport === 'bridge'
             ? 'active'
@@ -294,17 +317,122 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     })
   }
 
+  function ensureWsBridge(ability: BrowserMcpAbility): WsBridgeController {
+    if (wsBridge) return wsBridge
+    wsBridge = ability.createWsBridge({
+      url: localMcpState.value.wsUrl || localWsUrl,
+      isPaused: () => localPaused,
+      onStateChange: (wsState) => {
+        if (unmounted) return
+        const tools = ability.listTools('direct')
+        if (wsState.status === 'connected') {
+          localMcpState.value = {
+            ...localMcpState.value,
+            status: 'active',
+            transport: 'ws',
+            registeredToolCount: tools.length,
+            busy: wsState.busy || bridgeActiveCalls > 0,
+            lastActivityAt: wsState.lastActivityAt ?? localMcpState.value.lastActivityAt,
+            tools,
+            wsStatus: 'connected',
+            wsUrl: wsState.url,
+            clientName: wsState.clientName,
+            lastHeartbeatAt: wsState.lastHeartbeatAt,
+            latencyMs: wsState.latencyMs,
+            error: null,
+          }
+          return
+        }
+
+        // 若被其他页面独占接管（kicked）或服务端停止监听，清除本 Tab 自动续连标记，防止刷新抢回
+        if (wsState.status === 'disconnected' && wsState.error) {
+          writeLocalWsAuthorizedFlag(false)
+        }
+
+        const wasWs = localMcpState.value.transport === 'ws'
+        localMcpState.value = {
+          ...localMcpState.value,
+          status: localPaused ? 'paused' : wasWs ? 'listening' : localMcpState.value.status,
+          transport: wasWs ? null : localMcpState.value.transport,
+          registeredToolCount: wasWs ? 0 : localMcpState.value.registeredToolCount,
+          busy: wsState.busy || bridgeActiveCalls > 0,
+          tools,
+          wsStatus: wsState.status,
+          wsUrl: wsState.url,
+          clientName: wsState.clientName,
+          lastHeartbeatAt: wsState.lastHeartbeatAt,
+          latencyMs: wsState.latencyMs,
+          error: wsState.error,
+        }
+      },
+    })
+    return wsBridge
+  }
+
+  function connectLocalWs(override?: { url?: string; token?: string }): void {
+    if (!localEnabled) return
+    if (localPaused) {
+      localPaused = false
+      writeLocalPausedFlag(false)
+    }
+    const targetUrl = override?.url?.trim() || localMcpState.value.wsUrl || localWsUrl
+    localMcpState.value = {
+      ...localMcpState.value,
+      status: 'listening',
+      wsUrl: targetUrl,
+      error: null,
+    }
+    writeLocalWsAuthorizedFlag(true)
+    if (!mcp.value) {
+      localMcpState.value = {
+        ...localMcpState.value,
+        wsStatus: 'error',
+        error: '页面能力清单尚未加载完成，请稍后再点击连接',
+      }
+      return
+    }
+    const controller = ensureWsBridge(mcp.value)
+    controller.connect({
+      url: targetUrl,
+      token: override?.token,
+      retryOnInitialFailure: false,
+    })
+  }
+
+  function disconnectLocalWs(): void {
+    writeLocalWsAuthorizedFlag(false)
+    wsBridge?.disconnect()
+    if (localMcpState.value.transport === 'ws') {
+      localMcpState.value = {
+        ...localMcpState.value,
+        status: localPaused ? 'paused' : 'listening',
+        transport: null,
+        registeredToolCount: 0,
+        busy: false,
+        wsStatus: 'disconnected',
+        clientName: null,
+        error: null,
+      }
+    }
+  }
+
   function pauseLocalMcp(): void {
     if (!localEnabled) return
     localPaused = true
     writeLocalPausedFlag(true)
+    writeLocalWsAuthorizedFlag(false)
+    wsBridge?.disconnect()
     webMcpDetach?.()
     webMcpDetach = null
     localMcpState.value = {
       ...localMcpState.value,
       status: 'paused',
+      transport: null,
       registeredToolCount: 0,
       busy: false,
+      wsStatus: 'disconnected',
+      clientName: null,
+      error: null,
       tools: mcp.value ? mcp.value.listTools('direct') : localMcpState.value.tools,
     }
   }
@@ -319,6 +447,7 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
       transport: null,
       registeredToolCount: 0,
       busy: false,
+      error: null,
       tools: mcp.value ? mcp.value.listTools('direct') : localMcpState.value.tools,
     }
     if (mcp.value) {
@@ -328,6 +457,8 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
 
   onUnmounted(() => {
     unmounted = true
+    wsBridge?.dispose()
+    wsBridge = null
     webMcpDetach?.()
     webMcpDetach = null
     for (const cleanup of mcpCleanups.splice(0)) cleanup()
@@ -421,6 +552,13 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
           }),
         )
         if (wantWebMcp) attachLocalWebMcp(ability)
+        // 仅当本标签页此前已由用户手动点击「连接本地 Agent」授权时，刷新后自动续连；全新标签页默认绝不自动连
+        if (localEnabled && !localPaused && readLocalWsAuthorizedFlag()) {
+          ensureWsBridge(ability).connect({
+            url: localMcpState.value.wsUrl || localWsUrl,
+            retryOnInitialFailure: true,
+          })
+        }
         if (wantWindowBridge) {
           mcpCleanups.push(
             ability.attachWindowBridge({
@@ -620,6 +758,8 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
     localMcpState,
     pauseLocalMcp,
     resumeLocalMcp,
+    connectLocalWs,
+    disconnectLocalWs,
     activities,
     clearActivities,
     navigate,

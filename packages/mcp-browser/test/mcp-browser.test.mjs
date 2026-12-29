@@ -560,3 +560,162 @@ test('webMcpAdapter & windowBridge: 上报注册/活跃状态，支持用户主�
   detachWebMcp()
   mcp.dispose()
 })
+
+test('wsBridge: 建连握手、RPC 转发、暂停拦截、通知推送与 kicked 独占切换', async () => {
+  const runtime = createMockRuntime(SAMPLE_MANIFEST)
+  const mcp = createBrowserMcp(runtime)
+
+  const sockets = []
+  class FakeWebSocket {
+    constructor(url) {
+      this.url = url
+      this.readyState = 0
+      this.sent = []
+      this.onopen = null
+      this.onmessage = null
+      this.onerror = null
+      this.onclose = null
+      sockets.push(this)
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data))
+    }
+    close(code = 1000, reason = '') {
+      this.readyState = 3
+      this.onclose?.({ code, reason })
+    }
+    open() {
+      this.readyState = 1
+      this.onopen?.({})
+    }
+    receive(frame) {
+      this.onmessage?.({ data: JSON.stringify(frame) })
+    }
+  }
+
+  let paused = false
+  const states = []
+  const bridge = mcp.createWsBridge({
+    url: 'ws://127.0.0.1:19527',
+    WebSocketImpl: FakeWebSocket,
+    isPaused: () => paused,
+    onStateChange: (st) => states.push({ ...st }),
+    getPageMeta: () => ({
+      origin: 'http://47.98.173.30',
+      url: 'http://47.98.173.30/#/overview',
+      title: '经营总览',
+    }),
+    reconnectBaseMs: 0,
+  })
+
+  bridge.connect({ token: 'secret-1' })
+  assert.equal(sockets.length, 1)
+  assert.equal(sockets[0].url, 'ws://127.0.0.1:19527?token=secret-1')
+
+  sockets[0].open()
+  assert.equal(sockets[0].sent[0].type, 'hello')
+  assert.equal(sockets[0].sent[0].origin, 'http://47.98.173.30')
+
+  sockets[0].receive({ type: 'welcome', serverVersion: '0.1.0', clientName: 'cursor-vscode' })
+  assert.equal(bridge.getState().status, 'connected')
+  assert.equal(bridge.getState().clientName, 'cursor-vscode')
+
+  // RPC 请求转发
+  sockets[0].receive({
+    type: 'rpc_request',
+    id: 'req-1',
+    request: { jsonrpc: '2.0', id: 10, method: 'tools/list' },
+  })
+  await new Promise((r) => setTimeout(r, 20))
+  const rpcResp = sockets[0].sent.find((f) => f.type === 'rpc_response' && f.id === 'req-1')
+  assert.ok(rpcResp)
+  assert.ok(Array.isArray(rpcResp.response.result.tools))
+
+  // 暂停拦截
+  paused = true
+  sockets[0].receive({
+    type: 'rpc_request',
+    id: 'req-2',
+    request: { jsonrpc: '2.0', id: 11, method: 'ping' },
+  })
+  await new Promise((r) => setTimeout(r, 15))
+  const pausedResp = sockets[0].sent.find((f) => f.type === 'rpc_response' && f.id === 'req-2')
+  assert.equal(pausedResp.response.error.code, -32001)
+  paused = false
+
+  // 路由导航应自动推送 state 与 notification
+  await runtime.navigate({ tag: 'order-list' })
+  assert.ok(sockets[0].sent.some((f) => f.type === 'state' && f.currentTag === 'order-list'))
+  assert.ok(
+    sockets[0].sent.some(
+      (f) => f.type === 'notification' && f.notification.method === 'notifications/tools/list_changed',
+    ),
+  )
+
+  // kicked 独占移交：立即断开且不再重连
+  sockets[0].receive({ type: 'kicked', reason: '控制权已移交至其他页面' })
+  assert.equal(bridge.getState().status, 'disconnected')
+  assert.match(bridge.getState().error, /移交/)
+
+  bridge.dispose()
+  mcp.dispose()
+})
+
+test('wsBridge: 双向心跳统计 RTT，看门狗超时自动判定假死断连', async () => {
+  const runtime = createMockRuntime(SAMPLE_MANIFEST)
+  const mcp = createBrowserMcp(runtime)
+
+  let sock = null
+  class FakeWebSocket {
+    constructor() {
+      this.readyState = 0
+      this.sent = []
+      this.closed = false
+      sock = this
+    }
+    send(data) {
+      this.sent.push(JSON.parse(data))
+    }
+    close(code = 1000, reason = '') {
+      this.closed = true
+      this.readyState = 3
+      this.onclose?.({ code, reason })
+    }
+    open() {
+      this.readyState = 1
+      this.onopen?.({})
+    }
+    receive(frame) {
+      this.onmessage?.({ data: JSON.stringify(frame) })
+    }
+  }
+
+  const bridge = mcp.createWsBridge({
+    WebSocketImpl: FakeWebSocket,
+    reconnectBaseMs: 0,
+    heartbeatMs: 25,
+    heartbeatTimeoutMs: 90,
+  })
+
+  bridge.connect()
+  sock.open()
+  sock.receive({ type: 'welcome', serverVersion: '0.2.0', clientName: 'cursor' })
+  assert.equal(bridge.getState().status, 'connected')
+
+  // 等待浏览器主动发 ping 并回 pong，验证 RTT 统计
+  await new Promise((r) => setTimeout(r, 40))
+  const pingFrame = sock.sent.find((f) => f.type === 'ping')
+  assert.ok(pingFrame && typeof pingFrame.ts === 'number')
+  sock.receive({ type: 'pong', ts: pingFrame.ts })
+  assert.ok(typeof bridge.getState().latencyMs === 'number')
+  assert.ok(bridge.getState().lastHeartbeatAt != null)
+
+  // 停止回包超过 heartbeatTimeoutMs，看门狗应主动关闭连接防止假死
+  await new Promise((r) => setTimeout(r, 120))
+  assert.equal(sock.closed, true)
+
+  bridge.dispose()
+  mcp.dispose()
+})
+
+

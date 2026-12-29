@@ -11,7 +11,9 @@ export type AgentProviderMode = 'server' | 'local' | 'both'
 
 export type LocalMcpConnectionStatus = 'disabled' | 'listening' | 'ready' | 'active' | 'paused'
 
-export type LocalMcpTransport = 'webmcp' | 'bridge' | null
+export type LocalMcpTransport = 'ws' | 'webmcp' | 'bridge' | null
+
+export type LocalMcpWsStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
 export interface LocalMcpState {
   status: LocalMcpConnectionStatus
@@ -20,6 +22,18 @@ export interface LocalMcpState {
   busy: boolean
   lastActivityAt: number | null
   tools: McpTool[]
+  /** 反向 WebSocket 连接状态 */
+  wsStatus: LocalMcpWsStatus
+  /** 反向 WebSocket 地址（缺省 ws://127.0.0.1:19527） */
+  wsUrl: string
+  /** 已连接的本地 Agent 名称（如 cursor-vscode / claude-desktop） */
+  clientName: string | null
+  /** 最近一次心跳时间戳（ms） */
+  lastHeartbeatAt: number | null
+  /** 最近一次心跳 RTT 延迟（ms） */
+  latencyMs: number | null
+  /** 连接失败或被其他页面接管（kicked）时的提示 */
+  error: string | null
 }
 
 /** Dock 四态视图：本地已对接 / 服务端对话 / 本地监听引导 / 本地已暂停 */
@@ -30,8 +44,14 @@ export type DockRuntimeView =
   | 'local-paused'
 
 export const LOCAL_MCP_PAUSED_STORAGE_KEY = 'wa:local-mcp-paused:v1'
+export const LOCAL_MCP_WS_AUTHORIZED_KEY = 'wa:local-mcp-ws-authorized:v1'
+export const DEFAULT_LOCAL_MCP_WS_URL = 'ws://127.0.0.1:19527'
 
-export function createInitialLocalMcpState(enabled: boolean, paused = false): LocalMcpState {
+export function createInitialLocalMcpState(
+  enabled: boolean,
+  paused = false,
+  wsUrl = DEFAULT_LOCAL_MCP_WS_URL,
+): LocalMcpState {
   return {
     status: !enabled ? 'disabled' : paused ? 'paused' : 'listening',
     transport: null,
@@ -39,6 +59,12 @@ export function createInitialLocalMcpState(enabled: boolean, paused = false): Lo
     busy: false,
     lastActivityAt: null,
     tools: [],
+    wsStatus: 'disconnected',
+    wsUrl,
+    clientName: null,
+    lastHeartbeatAt: null,
+    latencyMs: null,
+    error: null,
   }
 }
 
@@ -96,7 +122,52 @@ export function writeLocalPausedFlag(paused: boolean, storageKey = LOCAL_MCP_PAU
   }
 }
 
-/** 生成免插件 Chrome DevTools MCP 标准配置（Cursor / Claude Desktop / Claude Code 通用） */
+export function readLocalWsAuthorizedFlag(storageKey = LOCAL_MCP_WS_AUTHORIZED_KEY): boolean {
+  if (typeof sessionStorage === 'undefined') return false
+  try {
+    return sessionStorage.getItem(storageKey) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function writeLocalWsAuthorizedFlag(
+  authorized: boolean,
+  storageKey = LOCAL_MCP_WS_AUTHORIZED_KEY,
+): void {
+  if (typeof sessionStorage === 'undefined') return
+  try {
+    if (authorized) sessionStorage.setItem(storageKey, '1')
+    else sessionStorage.removeItem(storageKey)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** 生成收敛版 @webassistant/mcp-server 标准配置（推荐：零 DOM 权限、1 Agent 独占 1 页面） */
+export function buildWebAssistantMcpConfig(options?: { port?: number; token?: string }): string {
+  const args = ['-y', '@webassistant/mcp-server']
+  if (options?.port && options.port !== 19527) {
+    args.push(`--port=${options.port}`)
+  }
+  if (options?.token?.trim()) {
+    args.push(`--token=${options.token.trim()}`)
+  }
+  return JSON.stringify(
+    {
+      mcpServers: {
+        webassistant: {
+          command: 'npx',
+          args,
+        },
+      },
+    },
+    null,
+    2,
+  )
+}
+
+/** 生成免插件 Chrome DevTools MCP 标准配置（实验性备用：原生 W3C WebMCP） */
 export function buildChromeDevToolsMcpConfig(browserUrl?: string): string {
   const args = [
     '-y',
@@ -122,7 +193,7 @@ export function buildChromeDevToolsMcpConfig(browserUrl?: string): string {
 export function buildLocalAgentPromptHint(pageUrl: string, currentTag?: string | null): string {
   const target = pageUrl || '当前业务系统页面'
   if (currentTag) {
-    return `请打开 ${target}（当前页 <${currentTag}>），先调用 list_webmcp_tools 查看页面已注册的业务工具，然后帮我完成……`
+    return `我已在 ${target}（当前页 <${currentTag}>）点击了「连接本地 Agent」，请先调用 get_site_rules 查看站点规则，再调用页面工具帮我完成……`
   }
-  return `请打开 ${target}，先调用 list_webmcp_tools 查看页面已注册的业务工具，然后帮我完成……`
+  return `我已在 ${target} 点击了「连接本地 Agent」，请先调用 get_site_rules 查看站点规则，再调用页面工具帮我完成……`
 }

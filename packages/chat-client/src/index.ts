@@ -167,10 +167,16 @@ export {
   resolveDockRuntimeView,
   writeLocalPausedFlag,
   type AgentProviderMode,
+  DEFAULT_LOCAL_MCP_WS_URL,
+  LOCAL_MCP_WS_AUTHORIZED_KEY,
+  buildWebAssistantMcpConfig,
+  readLocalWsAuthorizedFlag,
+  writeLocalWsAuthorizedFlag,
   type DockRuntimeView,
   type LocalMcpConnectionStatus,
   type LocalMcpState,
   type LocalMcpTransport,
+  type LocalMcpWsStatus,
 } from './lib/localMcpState.js'
 export type { UseRuntimeHostOptions, UseRuntimeHostReturn } from './composables/useRuntimeHost.js'
 export type { UseAgentChatOptions, UseAgentChatReturn } from './composables/useAgentChat.js'

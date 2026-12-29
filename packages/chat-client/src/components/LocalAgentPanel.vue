@@ -1,18 +1,40 @@
 <template>
   <div class="local-panel">
-    <!-- 顶部状态卡：随 监听中 / 已就绪 / 活跃 / 已暂停 自适应 -->
+    <!-- 顶部状态卡：随 未连接 / 连接中 / 已接入 / 已暂停 自适应 -->
     <div class="local-banner" :class="`is-${localState.status}`">
       <div class="banner-top">
-        <span class="pulse-dot" :class="{ spinning: localState.status === 'listening' || localState.busy }"></span>
+        <span
+          class="pulse-dot"
+          :class="{ spinning: localState.wsStatus === 'connecting' || localState.busy }"
+        ></span>
         <div class="banner-text">
           <strong class="banner-title">{{ bannerTitle }}</strong>
           <p class="banner-desc">{{ bannerDesc }}</p>
         </div>
       </div>
 
+      <p v-if="localState.error" class="banner-error">{{ localState.error }}</p>
+
       <div class="banner-actions">
         <button
-          v-if="isConnected"
+          v-if="localState.wsStatus !== 'connected' && localState.status !== 'paused'"
+          class="btn primary"
+          type="button"
+          :disabled="localState.wsStatus === 'connecting'"
+          @click="onConnectWs"
+        >
+          {{ localState.wsStatus === 'connecting' ? '正在连接本地 MCP…' : '一键连接本地 Agent' }}
+        </button>
+        <button
+          v-if="localState.wsStatus === 'connected'"
+          class="btn danger"
+          type="button"
+          @click="emit('disconnect-ws')"
+        >
+          断开本地连接
+        </button>
+        <button
+          v-else-if="isConnected"
           class="btn danger"
           type="button"
           @click="emit('pause')"
@@ -44,9 +66,37 @@
           最小化
         </button>
       </div>
+
+      <div v-if="localState.wsStatus !== 'connected'" class="ws-adv-wrap">
+        <button
+          class="ws-adv-toggle"
+          type="button"
+          @click="wsAdvOpen = !wsAdvOpen"
+        >
+          {{ wsAdvOpen ? '收起高级连接选项 ▴' : '高级连接选项（端口 / Token）▾' }}
+        </button>
+        <div v-if="wsAdvOpen" class="ws-adv-form">
+          <label class="ws-field">
+            <span>本地 WS 地址</span>
+            <input
+              v-model="wsUrlDraft"
+              type="text"
+              placeholder="ws://127.0.0.1:19527"
+            />
+          </label>
+          <label class="ws-field">
+            <span>配对 Token（可选）</span>
+            <input
+              v-model="wsTokenDraft"
+              type="password"
+              placeholder="仅服务端开启 --token 时填写"
+            />
+          </label>
+        </div>
+      </div>
     </div>
 
-    <!-- 本地 Agent 接入指南：监听中默认展开；已对接后自动折叠 -->
+    <!-- 本地 Agent 接入指南：未连接时默认展开；连接后自动折叠 -->
     <section class="section">
       <button
         class="section-head"
@@ -61,38 +111,46 @@
         <div class="tabs">
           <button
             class="tab"
+            :class="{ active: guideTab === 'ws' }"
+            type="button"
+            @click="guideTab = 'ws'"
+          >
+            MCP（推荐）
+          </button>
+          <button
+            class="tab"
+            :class="{ active: guideTab === 'cli' }"
+            type="button"
+            @click="guideTab = 'cli'"
+          >
+            CLI + Skill
+          </button>
+          <button
+            class="tab"
             :class="{ active: guideTab === 'devtools' }"
             type="button"
             @click="guideTab = 'devtools'"
           >
-            免插件（推荐）
-          </button>
-          <button
-            class="tab"
-            :class="{ active: guideTab === 'profile' }"
-            type="button"
-            @click="guideTab = 'profile'"
-          >
-            复用日常登录态
+            原生 WebMCP
           </button>
         </div>
 
-        <div v-if="guideTab === 'devtools'" class="guide-content">
+        <div v-if="guideTab === 'ws'" class="guide-content">
           <p class="guide-step">
-            <strong>1.</strong> 在 Cursor / Claude Desktop / Claude Code 的 MCP 配置里粘贴下方 JSON（无需安装任何浏览器插件，Agent 启动时会自动拉起支持 WebMCP 的 Chrome）：
+            <strong>1.</strong> 在 Cursor / Claude Desktop / Claude Code 的 MCP 配置里粘贴下方 JSON（零插件、零 Chrome 启动参数、<strong>仅暴露业务工具，绝不暴露 DOM 点击权限，1 Agent 独占 1 页面</strong>）：
           </p>
           <div class="code-box">
             <button
               class="copy-btn"
               type="button"
-              @click="copyText('devtools-json', devtoolsConfig)"
+              @click="copyText('ws-json', wsMcpConfig)"
             >
-              {{ copiedKey === 'devtools-json' ? '已复制 ✓' : '复制配置' }}
+              {{ copiedKey === 'ws-json' ? '已复制 ✓' : '复制配置' }}
             </button>
-            <pre><code>{{ devtoolsConfig }}</code></pre>
+            <pre><code>{{ wsMcpConfig }}</code></pre>
           </div>
           <p class="guide-step">
-            <strong>2.</strong> 重载 MCP 后，直接把下面这句话发给你的本地 Agent：
+            <strong>2.</strong> 先对 Agent 说「<strong>进入监听模式</strong>」（Agent 调用 <code>start_listening</code> 才会占用端口，多窗口不冲突），然后点击上方 <strong>「一键连接本地 Agent」</strong> 接入本页；连上后直接下指令：
           </p>
           <div class="prompt-box">
             <span class="prompt-text">{{ promptHint }}</span>
@@ -106,36 +164,41 @@
           </div>
         </div>
 
-        <div v-else class="guide-content">
+        <div v-else-if="guideTab === 'cli'" class="guide-content">
           <p class="guide-step">
-            <strong>方式 A（官方 DevTools MCP 接管日常 Chrome）：</strong>
-            带调试端口与 WebMCP 标志启动日常 Chrome：
+            <strong>1.</strong> 全局安装 CLI（适合 Cursor / Claude Code / Codex 等带终端的 Agent，零 MCP 缓存坑）：
           </p>
-          <div class="code-box compact">
-            <button
-              class="copy-btn"
-              type="button"
-              @click="copyText('chrome-cmd', chromeLaunchCmd)"
-            >
-              {{ copiedKey === 'chrome-cmd' ? '已复制 ✓' : '复制命令' }}
-            </button>
-            <pre><code>{{ chromeLaunchCmd }}</code></pre>
-          </div>
-          <p class="guide-step">然后在 Agent 的 MCP 配置中使用 `--browserUrl` 连接：</p>
           <div class="code-box">
             <button
               class="copy-btn"
               type="button"
-              @click="copyText('profile-json', devtoolsProfileConfig)"
+              @click="copyText('cli-install', cliInstallCmd)"
             >
-              {{ copiedKey === 'profile-json' ? '已复制 ✓' : '复制配置' }}
+              {{ copiedKey === 'cli-install' ? '已复制 ✓' : '复制命令' }}
             </button>
-            <pre><code>{{ devtoolsProfileConfig }}</code></pre>
+            <pre><code>{{ cliInstallCmd }}</code></pre>
+          </div>
+          <p class="guide-step">
+            <strong>2.</strong> Agent 执行 <code>wa listen</code> 进入监听后，点击上方 <strong>「一键连接本地 Agent」</strong>，之后即可使用 <code>wa rules</code> / <code>wa nav</code> / <code>wa call</code> / <code>wa stop</code>。
+          </p>
+        </div>
+
+        <div v-else class="guide-content">
+          <p class="guide-step">
+            <strong>实验性备选：</strong>使用官方 <code>chrome-devtools-mcp</code> 原生 W3C WebMCP（需 Chrome 146+ 且自带完整 DevTools 权限）：
+          </p>
+          <div class="code-box">
+            <button
+              class="copy-btn"
+              type="button"
+              @click="copyText('devtools-json', devtoolsConfig)"
+            >
+              {{ copiedKey === 'devtools-json' ? '已复制 ✓' : '复制配置' }}
+            </button>
+            <pre><code>{{ devtoolsConfig }}</code></pre>
           </div>
           <p class="guide-step muted">
-            <strong>方式 B：</strong>也可在 Chrome 开启
-            <code>chrome://flags/#enable-webmcp-testing</code>
-            或安装支持标准 <code>document.modelContext</code> 的 WebMCP 扩展（如 WebMCP Bridge / MCP-B）。
+            也可通过 <code>--browserUrl=http://127.0.0.1:9222</code> 复用日常 Chrome，或开启 <code>chrome://flags/#enable-webmcp-testing</code>。
           </p>
         </div>
       </div>
@@ -209,6 +272,7 @@ import HostAssistantActivities from './HostAssistantActivities.vue'
 import {
   buildChromeDevToolsMcpConfig,
   buildLocalAgentPromptHint,
+  buildWebAssistantMcpConfig,
   isLocalMcpConnected,
   type LocalMcpState,
 } from '../lib/localMcpState.js'
@@ -222,6 +286,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (event: 'connect-ws', payload?: { url?: string; token?: string }): void
+  (event: 'disconnect-ws'): void
   (event: 'pause'): void
   (event: 'resume'): void
   (event: 'switch-server'): void
@@ -232,9 +298,20 @@ const emit = defineEmits<{
 const isConnected = computed(() => isLocalMcpConnected(props.localState.status))
 const guideOpen = ref(!isConnected.value)
 const toolsOpen = ref(true)
-const guideTab = ref<'devtools' | 'profile'>('devtools')
+const guideTab = ref<'ws' | 'cli' | 'devtools'>('ws')
+const cliInstallCmd = 'npm i -g @webassistant/mcp-server\nwa listen'
 const expandedTool = ref<string | null>(null)
 const copiedKey = ref<string | null>(null)
+const wsAdvOpen = ref(false)
+const wsUrlDraft = ref(props.localState.wsUrl || 'ws://127.0.0.1:19527')
+const wsTokenDraft = ref('')
+
+watch(
+  () => props.localState.wsUrl,
+  (url) => {
+    if (url && !wsAdvOpen.value) wsUrlDraft.value = url
+  },
+)
 
 watch(isConnected, (connected) => {
   // 一旦检测到本地客户端对接上，自动收起接入指南，突出工具与调用状态
@@ -246,9 +323,20 @@ const currentUrl = computed(() => {
   return window.location.href
 })
 
+const wsMcpConfig = computed(() => {
+  let port: number | undefined
+  try {
+    const parsed = new URL(wsUrlDraft.value)
+    if (parsed.port) port = Number(parsed.port)
+  } catch {
+    // ignore malformed draft url
+  }
+  return buildWebAssistantMcpConfig({
+    port,
+    token: wsTokenDraft.value || undefined,
+  })
+})
 const devtoolsConfig = buildChromeDevToolsMcpConfig()
-const devtoolsProfileConfig = buildChromeDevToolsMcpConfig('http://127.0.0.1:9222')
-const chromeLaunchCmd = 'google-chrome --remote-debugging-port=9222 --enable-features=WebMCP'
 const promptHint = computed(() => buildLocalAgentPromptHint(currentUrl.value, props.currentTag))
 
 const pageTools = computed(() => {
@@ -265,28 +353,50 @@ const globalTools = computed(() => {
 const bannerTitle = computed(() => {
   const st = props.localState
   if (st.status === 'paused') return '已暂停本地 Agent 接管'
-  if (st.busy) return '本地 Agent 正在操作当前页面…'
+  if (st.busy) return `${st.clientName || '本地 Agent'} 正在操作当前页面…`
+  if (st.wsStatus === 'connecting') return '正在连接本地 @webassistant/mcp-server…'
+  if (st.wsStatus === 'connected') {
+    const who = st.clientName || '本地 Agent'
+    return `${who} 已连接（独占控制 · ${st.registeredToolCount || st.tools.length} 个工具）`
+  }
   if (st.status === 'active') {
     return `本地 Agent 已接入（${st.registeredToolCount || st.tools.length} 个工具）`
   }
   if (st.status === 'ready') {
     return `WebMCP 已就绪（已注册 ${st.registeredToolCount || st.tools.length} 个工具）`
   }
-  return '正在监听本地 Agent 接入…'
+  return '本地 Agent 未连接（等待点击授权）'
 })
 
 const bannerDesc = computed(() => {
   const st = props.localState
   if (st.status === 'paused') {
-    return '已注销浏览器 WebMCP 工具并拦截外部调用，刷新当前页后仍保持暂停。'
+    return '已断开本地连接并拦截外部调用，刷新当前页后仍保持暂停。'
+  }
+  if (st.wsStatus === 'connected') {
+    const hb =
+      st.latencyMs != null
+        ? `心跳正常（${st.latencyMs}ms）`
+        : st.lastHeartbeatAt
+          ? `心跳正常（${formatClock(st.lastHeartbeatAt)}）`
+          : '心跳检测中'
+    const last = st.lastActivityAt ? ` · 最近调用 ${formatClock(st.lastActivityAt)}` : ' · 等待指令'
+    return `反向 WS（${st.wsUrl}）· ${hb}${last}。`
   }
   if (st.status === 'active' || st.status === 'ready') {
     const src = st.transport === 'bridge' ? '同源 Bridge' : 'W3C WebMCP'
     const last = st.lastActivityAt ? ` · 最近调用 ${formatClock(st.lastActivityAt)}` : ' · 等待指令'
     return `通道：${src}${last}。接管期间建议最小化面板，随时可在此中断。`
   }
-  return '当前浏览器未检测到 document.modelContext；请按下方指南在 Cursor / Claude 中配置，接入后会自动切换并最小化。'
+  return '先让 Agent 调用 start_listening 进入监听模式，再点击下方「一键连接本地 Agent」即可独占接管本页。'
 })
+
+function onConnectWs(): void {
+  emit('connect-ws', {
+    url: wsUrlDraft.value.trim() || undefined,
+    token: wsTokenDraft.value.trim() || undefined,
+  })
+}
 
 function formatClock(ts: number): string {
   const d = new Date(ts)
@@ -628,5 +738,62 @@ async function copyText(key: string, text: string): Promise<void> {
   margin: 0;
   font-size: 11.5px;
   color: var(--wa-text-muted, #9ca3af);
+}
+
+.banner-error {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.ws-adv-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ws-adv-toggle {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 11px;
+  color: var(--wa-text-secondary, #6b7280);
+  cursor: pointer;
+}
+.ws-adv-toggle:hover {
+  color: var(--wa-text, #1f2937);
+}
+
+.ws-adv-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.ws-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--wa-text-secondary, #4b5563);
+}
+.ws-field input {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #fff;
+  color: var(--wa-text, #111827);
 }
 </style>

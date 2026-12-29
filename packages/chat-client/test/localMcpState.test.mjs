@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   buildChromeDevToolsMcpConfig,
   buildLocalAgentPromptHint,
+  buildWebAssistantMcpConfig,
   createInitialLocalMcpState,
   resolveDockRuntimeView,
 } from '../src/lib/localMcpState.ts'
@@ -71,7 +72,15 @@ test('createInitialLocalMcpState 与 chrome-devtools-mcp 配置生成', () => {
   const attachedCfg = JSON.parse(buildChromeDevToolsMcpConfig('http://127.0.0.1:9222'))
   assert.ok(attachedCfg.mcpServers['chrome-devtools'].args.includes('--browserUrl=http://127.0.0.1:9222'))
 
+  const wsCfg = JSON.parse(buildWebAssistantMcpConfig({ port: 19528, token: 'abc' }))
+  assert.deepEqual(wsCfg.mcpServers.webassistant.args, [
+    '-y',
+    '@webassistant/mcp-server',
+    '--port=19528',
+    '--token=abc',
+  ])
+
   const prompt = buildLocalAgentPromptHint('http://47.98.173.30/overview', 'store-overview')
   assert.match(prompt, /store-overview/)
-  assert.match(prompt, /list_webmcp_tools/)
+  assert.match(prompt, /get_site_rules/)
 })

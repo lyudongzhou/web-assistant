@@ -41,3 +41,17 @@ export {
   type WindowBridgeOptions,
   type WindowBridgeTarget,
 } from './windowBridge.js'
+export {
+  DEFAULT_LOCAL_MCP_WS_URL,
+  WS_BRIDGE_SESSION_STORAGE_KEY,
+  createWsBridge,
+  type BrowserToServerWsFrame,
+  type ServerToBrowserWsFrame,
+  type WebSocketConstructorLike,
+  type WebSocketLike,
+  type WsBridgeConnectOverride,
+  type WsBridgeController,
+  type WsBridgeOptions,
+  type WsBridgeState,
+  type WsBridgeStatus,
+} from './wsBridge.js'
