@@ -1,7 +1,7 @@
 // wc.pages.json v2 —— 一个 framework 批次的构建清单，是「唯一真相来源」：
 // vite-plugin-wc 读它决定怎么打包，analyzer 读它生成 manifest。
 // 命名规则（tag / 入口名 / 产物路径）统一放在本文件，避免插件与 analyzer 各算一套导致漂移。
-import type { ManifestDataSource, ManifestParam } from './manifest.js'
+import type { ManifestDataSource, ManifestParam, ManifestPolicy } from './manifest.js'
 
 export interface WcPageEntry {
   /** 路由名（PascalCase），供 router.push({ name }) 使用 */
@@ -37,6 +37,11 @@ export interface WcPageEntry {
    * 注意：声明 ≠ 自动上报。runtime 零采集，仍需调用点显式 `apiBus.report`。
    */
   dataSources?: ManifestDataSource[]
+  /**
+   * 页面方法策略覆盖（按方法名映射策略标签列表，优先级高于 JSDoc `@wa-policy`）。
+   * 适合在不改老页面源码的情况下批量标注执行策略。
+   */
+  methodPolicies?: Record<string, string[]>
 }
 
 /**
@@ -58,6 +63,8 @@ export interface WcShellConfig {
   component: string
   /** 可选的外壳级规则（与 config.rules 同款声明） */
   rules?: WcRuleEntry[]
+  /** 可选的 Shell 方法策略覆盖（按方法名映射策略标签列表，优先级高于 JSDoc `@wa-policy`） */
+  methodPolicies?: Record<string, string[]>
 }
 
 export interface WcPagesConfig {
@@ -77,6 +84,11 @@ export interface WcPagesConfig {
   sharedStyles?: string[]
   /** 全局 Shell Ambient MCP 配置（外壳级全局方法与规则，任意页面均可直接调用） */
   shell?: WcShellConfig
+  /**
+   * 方法执行策略注册表（可扩展/覆盖内置的 `read` / `auto` / `confirm`）。
+   * 声明策略的 UI 徽章、给 Agent 的提示词解释与 MCP 行为注解，随 manifest 下发。
+   */
+  policies?: Record<string, ManifestPolicy>
   /**
    * 本批次（本 manifest）共享的 agent 规则 —— 一波页面一波规则。
    * analyzer / wcManifestPlugin 自动收集正文并内联进 `manifest.rules`（供 agent-server 注入 prompt）。

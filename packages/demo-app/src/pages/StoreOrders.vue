@@ -200,7 +200,9 @@ function openRefundDialog(preset: RefundDialogPreset = {}) {
 }
 
 defineExpose({
+  /** 按状态或关键词筛选订单列表 @wa-policy read */
   filterOrders,
+  /** 打开售后补偿弹窗并预填方案与金额 @wa-policy confirm */
   openRefundDialog,
 })
 

@@ -140,6 +140,49 @@ export function leadingComment(node: AnyNode): string {
     .trim()
 }
 
+/**
+ * 从方法声明或 defineExpose 属性的紧邻注释中解析描述与 `@wa-policy` 标签列表。
+ * 支持单标签 `@wa-policy auto`、多标签 `@wa-policy confirm, batch-auto` 或多行 `@wa-policy`。
+ */
+export function extractMethodDoc(node: AnyNode): { description: string; policies: string[] } {
+  const comments = (node.leadingComments ?? []) as Array<{ value: string }>
+  if (!comments.length) return { description: '', policies: [] }
+  const raw = comments[comments.length - 1].value
+  const policies: string[] = []
+  const seen = new Set<string>()
+  const descLines: string[] = []
+
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const cleaned = rawLine
+      .replace(/^\s*\*+\s?/, '')
+      .replace(/\s*\*+\/\s*$/, '')
+      .trim()
+    if (!cleaned) continue
+
+    const stripped = cleaned
+      .replace(/@wa-policy\s+([^\n]+)/gi, (_match, list: string) => {
+        for (const token of list.split(/[\s,]+/)) {
+          const name = token.trim()
+          if (name && !seen.has(name)) {
+            seen.add(name)
+            policies.push(name)
+          }
+        }
+        return ''
+      })
+      .trim()
+
+    if (stripped) {
+      descLines.push(stripped.replace(/^[@*/\s]+/, '').replace(/[\s*/]+$/, '').trim())
+    }
+  }
+
+  return {
+    description: descLines.filter(Boolean).join(' ').trim(),
+    policies,
+  }
+}
+
 /** 从路由 path 提取参数：/users/:id → [{ name:'id', type:'string' }] */
 export function extractParams(routePath: string): ManifestParam[] {
   const out: ManifestParam[] = []
@@ -280,9 +323,11 @@ function extractExpose(call: AnyNode, exposes: ManifestMethod[], localFns: Map<s
     if (prop.type === 'SpreadElement') continue
     const name = prop.key?.name ?? prop.key?.value
     if (!name) continue
-    // 值为标识符时（defineExpose({ refresh })），签名与 JSDoc 回到顶层声明处取
+    // 值为标识符时（defineExpose({ refresh })），签名、JSDoc 与 @wa-policy 回到顶层声明处取
     const local = prop.value?.type === 'Identifier' ? localFns.get(String(prop.value.name)) : undefined
-    const description = leadingComment(prop) || local?.description || ''
+    const propDoc = extractMethodDoc(prop)
+    const description = propDoc.description || local?.description || ''
+    const policies = propDoc.policies.length ? propDoc.policies : (local?.policies ?? [])
     const schema = ctx.signatureSchema(prop.value) ?? extractFunctionSchema(prop.value, localFns)
     exposes.push({
       name: String(name),
@@ -292,15 +337,17 @@ function extractExpose(call: AnyNode, exposes: ManifestMethod[], localFns: Map<s
       description: description || undefined,
       ...(schema?.inputSchema ? { inputSchema: schema.inputSchema } : {}),
       ...(schema?.paramNames.length ? { paramNames: schema.paramNames } : {}),
+      ...(policies.length ? { policies } : {}),
     })
   }
 }
 
-/** 顶层函数登记：function foo(){} / const foo = () => {} → { signature, description, schema } */
+/** 顶层函数登记：function foo(){} / const foo = () => {} → { signature, description, schema, policies } */
 interface LocalFn {
   signature?: string
   description?: string
   schema?: SignatureSchemaInfo
+  policies?: string[]
 }
 
 function collectLocalFunctions(body: AnyNode[]): Map<string, LocalFn> {
@@ -309,9 +356,14 @@ function collectLocalFunctions(body: AnyNode[]): Map<string, LocalFn> {
     const signature = serializeFunctionType(init)
     const schema = extractFunctionSchema(init)
     const commentSource = commentNode ?? init
-    const description = commentSource ? leadingComment(commentSource) : ''
-    if (signature || description || schema) {
-      out.set(String(name), { signature, description: description || undefined, schema })
+    const doc = commentSource ? extractMethodDoc(commentSource) : { description: '', policies: [] }
+    if (signature || doc.description || schema || doc.policies.length) {
+      out.set(String(name), {
+        signature,
+        description: doc.description || undefined,
+        schema,
+        ...(doc.policies.length ? { policies: doc.policies } : {}),
+      })
     }
   }
   for (const statement of body) {

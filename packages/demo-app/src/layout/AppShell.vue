@@ -86,20 +86,41 @@ watch(
 
 // 全局 Shell Ambient MCP 唯一声明处（wc.pages.json 的 shell.component 指向本文件，任意页面均可直接调用）
 defineExpose({
-  /** 打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面；theme-customizer 任意模式可开） */
+  /**
+   * 打开独立子 MCP 浮层（颠覆模式下原地弹出，不跳转页面；theme-customizer 任意模式可开）
+   * @wa-policy confirm
+   */
   openOverlay: (input: OpenOverlayInput) => openOverlay(input),
-  /** 更新指定或当前焦点的子 MCP 浮层 */
+  /**
+   * 更新指定或当前焦点的子 MCP 浮层
+   * @wa-policy auto
+   */
   updateOverlay: (instanceId: string | undefined, patch: Record<string, unknown>) =>
     updateOverlay(instanceId, patch),
-  /** 关闭指定或当前焦点的子 MCP 浮层 */
+  /**
+   * 关闭指定或当前焦点的子 MCP 浮层
+   * @wa-policy auto
+   */
   closeOverlay: (instanceId?: string) => closeOverlay(instanceId),
-  /** 列出当前所有已打开的子 MCP 浮层与焦点状态 */
+  /**
+   * 列出当前所有已打开的子 MCP 浮层与焦点状态
+   * @wa-policy read
+   */
   listOverlays: () => listOverlays(),
-  /** 切换温和升级（gentle）或颠覆升级（disruptive）模式 */
+  /**
+   * 切换温和升级（gentle）或颠覆升级（disruptive）模式
+   * @wa-policy auto
+   */
   setLayoutMode: (mode: UpgradeMode) => switchLayoutMode(mode),
-  /** 切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度 */
+  /**
+   * 切换 Dock 与浮层的主题预设、浮层独立皮肤、圆角或宽度
+   * @wa-policy auto
+   */
   setTheme: (patch: Partial<ThemeState> & { reset?: boolean }) => setTheme(patch),
-  /** 打开或关闭外观定制子 MCP 浮层 */
+  /**
+   * 打开或关闭外观定制子 MCP 浮层
+   * @wa-policy auto
+   */
   openThemeCustomizer: (open?: boolean) => openThemeCustomizer(open),
 })
 </script>

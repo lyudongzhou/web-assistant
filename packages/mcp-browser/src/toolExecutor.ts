@@ -6,8 +6,10 @@
 //     + 全局 shell__<method> + 仅当前激活页 <tag>__<method>
 import type {
   ManifestMethod,
+  ManifestPolicy,
   McpCallResult,
   McpTool,
+  McpToolAnnotations,
   ObservationMatch,
 } from '@webassistant/protocol'
 import { withActivityOrigin, type Runtime } from '@webassistant/wc-runtime-core'
@@ -70,7 +72,63 @@ function sanitizeToolSegment(raw: string): string {
   return raw.replace(/[^A-Za-z0-9_.-]/g, '_')
 }
 
-function methodToDirectTool(prefix: string, method: ManifestMethod, scopeLabel: string): McpTool {
+interface ResolvedMethodPolicyInfo {
+  annotations: McpToolAnnotations
+  requiresUserConfirmation: boolean
+  resultHints: string[]
+}
+
+function resolveMethodPolicyInfo(
+  policyNames: string[] | undefined,
+  catalog: Record<string, ManifestPolicy>,
+): ResolvedMethodPolicyInfo {
+  if (!policyNames?.length) {
+    return {
+      annotations: { readOnlyHint: false },
+      requiresUserConfirmation: false,
+      resultHints: [],
+    }
+  }
+  let readOnlyHint: boolean | undefined
+  let destructiveHint: boolean | undefined
+  let idempotentHint: boolean | undefined
+  let requiresUserConfirmation = false
+  const resultHints: string[] = []
+
+  for (const name of policyNames) {
+    const def = catalog[name]
+    if (!def) continue
+    if (def.annotations?.destructiveHint) destructiveHint = true
+    else if (destructiveHint === undefined && def.annotations?.destructiveHint === false) {
+      destructiveHint = false
+    }
+    if (def.annotations?.readOnlyHint === false) readOnlyHint = false
+    else if (readOnlyHint === undefined && def.annotations?.readOnlyHint === true) {
+      readOnlyHint = true
+    }
+    if (def.annotations?.idempotentHint === false) idempotentHint = false
+    else if (idempotentHint === undefined && def.annotations?.idempotentHint === true) {
+      idempotentHint = true
+    }
+    if (def.requiresUserConfirmation) requiresUserConfirmation = true
+    if (def.resultHint?.trim()) resultHints.push(def.resultHint.trim())
+  }
+
+  if (destructiveHint) readOnlyHint = false
+  const annotations: McpToolAnnotations = {
+    readOnlyHint: readOnlyHint ?? false,
+    ...(destructiveHint !== undefined ? { destructiveHint } : {}),
+    ...(idempotentHint !== undefined ? { idempotentHint } : {}),
+  }
+  return { annotations, requiresUserConfirmation, resultHints }
+}
+
+function methodToDirectTool(
+  prefix: string,
+  method: ManifestMethod,
+  scopeLabel: string,
+  policyCatalog: Record<string, ManifestPolicy>,
+): McpTool {
   const sig = method.signature ? compactSignature(method.signature) : undefined
   const inputSchema: Record<string, unknown> = method.inputSchema
     ? method.inputSchema
@@ -86,13 +144,16 @@ function methodToDirectTool(prefix: string, method: ManifestMethod, scopeLabel: 
           },
         },
       }
+  const policyInfo = resolveMethodPolicyInfo(method.policies, policyCatalog)
+  const policyPrefix = method.policies?.length ? `[${method.policies.join(',')}] ` : ''
+  const baseDesc = method.description?.trim()
+    ? method.description.trim()
+    : `${scopeLabel}方法 ${method.name}${sig ?? '()'}`
   return {
     name: `${prefix}${sanitizeToolSegment(method.name)}`,
-    description: method.description?.trim()
-      ? method.description.trim()
-      : `${scopeLabel}方法 ${method.name}${sig ?? '()'}`,
+    description: `${policyPrefix}${baseDesc}`,
     inputSchema,
-    annotations: { readOnlyHint: false },
+    annotations: policyInfo.annotations,
   }
 }
 
@@ -274,8 +335,9 @@ export function createToolExecutor(
     ]
 
     const index = manifestStore.getManifestIndex()
+    const policyCatalog = manifestStore.getPolicies()
     for (const method of index.shell?.exposes ?? []) {
-      tools.push(methodToDirectTool(SHELL_PREFIX, method, '全局 Shell '))
+      tools.push(methodToDirectTool(SHELL_PREFIX, method, '全局 Shell ', policyCatalog))
     }
 
     const activeTag = runtime.current?.route.tag
@@ -283,7 +345,9 @@ export function createToolExecutor(
       const pageMeta = manifestStore.getPage(activeTag)
       const slice = manifestStore.getPageContextSync(activeTag)
       const shellNames = new Set((index.shell?.exposes ?? []).map((m) => m.name))
-      const exposedMap = new Map((pageMeta?.exposes ?? []).map((m) => [m.name, m]))
+      const exposedMap = new Map(
+        (slice.exposes?.length ? slice.exposes : (pageMeta?.exposes ?? [])).map((m) => [m.name, m]),
+      )
       const liveExposed = runtime.getPageExposed(activeTag)
       const liveNames = liveExposed
         ? Object.keys(liveExposed).filter((k) => typeof liveExposed[k] === 'function')
@@ -295,16 +359,29 @@ export function createToolExecutor(
         if (shellNames.has(name) && !exposedMap.has(name)) continue
         seen.add(name)
         const meta = exposedMap.get(name) ?? { name }
-        tools.push(methodToDirectTool(prefix, meta, `页面 <${activeTag}> `))
+        tools.push(methodToDirectTool(prefix, meta, `页面 <${activeTag}> `, policyCatalog))
       }
       for (const method of slice.exposes ?? []) {
         if (seen.has(method.name)) continue
         seen.add(method.name)
-        tools.push(methodToDirectTool(prefix, method, `页面 <${activeTag}> `))
+        tools.push(methodToDirectTool(prefix, method, `页面 <${activeTag}> `, policyCatalog))
       }
     }
 
     return tools
+  }
+
+  function findMethodMeta(targetTag: string | undefined, methodName: string): ManifestMethod | undefined {
+    if (targetTag) {
+      const slice = manifestStore.getPageContextSync(targetTag)
+      const fromSlice = slice.exposes?.find((m) => m.name === methodName)
+      if (fromSlice) return fromSlice
+      const pageMeta = manifestStore.getPage(targetTag)
+      const fromPage = pageMeta?.exposes?.find((m) => m.name === methodName)
+      if (fromPage) return fromPage
+    }
+    const index = manifestStore.getManifestIndex()
+    return index.shell?.exposes?.find((m) => m.name === methodName)
   }
 
   function listTools(projection: ToolProjection = 'direct'): McpTool[] {
@@ -362,6 +439,8 @@ export function createToolExecutor(
         error: `方法「${methodName}」不存在或不可调用；当前可用：${available.join('、') || '（无）'}`,
       }
     }
+    const methodMeta = findMethodMeta(targetTag, methodName)
+    const policyInfo = resolveMethodPolicyInfo(methodMeta?.policies, manifestStore.getPolicies())
     try {
       let isAsync = false
       const outcome = await withActivityOrigin('agent', async () => {
@@ -379,6 +458,9 @@ export function createToolExecutor(
           target: methodName,
           async: isAsync,
           ...(outcome !== undefined ? { value: outcome } : {}),
+          ...(methodMeta?.policies?.length ? { policies: methodMeta.policies } : {}),
+          ...(policyInfo.requiresUserConfirmation ? { requiresUserConfirmation: true } : {}),
+          ...(policyInfo.resultHints.length ? { policyHint: policyInfo.resultHints.join(' ') } : {}),
         },
       }
     } catch (cause) {

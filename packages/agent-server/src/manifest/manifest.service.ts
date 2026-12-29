@@ -7,6 +7,7 @@ import type {
   AgentSession,
   ManifestIndex,
   ManifestPage,
+  ManifestPolicy,
   ManifestRule,
   PageObservation,
   RuntimeManifest,
@@ -400,6 +401,19 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private appendPoliciesSection(lines: string[], policies?: Record<string, ManifestPolicy>): void {
+    const entries = Object.entries(policies ?? {})
+    if (!entries.length) return
+    lines.push('', '方法执行策略（以下标签会标注在方法名旁，请严格遵守）：')
+    for (const [name, def] of entries) {
+      lines.push(`- [${name}]（${def.label}）：${def.prompt}`)
+    }
+  }
+
+  private formatPolicyTag(policies?: string[]): string {
+    return policies?.length ? ` [${policies.join(',')}]` : ''
+  }
+
   /** 按会话模式构建 Agent 上下文：client-mcp 会话走浏览器索引 + 快照，其余走服务端 manifest */
   buildAgentContextForSession(session?: SessionContextWithMcp): string {
     if (!session?.clientMcp || !session.manifestIndex) {
@@ -407,7 +421,7 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
     }
     const index = session.manifestIndex
     const activeTag = session.currentPage?.tag ?? session.currentPageSnapshot?.tag
-    // ── 前缀区（静态稳定：按角色 → 通用规则 → 全局规则 → Shell → 精简页面目录，保住 LLM Prefix Prompt Caching）──
+    // ── 前缀区（静态稳定：按角色 → 通用规则 → 全局规则 → 策略字典 → Shell → 精简页面目录，保住 LLM Prefix Prompt Caching）──
     const lines = ['你是一个网页助手，需要根据用户目标选择并操作页面。']
     this.appendGeneralRules(lines)
 
@@ -417,13 +431,17 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
       for (const rule of projectRules) lines.push(`- [${rule.name}] ${rule.instructions}`)
     }
 
+    this.appendPoliciesSection(lines, index.policies)
+
     const shellExposes = index.shell?.exposes ?? []
     const shellRules = (index.shell?.rules ?? []).filter((r) => !r.disabled)
     const shellMethodNames = new Set(shellExposes.map((m) => m.name))
     if (shellExposes.length || shellRules.length) {
       lines.push('', '[全局 Shell MCP 可用方法（任意页面均可直接调用 call_page_method）]')
       for (const m of shellExposes) {
-        lines.push(`  - ${m.name}${compactSignature(m.signature)}${m.description ? `：${m.description}` : ''}`)
+        lines.push(
+          `  - ${m.name}${compactSignature(m.signature)}${this.formatPolicyTag(m.policies)}${m.description ? `：${m.description}` : ''}`,
+        )
       }
       for (const rule of shellRules) {
         lines.push(`  - [规则:${rule.name}] ${rule.instructions}`)
@@ -497,7 +515,9 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
           lines.push('', `[当前页 <${activeTag}> 可用方法]`)
           for (const name of order) {
             const m = fromSlice.get(name)
-            lines.push(`  - ${name}${compactSignature(m?.signature)}${m?.description ? `：${m.description}` : ''}`)
+            lines.push(
+              `  - ${name}${compactSignature(m?.signature)}${this.formatPolicyTag(m?.policies)}${m?.description ? `：${m.description}` : ''}`,
+            )
           }
           lines.push('  （调用方式：call_page_method({ name: "<方法名>", args: [按上面签名顺序传实参] })；签名带参数的方法必须给 args）')
         }
@@ -516,7 +536,7 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
   buildAgentContext(session?: SessionContextState): string {
     const manifest = this.getManifest()
     const activeTag = session?.currentPage?.tag
-    // ── 前缀区（静态稳定：按角色 → 通用规则 → 全局项目规则 → 静态页面目录排列，最大化命中 LLM Prefix Prompt Caching）──
+    // ── 前缀区（静态稳定：按角色 → 通用规则 → 全局项目规则 → 策略字典 → 静态页面目录排列，最大化命中 LLM Prefix Prompt Caching）──
     const lines = ['你是一个网页助手，需要根据用户目标选择并操作页面。']
 
     this.appendGeneralRules(lines)
@@ -528,6 +548,8 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
       for (const rule of projectRules) lines.push(`- [${rule.name}] ${rule.instructions}`)
     }
 
+    this.appendPoliciesSection(lines, manifest.policies)
+
     // 全局 Shell Ambient MCP：只注入一次在静态前缀区，任意页面均可直接通过 call_page_method 调用（不随切页破坏缓存）
     const shellExposes = manifest.shell?.exposes ?? []
     const shellRules = (manifest.shell?.rules ?? []).filter((r) => !r.disabled)
@@ -535,7 +557,9 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
     if (shellExposes.length || shellRules.length) {
       lines.push('', '[全局 Shell MCP 可用方法（任意页面均可直接调用 call_page_method）]')
       for (const m of shellExposes) {
-        lines.push(`  - ${m.name}${compactSignature(m.signature)}${m.description ? `：${m.description}` : ''}`)
+        lines.push(
+          `  - ${m.name}${compactSignature(m.signature)}${this.formatPolicyTag(m.policies)}${m.description ? `：${m.description}` : ''}`,
+        )
       }
       for (const rule of shellRules) {
         lines.push(`  - [规则:${rule.name}] ${rule.instructions}`)
@@ -639,7 +663,9 @@ export class ManifestService implements OnModuleInit, OnModuleDestroy {
           lines.push('', `[当前页 <${tag}> 可用方法]`)
           for (const name of order) {
             const m = fromManifest.get(name)
-            lines.push(`  - ${name}${compactSignature(m?.signature)}${m?.description ? `：${m.description}` : ''}`)
+            lines.push(
+              `  - ${name}${compactSignature(m?.signature)}${this.formatPolicyTag(m?.policies)}${m?.description ? `：${m.description}` : ''}`,
+            )
           }
           lines.push('  （调用方式：call_page_method({ name: "<方法名>", args: [按上面签名顺序传实参] })；签名带参数的方法必须给 args）')
         }

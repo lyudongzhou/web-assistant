@@ -2,10 +2,12 @@
 // 1. 兼容单文件 manifest.json（当前默认）；
 // 2. 预留大站点拆分的 loadPageChunk(tag) 按需懒加载与内存缓存。
 import {
+  BUILTIN_POLICIES,
   MANIFEST_VERSION,
   type ManifestIndex,
   type ManifestPage,
   type ManifestPageIndex,
+  type ManifestPolicy,
   type PageContextSlice,
   type RuntimeManifest,
 } from '@webassistant/protocol'
@@ -37,6 +39,7 @@ export interface PageSearchHit {
 
 export interface ManifestStore {
   getManifestIndex(): ManifestIndex
+  getPolicies(): Record<string, ManifestPolicy>
   searchPages(query: string, limit?: number): PageSearchHit[]
   getPageContext(tag: string): Promise<PageContextSlice>
   getPageContextSync(tag: string): PageContextSlice
@@ -79,6 +82,7 @@ function pageToSlice(page: ManifestPage): PageContextSlice {
     ...(m.description ? { description: m.description } : {}),
     ...(m.inputSchema ? { inputSchema: m.inputSchema } : {}),
     ...(m.paramNames?.length ? { paramNames: m.paramNames } : {}),
+    ...(m.policies?.length ? { policies: m.policies } : {}),
   }))
   const rules = (page.rules ?? [])
     .filter((r) => !r.disabled)
@@ -109,6 +113,11 @@ export function createManifestStore(options: ManifestStoreOptions): ManifestStor
     return options.getManifest()?.pages.find((p) => p.tag === tag)
   }
 
+  function getPolicies(): Record<string, ManifestPolicy> {
+    const custom = options.getManifest()?.policies
+    return custom ? { ...BUILTIN_POLICIES, ...custom } : { ...BUILTIN_POLICIES }
+  }
+
   function getManifestIndex(): ManifestIndex {
     const manifest = options.getManifest()
     if (!manifest) {
@@ -130,9 +139,11 @@ export function createManifestStore(options: ManifestStoreOptions): ManifestStor
             : {}),
         }
       : undefined
+    const hasPolicies = Boolean(manifest.policies && Object.keys(manifest.policies).length)
     return {
       version: MANIFEST_VERSION,
       ...(shell && (shell.exposes?.length || shell.rules?.length) ? { shell } : {}),
+      ...(hasPolicies ? { policies: manifest.policies } : {}),
       ...(activeRules.length ? { rules: activeRules } : {}),
       pages: manifest.pages.map(projectPageToIndex),
     }
@@ -253,6 +264,7 @@ export function createManifestStore(options: ManifestStoreOptions): ManifestStor
 
   return {
     getManifestIndex,
+    getPolicies,
     searchPages,
     getPageContext,
     getPageContextSync,

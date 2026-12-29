@@ -43,7 +43,7 @@
       ],
       "props": [],
       "events": [],
-      "description": "Web-MCP 核心概念页，向用户讲解 Web-MCP 的定义、与传统后端 MCP 的差异、四层架构、升级路径和安全边界，并支持按专题聚焦展示。",
+      "description": "Web-MCP 核心概念页，向用户讲解 Web-MCP 是什么、与传统后端 MCP 的差异、四层架构、升级路径与安全边界，并支持按专题聚焦查看。",
       "keywords": [
         "Web-MCP",
         "核心概念",
@@ -51,13 +51,13 @@
         "升级路径",
         "安全边界",
         "专题聚焦",
-        "概念讲解"
+        "概念介绍"
       ],
       "exampleQueries": [
-        "Web-MCP 是什么？和传统后端 MCP 有什么区别？",
-        "帮我看看 Web-MCP 的四层架构",
-        "只展示升级路径和安全边界这两部分",
-        "恢复显示全部概念板块"
+        "Web-MCP 到底是什么？和传统后端 MCP 有什么区别？",
+        "帮我看看 Web-MCP 的四层架构是怎么设计的",
+        "只展示升级路径这一部分",
+        "人机协同的安全边界有哪些？"
       ],
       "exposeNames": [
         "focusTopic",
@@ -81,22 +81,22 @@
       ],
       "props": [],
       "events": [],
-      "description": "WebAssistant 用法指南页面，介绍 Web-MCP 的安装、老项目改造、新项目规范、Manifest、分析工具、部署与排查，并支持按章节聚焦查看。",
+      "description": "WebAssistant 用法指南页面，提供 Web-MCP 的安装、老项目改造、新项目规范、Manifest v2、分析工具、部署与排查等完整文档，并支持按章节聚焦查看。",
       "keywords": [
-        "用法指南",
-        "Web-MCP",
-        "安装",
+        "WebAssistant 用法",
+        "Web-MCP 指南",
         "老项目改造",
-        "Manifest",
-        "部署",
-        "排查",
+        "Manifest v2",
+        "wc-analyze",
+        "Agent Server 部署",
+        "常见排查",
         "章节聚焦"
       ],
       "exampleQueries": [
-        "WebAssistant 怎么安装和使用？",
+        "WebAssistant 怎么用？",
         "老项目怎么零侵入接入 Web-MCP？",
-        "帮我看看部署和公网防刷的章节",
-        "Manifest v2 和 rules 文档结构是什么？"
+        "帮我看看 Manifest v2 和 rules 文档结构",
+        "Agent Server 部署和公网防刷怎么做？"
       ],
       "exposeNames": [
         "focusSection",
@@ -146,22 +146,22 @@
       "params": [],
       "props": [],
       "events": [],
-      "description": "展示店铺经营总览，包含核心成交指标、近7日趋势、差评预警、库存告急清单、渠道流量和店铺动态，并支持按需聚焦模块、裁剪商品列、打开改价补货与客诉补偿浮层。",
+      "description": "店铺经营总览页面，集中展示核心成交指标、近7日趋势、差评预警、库存告急清单、渠道流量和店铺动态，并支持按需聚焦模块、查看缺货商品、刷新数据与恢复全部展示。",
       "keywords": [
         "经营总览",
         "店铺数据",
+        "成交指标",
         "库存告急",
         "差评预警",
-        "成交指标",
         "渠道流量",
-        "聚焦模块",
-        "刷新数据"
+        "店铺动态",
+        "数据刷新"
       ],
       "exampleQueries": [
-        "帮我看一下店铺经营总览",
-        "只看库存告急的商品",
-        "把经营总览刷新一下",
-        "只展示核心成交指标和近7日趋势"
+        "帮我看看店铺今天的经营总览",
+        "只看核心成交指标和近7日趋势",
+        "有哪些商品库存告急了",
+        "刷新一下经营数据，看看差评和缺货数量"
       ],
       "exposeNames": [
         "focusModules",
@@ -180,20 +180,20 @@
       "params": [],
       "props": [],
       "events": [],
-      "description": "营销活动配置页面，以表格展示活动列表，支持新建大促活动抽屉并预填参数，发布需人工确认。",
+      "description": "营销活动管理页面，以表格展示活动列表，支持新建大促活动并预填参数，发布需人工确认。",
       "keywords": [
         "营销活动",
         "活动列表",
-        "新建大促活动",
+        "新建活动",
+        "大促活动",
         "活动配置",
-        "优惠活动",
-        "活动管理"
+        "活动摘要"
       ],
       "exampleQueries": [
-        "帮我新建一个大促活动",
-        "查看当前营销活动列表",
-        "打开新建活动抽屉并预填参数",
-        "有哪些进行中的活动"
+        "帮我看看现在有哪些营销活动",
+        "新建一个大促活动，满300减50",
+        "打开新建活动抽屉并预填活动名称和预算",
+        "获取当前活动列表摘要"
       ],
       "exposeNames": [
         "openCreateDrawer",
@@ -210,21 +210,20 @@
       "params": [],
       "props": [],
       "events": [],
-      "description": "商品与库存管理页面，用于查看商品售价、库存与销量，并支持筛选商品及打开改价补货弹窗。",
+      "description": "商品与库存管理页面，用于查看商品售价、库存和销量，并支持筛选商品及打开改价补货弹窗。",
       "keywords": [
         "商品管理",
         "库存管理",
         "商品列表",
         "改价补货",
         "库存告急",
-        "销量查询",
-        "商品筛选"
+        "销量查询"
       ],
       "exampleQueries": [
-        "帮我看看有哪些商品库存告急",
-        "搜索一下耳机类商品",
-        "给这个商品打开改价补货弹窗",
-        "查一下商品的价格和近7天销量"
+        "帮我看看哪些商品库存告急",
+        "搜索一下音频耳机类商品",
+        "给某个商品改价并补货",
+        "打开商品编辑弹窗"
       ],
       "exposeNames": [
         "filterProducts",
@@ -241,21 +240,20 @@
       "params": [],
       "props": [],
       "events": [],
-      "description": "查看客户订单、会员等级与物流异常，并打开售后补偿弹窗处理退款或补发方案。",
+      "description": "查看客户订单、会员等级与物流异常，并对异常订单发起售后补偿处理。",
       "keywords": [
         "订单管理",
         "售后补偿",
         "物流异常",
         "会员等级",
         "退款",
-        "补发",
         "订单筛选"
       ],
       "exampleQueries": [
-        "帮我看看有哪些物流异常的订单",
-        "给这个黑金 VIP 客户打开售后补偿弹窗",
-        "筛选一下客户张三的订单",
-        "这个订单申请退款了，帮我处理售后"
+        "帮我看看有哪些物流卡滞的订单",
+        "给这个黑金 VIP 客户开一个售后补偿弹窗",
+        "筛选一下申请退款的订单",
+        "查一下客户订单的会员等级和物流状态"
       ],
       "exposeNames": [
         "filterOrders",
@@ -310,6 +308,9 @@
         },
         "paramNames": [
           "input"
+        ],
+        "policies": [
+          "confirm"
         ]
       },
       {
@@ -334,6 +335,9 @@
         "paramNames": [
           "instanceId",
           "patch"
+        ],
+        "policies": [
+          "auto"
         ]
       },
       {
@@ -350,6 +354,9 @@
         },
         "paramNames": [
           "instanceId"
+        ],
+        "policies": [
+          "auto"
         ]
       },
       {
@@ -359,7 +366,10 @@
         "inputSchema": {
           "type": "object",
           "properties": {}
-        }
+        },
+        "policies": [
+          "read"
+        ]
       },
       {
         "name": "setLayoutMode",
@@ -382,6 +392,9 @@
         },
         "paramNames": [
           "mode"
+        ],
+        "policies": [
+          "auto"
         ]
       },
       {
@@ -399,6 +412,9 @@
         },
         "paramNames": [
           "patch"
+        ],
+        "policies": [
+          "auto"
         ]
       },
       {
@@ -415,9 +431,41 @@
         },
         "paramNames": [
           "open"
+        ],
+        "policies": [
+          "auto"
         ]
       }
     ]
+  },
+  "policies": {
+    "confirm": {
+      "label": "需确认",
+      "prompt": "只负责预填参数或打开确认界面，严禁宣称已提交/已生效，调用后必须停下提示用户在页面人工确认。",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      },
+      "requiresUserConfirmation": true,
+      "resultHint": "该操作需要人工确认，请提醒用户在页面核对并点击确认。"
+    },
+    "auto": {
+      "label": "自动",
+      "prompt": "允许 Agent 直接执行并连续批量调用，无需逐条确认，完成后向用户汇总结果。",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    "read": {
+      "label": "只读",
+      "prompt": "纯查询、筛选或视图聚焦，无数据副作用，可直接调用。",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    }
   },
   "rules": [
     {

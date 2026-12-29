@@ -16,6 +16,7 @@
   - **L1 换肤**：覆写 `--wa-*`（Dock）与 `--ov-*`（浮层）CSS Design Tokens，1 分钟切换暗夜/品牌风（内置全站实时「外观定制」实验室，支持一键复制生成的 CSS）。
   - **L2 局部扩展**：`layout="dock" | "sidebar"`、`placement` 与 `#focus` / `#status` 插槽。
   - **L3 无头重写 & 插件化浮层**：直接调用 `useWebAssistant()` 自由绘制任意 UI；浮层通过 `registerOverlayRenderer(kind, Component)` 插件化扩展，不锁死任何 UI 库。
+- **可扩展的方法执行策略（`@wa-policy`）**：在 `defineExpose` 方法的 JSDoc 中声明 `@wa-policy read | auto | confirm`（或在 `wc.pages.json` 的 `policies` 注册自定义策略及提示词解释），字典与引用分离——既可放行可自动/批量执行的操作，也能对高敏操作强制要求页面人工确认并在 Dock 中展示策略徽章。
 - **可控的回合边界**：支持 `auto` / `act` / `plan` 三档模式、交互式增量计划修订（`revise_plan`）、人工交接步骤校验（`waiting-user`）与可关闭/自动收起的问题确认卡（`ask_user`）。
 
 ---

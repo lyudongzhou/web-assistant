@@ -10,6 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  BUILTIN_POLICIES,
   MANIFEST_CHUNK_DIR,
   MANIFEST_VERSION,
   containerBundlePath,
@@ -17,7 +18,9 @@ import {
   pageBundlePath,
   resolveTag,
   DEFAULT_FRAMEWORK,
+  type ManifestMethod,
   type ManifestPage,
+  type ManifestPolicy,
   type PageContextSlice,
   type RuntimeManifest,
   type WcPagesConfig,
@@ -160,7 +163,10 @@ export async function analyze(options: AnalyzeOptions): Promise<RuntimeManifest>
     const params = applyAiDescriptions(resolvedParams.params, ai?.paramDescriptions)
     const props = applyAiDescriptions(comp.props, ai?.propDescriptions)
     const emits = applyAiDescriptions(comp.events, ai?.emitDescriptions)
-    const exposes = applyAiDescriptions(comp.exposes, ai?.methodDescriptions)
+    const exposes = applyMethodPolicies(
+      applyAiDescriptions(comp.exposes, ai?.methodDescriptions),
+      page.methodPolicies,
+    )
     // 页面级规则（仅该页面生效）：自动收集页面条目的 rules 声明
     const pageRules = resolveRuleEntries(root, page.rules)
 
@@ -211,19 +217,73 @@ export async function analyze(options: AnalyzeOptions): Promise<RuntimeManifest>
       console.warn(`  ⚠️ 找不到 Shell 组件：${shellPath}`)
     } else {
       const shellComp = parseComponent(shellPath, { resolver })
+      const shellExposes = applyMethodPolicies(shellComp.exposes, config.shell.methodPolicies)
       const shellRules = resolveRuleEntries(root, config.shell.rules)
-      if (shellComp.exposes.length || shellRules.length) {
+      if (shellExposes.length || shellRules.length) {
         manifest.shell = {
-          ...(shellComp.exposes.length ? { exposes: shellComp.exposes } : {}),
+          ...(shellExposes.length ? { exposes: shellExposes } : {}),
           ...(shellRules.length ? { rules: shellRules } : {}),
         }
       }
     }
   }
+  // 方法执行策略字典：合并自定义策略 + 实际引用到的内置策略（字典与引用分离，避免提示词重复）
+  const resolvedPolicies = resolveManifestPolicies(manifest, config.policies)
+  if (resolvedPolicies) manifest.policies = resolvedPolicies
   // 项目规则（一波页面一波规则）：自动收集 wc.pages.json 的 rules 声明并内联下发
   const rules = resolveRuleEntries(root, config.rules)
   if (rules.length) manifest.rules = rules
   return manifest
+}
+
+/** 按 wc.pages.json 的 methodPolicies 覆盖方法上的策略标签（未命中保持 JSDoc 声明） */
+function applyMethodPolicies(
+  methods: ManifestMethod[],
+  overrides?: Record<string, string[]>,
+): ManifestMethod[] {
+  if (!overrides) return methods
+  return methods.map((m) => {
+    const custom = overrides[m.name]
+    if (!custom) return m
+    const cleaned = Array.from(new Set(custom.map((s) => s.trim()).filter(Boolean)))
+    return cleaned.length ? { ...m, policies: cleaned } : { ...m, policies: undefined }
+  })
+}
+
+/** 汇总 manifest.policies：保留自定义策略 + 所有实际被方法引用到的内置策略，并对未知策略打印告警 */
+function resolveManifestPolicies(
+  manifest: RuntimeManifest,
+  customPolicies?: Record<string, ManifestPolicy>,
+): Record<string, ManifestPolicy> | undefined {
+  const catalog: Record<string, ManifestPolicy> = {
+    ...BUILTIN_POLICIES,
+    ...(customPolicies ?? {}),
+  }
+  const used = new Set<string>()
+  const collect = (methods?: ManifestMethod[]) => {
+    for (const m of methods ?? []) {
+      for (const p of m.policies ?? []) used.add(p)
+    }
+  }
+  collect(manifest.shell?.exposes)
+  for (const page of manifest.pages) collect(page.exposes)
+
+  const out: Record<string, ManifestPolicy> = {}
+  if (customPolicies) {
+    for (const [key, def] of Object.entries(customPolicies)) {
+      out[key] = def
+    }
+  }
+  for (const name of used) {
+    if (catalog[name]) {
+      out[name] = catalog[name]
+    } else {
+      console.warn(
+        `  ⚠️ 方法引用了未定义的策略「${name}」，请在 wc.pages.json 的 policies 中补充其 label 与 prompt 解释。`,
+      )
+    }
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 export interface SplitManifestResult {
@@ -250,6 +310,7 @@ export function splitManifestIntoChunks(
       ...(m.description ? { description: m.description } : {}),
       ...(m.inputSchema ? { inputSchema: m.inputSchema } : {}),
       ...(m.paramNames?.length ? { paramNames: m.paramNames } : {}),
+      ...(m.policies?.length ? { policies: m.policies } : {}),
     }))
     const dataSources = (page.dataSources ?? []).map((ds) => ({
       match: ds.match,

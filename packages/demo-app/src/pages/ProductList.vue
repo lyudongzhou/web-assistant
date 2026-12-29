@@ -213,7 +213,9 @@ function openEditDialog(preset: ProductEditPreset = {}) {
 }
 
 defineExpose({
+  /** 按关键词或库存状态筛选商品列表 @wa-policy read */
   filterProducts,
+  /** 打开商品改价补货弹窗并预填参数 @wa-policy confirm */
   openEditDialog,
 })
 

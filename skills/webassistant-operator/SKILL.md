@@ -28,10 +28,11 @@ description: 操作已接入 WebAssistant 的业务系统（支持 MCP 与 wa CL
 | 6. 结束释放端口 | `webassistant__stop_listening({})` | `wa stop` |
 
 ### 关键纪律
-1. **未连接页面时**：先开启监听（`start_listening` / `wa listen`），明确提示用户到目标业务页面右下角 Dock 点击 **「本地 Agent」→「一键连接本地 Agent」**，等待用户确认连接后再继续；**不要**擅自用 `chrome-devtools` 新开浏览器。
-2. **先读规则再动手**：连上后第一步调用 `get_site_rules` / `wa rules`，一次性拿到 `globalRules`、`pageRules`、`recentObservations`（含 `active-mcp-tree.shell.layoutMode`）、`shellMethods`、`currentPageMethods` 和 `pages` 目录。
-3. **敏感写操作必须停手等人确认**：
-   - 改价、补货、发券、售后补偿、新建/发布活动等方法仅负责打开确认弹窗/抽屉并预填参数；
-   - 预填完成后**立即停止**，清晰汇报已预填内容并提示用户在页面上人工点击确认；
+1. **未连接页面时**：先开启监听（`start_listening` / `wa listen`），明确提示用户到目标业务页面右下角 Dock 点击 **「本地 Agent」→「连接本地 Agent」**，等待用户确认连接后再继续；**不要**擅自用 `chrome-devtools` 新开浏览器。
+2. **先读规则与策略再动手**：连上后第一步调用 `get_site_rules` / `wa rules`，一次性拿到 `globalRules`、`pageRules`、`policies`（方法执行策略图例）、`recentObservations`（含 `active-mcp-tree.shell.layoutMode`）、`shellMethods`、`currentPageMethods` 和 `pages` 目录。
+3. **按方法执行策略行动**：
+   - 标为 `read` 或 `auto` 的方法可直接执行或按需批量调用，完成后汇总结果；
+   - 标为 `confirm`、或调用结果返回 `requiresUserConfirmation: true` / `policyHint` 的方法，只负责打开确认界面并预填参数——调用完成后**立即停止**，清晰汇报已预填内容并提示用户在页面上人工点击确认；
+   - 若站点在 `policies` 中声明了自定义策略（如 `batch-auto`、`finance-confirm`），严格按该策略的 `prompt` 说明执行；
    - **绝不**宣称已提交/已发布，也**绝不**借用其他工具的 `click` 代点保存按钮。
 4. **任务彻底结束**：用户确认不再需要操作网页时，调用 `stop_listening` / `wa stop` 释放本地 `19527` 端口。

@@ -3,6 +3,7 @@ import type {
   MANIFEST_VERSION,
   ManifestEvent,
   ManifestParam,
+  ManifestPolicy,
   ManifestProp,
   ManifestRule,
   ManifestShell,
@@ -96,6 +97,8 @@ export interface ManifestPageIndex {
 export interface ManifestIndex {
   version: typeof MANIFEST_VERSION
   shell?: ManifestShell
+  /** 方法执行策略字典（自定义 + 实际用到的内置策略） */
+  policies?: Record<string, ManifestPolicy>
   rules?: ManifestRule[]
   pages: ManifestPageIndex[]
 }
@@ -113,6 +116,7 @@ export interface PageContextSlice {
     description?: string
     inputSchema?: Record<string, unknown>
     paramNames?: string[]
+    policies?: string[]
   }>
   rules?: Array<{ name: string; instructions: string }>
   emits?: ManifestEvent[]

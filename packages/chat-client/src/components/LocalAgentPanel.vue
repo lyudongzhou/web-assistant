@@ -225,10 +225,20 @@
             @click="toggleTool(tool.name)"
           >
             <div class="tool-row">
-              <code class="tool-name">{{ tool.name }}</code>
+              <div class="tool-head-left">
+                <code class="tool-name">{{ tool.name }}</code>
+                <span
+                  v-for="badge in toolDisplay(tool).badges"
+                  :key="badge.key"
+                  class="policy-badge"
+                  :class="`policy-${badge.tone}`"
+                >
+                  {{ badge.label }}
+                </span>
+              </div>
               <span class="tool-arrow">{{ expandedTool === tool.name ? '▴' : '▾' }}</span>
             </div>
-            <p class="tool-desc">{{ tool.description }}</p>
+            <p class="tool-desc">{{ toolDisplay(tool).description }}</p>
             <pre v-if="expandedTool === tool.name" class="tool-schema">{{ JSON.stringify(tool.inputSchema, null, 2) }}</pre>
           </div>
         </div>
@@ -242,10 +252,20 @@
             @click="toggleTool(tool.name)"
           >
             <div class="tool-row">
-              <code class="tool-name">{{ tool.name }}</code>
+              <div class="tool-head-left">
+                <code class="tool-name">{{ tool.name }}</code>
+                <span
+                  v-for="badge in toolDisplay(tool).badges"
+                  :key="badge.key"
+                  class="policy-badge"
+                  :class="`policy-${badge.tone}`"
+                >
+                  {{ badge.label }}
+                </span>
+              </div>
               <span class="tool-arrow">{{ expandedTool === tool.name ? '▴' : '▾' }}</span>
             </div>
-            <p class="tool-desc">{{ tool.description }}</p>
+            <p class="tool-desc">{{ toolDisplay(tool).description }}</p>
             <pre v-if="expandedTool === tool.name" class="tool-schema">{{ JSON.stringify(tool.inputSchema, null, 2) }}</pre>
           </div>
         </div>
@@ -349,6 +369,35 @@ const globalTools = computed(() => {
   const pageNames = new Set(pageTools.value.map((t) => t.name))
   return props.localState.tools.filter((t) => !pageNames.has(t.name))
 })
+
+const BUILTIN_POLICY_BADGES: Record<string, { label: string; tone: 'read' | 'auto' | 'confirm' }> = {
+  read: { label: '只读', tone: 'read' },
+  auto: { label: '自动', tone: 'auto' },
+  confirm: { label: '需确认', tone: 'confirm' },
+}
+
+function toolDisplay(tool: { description?: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }) {
+  const rawDesc = (tool.description || '').trim()
+  const match = rawDesc.match(/^\[([A-Za-z0-9_,-]+)\]\s*(.*)$/)
+  const badges: Array<{ key: string; label: string; tone: 'read' | 'auto' | 'confirm' | 'custom' }> = []
+  let description = rawDesc
+  if (match) {
+    description = match[2] || rawDesc
+    for (const token of match[1].split(',').map((s) => s.trim()).filter(Boolean)) {
+      const preset = BUILTIN_POLICY_BADGES[token]
+      badges.push(
+        preset
+          ? { key: token, label: preset.label, tone: preset.tone }
+          : { key: token, label: token, tone: 'custom' },
+      )
+    }
+  } else if (tool.annotations?.readOnlyHint) {
+    badges.push({ key: 'read', label: '只读', tone: 'read' })
+  } else if (tool.annotations?.destructiveHint) {
+    badges.push({ key: 'confirm', label: '需确认', tone: 'confirm' })
+  }
+  return { badges, description }
+}
 
 const bannerTitle = computed(() => {
   const st = props.localState
@@ -718,6 +767,39 @@ async function copyText(key: string, text: string): Promise<void> {
   font-size: 11.5px;
   font-weight: 600;
   color: #1d4ed8;
+}
+.tool-head-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.policy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.policy-read {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+}
+.policy-auto {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+.policy-confirm {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+.policy-custom {
+  background: rgba(99, 102, 241, 0.14);
+  color: #4338ca;
 }
 .tool-arrow {
   font-size: 10px;

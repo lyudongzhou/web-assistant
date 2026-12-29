@@ -20,9 +20,9 @@ export const MCP_SERVER_VERSION = '0.2.2'
 const SERVER_INSTRUCTIONS = [
   '你是连接在 WebAssistant 语义业务工作台上的受控 MCP 助手。',
   '1. 【工具边界·严禁混用】当前目标页面由 webassistant MCP 独占托管，全程只能使用本 MCP 提供的语义工具，严禁混用 chrome-devtools / playwright / puppeteer 等外部浏览器自动化工具（不要调 take_snapshot、click、fill、evaluate_script 等底层 DOM 工具查看状态或代点按钮）。',
-  '2. 【按需监听·单页独占】本服务默认启动时不占用本地端口（避免多窗口冲突）。首次操作网页前，先调用 start_listening 进入监听模式，并提示用户到目标业务网页右下角 Dock 点击「一键连接本地 Agent」完成接入；同一时刻仅独占控制 1 个页面，任务彻底结束时可调用 stop_listening 释放端口。',
-  '3. 【标准业务流程】页面连接成功后：第一步调用 get_site_rules({})，一次拿到 globalRules、pageRules、recentObservations（含 active-mcp-tree.shell.layoutMode）、可用页面目录 pages、全局壳方法 shellMethods 与当前页方法 currentPageMethods；第二步用 navigate_page({ tag }) 切页，或直接用 call_page_method({ name, args }) 调用对应方法（如 openOverlay、listOverlays、openCreateDrawer、openEditDialog 等）。',
-  '4. 【人工确认红线】涉及改价、补货、发券、发布活动等写操作方法只负责打开确认弹窗/抽屉并预填参数；调用完成后必须立即停止，向用户说明已预填的内容并提示用户在页面上人工点击确认，绝不宣称已提交或已发布。',
+  '2. 【按需监听·单页独占】本服务默认启动时不占用本地端口（避免多窗口冲突）。首次操作网页前，先调用 start_listening 进入监听模式，并提示用户到目标业务网页右下角 Dock 点击「连接」完成接入；同一时刻仅独占控制 1 个页面，任务彻底结束时可调用 stop_listening 释放端口。',
+  '3. 【标准业务流程】页面连接成功后：第一步调用 get_site_rules({})，一次拿到 globalRules、pageRules、policies（方法执行策略说明）、recentObservations、可用页面目录 pages、全局壳方法 shellMethods 与当前页方法 currentPageMethods；第二步用 navigate_page({ tag }) 切页，或直接用 call_page_method({ name, args }) 调用对应方法。',
+  '4. 【执行策略与确认红线】严格遵守 get_site_rules 返回的 policies 策略说明与方法上的 policies 标签：标为 read/auto 的方法可直接执行或批量调用；标为 confirm 或返回 requiresUserConfirmation: true 的方法只负责预填参数/打开确认界面，调用完成后必须立即停止，向用户说明已预填内容并提示在页面人工确认。',
 ].join('\n')
 
 /** 固定 9 个收敛语义工具：从启动第 0 秒即稳定暴露，不依赖 MCP 客户端动态刷新 tools/list */
@@ -357,20 +357,40 @@ export function createMcpStdioServer(options: McpStdioServerOptions): McpStdioSe
       }
       const rawCurrentPageMethods =
         currentPage && typeof currentPage === 'object' && 'exposes' in currentPage
-          ? (currentPage as { exposes?: Array<{ name: string; signature?: string; description?: string }> }).exposes
+          ? (currentPage as {
+              exposes?: Array<{
+                name: string
+                signature?: string
+                description?: string
+                policies?: string[]
+              }>
+            }).exposes
           : []
       const currentPageMethods = Array.isArray(rawCurrentPageMethods)
         ? rawCurrentPageMethods.map((m) => ({
             name: m.name,
             ...(m.signature ? { signature: compactSig(m.signature) } : {}),
             ...(m.description ? { description: m.description } : {}),
+            ...(m.policies?.length ? { policies: m.policies } : {}),
           }))
         : []
       const shellMethods = (session.manifestIndex?.shell?.exposes ?? []).map((m) => ({
         name: m.name,
         ...(m.signature ? { signature: compactSig(m.signature) } : {}),
         ...(m.description ? { description: m.description } : {}),
+        ...(m.policies?.length ? { policies: m.policies } : {}),
       }))
+      const rawPolicies = session.manifestIndex?.policies ?? {}
+      const policies = Object.fromEntries(
+        Object.entries(rawPolicies).map(([key, def]) => [
+          key,
+          {
+            label: def.label,
+            prompt: def.prompt,
+            ...(def.requiresUserConfirmation ? { requiresUserConfirmation: true } : {}),
+          },
+        ]),
+      )
       const pages = (session.manifestIndex?.pages ?? []).map((p) => ({
         tag: p.tag,
         title: p.title,
@@ -387,6 +407,7 @@ export function createMcpStdioServer(options: McpStdioServerOptions): McpStdioSe
         globalRules,
         pageRules: pageRules ?? [],
         userRules: userRules ?? [],
+        ...(Object.keys(policies).length ? { policies } : {}),
         recentObservations: recentObservations ?? [],
         shellMethods,
         currentPageMethods: currentPageMethods ?? [],
@@ -394,7 +415,7 @@ export function createMcpStdioServer(options: McpStdioServerOptions): McpStdioSe
         boundary:
           '严禁混用 chrome-devtools / playwright 等外部浏览器工具；跳转页面请用 navigate_page({ tag })，执行全局 Shell 或当前页方法请用 call_page_method({ name, args })。',
         reminder:
-          '请严格遵守以上规则；涉及改价、补货、发券、发布等确认弹窗的工具只负责预填参数，完成后必须停下提示用户在页面人工确认。',
+          '请严格遵守以上规则与 policies 策略说明；标为 confirm 或返回 requiresUserConfirmation 的工具只负责预填参数，完成后必须停下提示用户在页面人工确认。',
       })
     }
 

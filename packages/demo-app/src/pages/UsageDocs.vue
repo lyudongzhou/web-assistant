@@ -346,6 +346,22 @@
           </div>
         </div>
 
+        <div class="spec-grid">
+          <div class="step-box">
+            <strong>内置方法执行策略（<code>@wa-policy</code>）</strong>
+            <p>
+              在 <code>defineExpose</code> 方法的 JSDoc 中用 <code>@wa-policy</code> 标注执行权限：
+              <code>read</code>（只读查询）、<code>auto</code>（允许自动执行/批量调用）、<code>confirm</code>（仅预填，必须停下由用户在页面人工确认）。
+            </p>
+          </div>
+          <div class="step-box">
+            <strong>可扩展策略注册表（<code>wc.pages.json</code>）</strong>
+            <p>
+              在 <code>wc.pages.json</code> 的 <code>policies</code> 中可覆盖或新增自定义策略，集中定义 UI 徽章、给 Agent 的提示词解释（<code>prompt</code>）与返回兜底提醒；老页面也可通过 <code>methodPolicies</code> 在配置层批量标注。
+            </p>
+          </div>
+        </div>
+
         <div class="code-block">
           <div class="code-head">
             <span>① 入口配置文件：wc.pages.json</span>
@@ -696,11 +712,22 @@ import { apiBus } from '@webassistant/wc-runtime-vue'
 const drawerVisible = ref(false)
 const form = reactive({ name: '', threshold: 300, discount: 50, budget: 50000 })
 
-/** 打开新建大促活动抽屉并预填参数（只预填，由人工点击确认发布） */
+/**
+ * 打开新建大促活动抽屉并预填参数（只预填，由人工点击确认发布）
+ * @wa-policy confirm
+ */
 function openCreateDrawer(preset?: Partial<typeof form>) {
   if (preset) Object.assign(form, preset)
   drawerVisible.value = true
   return { ui: 'native-drawer', open: true, form: { ...form } }
+}
+
+/**
+ * 按状态筛选活动列表
+ * @wa-policy read
+ */
+function filterCampaigns(status: 'all' | 'active' | 'ended') {
+  // ...
 }
 
 // 可选：把当前列表/筛选摘要上报给 Agent，方便 AI 基于页面真实数据回答问题
@@ -709,7 +736,7 @@ onMounted(() => {
 })
 
 // ⚠️ 写库提交函数（如 submitForm）不要放进 defineExpose，永远由用户手动点确认
-defineExpose({ openCreateDrawer })
+defineExpose({ openCreateDrawer, filterCampaigns })
 <\/script>`,
 
   legacyDock: `<!-- src/components/AssistantDock.vue -->
@@ -808,6 +835,13 @@ reportData('active-mcp-tree', {
   "framework": "vue",
   // 全局级规则：支持单文件、多文件、整个目录（自动收集所有 .md）或内联对象
   "rules": ["rules/"],
+  // 可选：扩展或覆盖内置执行策略（内置 read / auto / confirm，字典与引用分离）
+  "policies": {
+    "batch-auto": {
+      "label": "批量自动",
+      "prompt": "允许针对筛选结果连续批量调用，无需逐条确认，完成后汇总变更清单。"
+    }
+  },
   "pages": [
     {
       "name": "StoreOverview",
@@ -824,7 +858,9 @@ reportData('active-mcp-tree', {
       "path": "/campaigns",
       "title": "营销活动配置",
       "component": "src/pages/CampaignCenter.vue",
-      "rules": ["src/pages/CampaignCenter.md"]
+      "rules": ["src/pages/CampaignCenter.md"],
+      // 可选：不改源码直接在配置层覆盖方法策略
+      "methodPolicies": { "openCreateDrawer": ["confirm"] }
     }
   ]
 }`,
@@ -1016,9 +1052,9 @@ function resetView(): { restored: true } {
 }
 
 defineExpose({
-  /** 聚焦展示某个用法章节（packages / legacy / new-spec / manifest / analyzer / deploy / troubleshoot / customize / all） */
+  /** 聚焦展示某个用法章节（packages / legacy / new-spec / manifest / analyzer / deploy / troubleshoot / customize / all） @wa-policy read */
   focusSection,
-  /** 恢复展示全部 8 个用法章节 */
+  /** 恢复展示全部 8 个用法章节 @wa-policy read */
   resetView,
 })
 </script>

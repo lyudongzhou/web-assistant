@@ -81,6 +81,12 @@ defineExpose({ openEditDialog })
 {
   "framework": "vue",
   "rules": ["rules/"],
+  "policies": {
+    "batch-auto": {
+      "label": "批量自动",
+      "prompt": "允许针对筛选结果连续批量调用，无需逐条确认，完成后汇总变更清单。"
+    }
+  },
   "pages": [
     {
       "name": "ProductList",
@@ -95,6 +101,7 @@ defineExpose({ openEditDialog })
 ```
 
 2. 在全局 `rules/` 目录或各页面同级 `.md` 文件中沉淀业务规则（如 VIP 补偿标准、大促预算上限、页面专属字段校验说明等），`wc-analyze` 会自动把它们分别内联到 `manifest.rules` 与 `manifest.pages[].rules`。
+   - **方法执行策略（`@wa-policy`）**：在 `defineExpose` 方法的 JSDoc 中标注 `@wa-policy read`（只读）、`@wa-policy auto`（允许自动/批量执行）或 `@wa-policy confirm`（仅预填、必须人工确认）；也可在 `wc.pages.json` 的 `policies` 中扩展自定义策略（定义 `label`、`prompt`、`requiresUserConfirmation`、`resultHint`），或用 `pages[].methodPolicies` 在配置层覆盖老页面方法。
    - **路由匹配提示**：`wc.pages.json` 中的 `name` 优先匹配宿主路由的 `name`；若宿主路由未写 `name`（或使用非 `vue-router` 适配器），运行时会自动按 `path` 兜底匹配，因此请确保 `path`（含 `:id` 动态参数段）与宿主真实路由一致。
 3. 在 `package.json` 添加分析脚本并执行：
 

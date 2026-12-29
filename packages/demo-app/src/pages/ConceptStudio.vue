@@ -249,9 +249,9 @@ function resetView(): { restored: true } {
 }
 
 defineExpose({
-  /** 聚焦展示某个概念专题（what / layers / upgrade-paths / safety / all），隐藏其余板块 */
+  /** 聚焦展示某个概念专题（what / layers / upgrade-paths / safety / all），隐藏其余板块 @wa-policy read */
   focusTopic,
-  /** 恢复展示全部概念板块 */
+  /** 恢复展示全部概念板块 @wa-policy read */
   resetView,
 })
 </script>

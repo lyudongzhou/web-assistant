@@ -3,7 +3,7 @@
   "tag": "concept-studio",
   "title": "Web-MCP 核心概念",
   "path": "/concept",
-  "description": "Web-MCP 核心概念页，向用户讲解 Web-MCP 的定义、与传统后端 MCP 的差异、四层架构、升级路径和安全边界，并支持按专题聚焦展示。",
+  "description": "Web-MCP 核心概念页，向用户讲解 Web-MCP 是什么、与传统后端 MCP 的差异、四层架构、升级路径与安全边界，并支持按专题聚焦查看。",
   "exposes": [
     {
       "name": "focusTopic",
@@ -29,6 +29,9 @@
       },
       "paramNames": [
         "topic"
+      ],
+      "policies": [
+        "read"
       ]
     },
     {
@@ -38,7 +41,10 @@
       "inputSchema": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "policies": [
+        "read"
+      ]
     }
   ],
   "rules": [

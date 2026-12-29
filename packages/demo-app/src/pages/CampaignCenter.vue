@@ -222,7 +222,9 @@ function getSummary() {
 }
 
 defineExpose({
+  /** 打开新建活动抽屉并预填参数（只预填不发布） @wa-policy confirm */
   openCreateDrawer,
+  /** 获取当前活动列表摘要 @wa-policy read */
   getSummary,
 })
 

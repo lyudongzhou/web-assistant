@@ -756,5 +756,76 @@ test('manifestStore & toolExecutor: shell 索引与工具描述自动裁掉冗�
   mcp.dispose()
 })
 
+test('manifestStore & toolExecutor: 方法执行策略映射到 MCP annotations 与返回值 requiresUserConfirmation / policyHint', async () => {
+  const policyManifest = {
+    version: 2,
+    policies: {
+      'finance-confirm': {
+        label: '财务复核',
+        prompt: '涉及金额变动，仅预填参数并提示人工核对。',
+        annotations: { readOnlyHint: false, destructiveHint: true },
+        requiresUserConfirmation: true,
+        resultHint: '请提醒用户在页面核对金额后点击确认。',
+      },
+    },
+    pages: [
+      {
+        tag: 'billing',
+        name: 'Billing',
+        path: '/billing',
+        framework: 'vue',
+        exposes: [
+          {
+            name: 'listBills',
+            description: '查询账单列表',
+            policies: ['read'],
+          },
+          {
+            name: 'prefillRefund',
+            description: '预填退款表单',
+            policies: ['finance-confirm'],
+          },
+        ],
+      },
+    ],
+  }
+  const runtime = createMockRuntime(policyManifest, {
+    onNavigate(target, helpers) {
+      if (target.tag === 'billing') {
+        helpers.setPageExposed('billing', {
+          listBills: () => [{ id: 'B-1' }],
+          prefillRefund: () => ({ open: true }),
+        })
+      }
+    },
+  })
+  const mcp = createBrowserMcp(runtime)
+  await mcp.callToolRaw('render', { tag: 'billing' })
+
+  const idx = mcp.getManifestIndex()
+  assert.ok(idx.policies['finance-confirm'])
+  assert.equal(idx.policies['finance-confirm'].label, '财务复核')
+
+  const directTools = mcp.listTools('direct')
+  const listTool = directTools.find((t) => t.name === 'billing__listBills')
+  const refundTool = directTools.find((t) => t.name === 'billing__prefillRefund')
+  assert.equal(listTool.description, '[read] 查询账单列表')
+  assert.equal(listTool.annotations.readOnlyHint, true)
+  assert.equal(refundTool.description, '[finance-confirm] 预填退款表单')
+  assert.equal(refundTool.annotations.destructiveHint, true)
+
+  const readRes = await mcp.callToolRaw('call_page_method', { name: 'listBills' })
+  assert.equal(readRes.ok, true)
+  assert.equal(readRes.data.requiresUserConfirmation, undefined)
+
+  const refundRes = await mcp.callToolRaw('call_page_method', { name: 'prefillRefund' })
+  assert.equal(refundRes.ok, true)
+  assert.deepEqual(refundRes.data.policies, ['finance-confirm'])
+  assert.equal(refundRes.data.requiresUserConfirmation, true)
+  assert.equal(refundRes.data.policyHint, '请提醒用户在页面核对金额后点击确认。')
+
+  mcp.dispose()
+})
+
 
 

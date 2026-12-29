@@ -94,6 +94,49 @@ export interface ManifestPage {
 }
 
 /**
+ * 方法执行策略定义（内置标准策略 + wc.pages.json 可扩展自定义策略）。
+ * 字典与引用分离：manifest.policies 只声明一次策略解释与协议元信息，
+ * 每个 expose 方法仅通过 `policies: string[]` 引用策略名，避免把长提示词重复塞进每个工具。
+ */
+export interface ManifestPolicy {
+  /** UI 展示的简短徽章文案（如 `只读` / `自动` / `需确认`） */
+  label: string
+  /** 给 Agent 的行为约束提示词（在 get_site_rules / system prompt 中统一声明一次） */
+  prompt: string
+  /** 映射到标准 MCP 工具注解 */
+  annotations?: {
+    readOnlyHint?: boolean
+    destructiveHint?: boolean
+    idempotentHint?: boolean
+  }
+  /** 命中该策略的方法调用后，是否要求 Agent 停下提醒用户在页面人工确认 */
+  requiresUserConfirmation?: boolean
+  /** 命中该策略的方法执行返回时，自动附加到结果里的兜底提示 */
+  resultHint?: string
+}
+
+/** 框架内置的标准执行策略（零配置可用；项目可在 wc.pages.json 的 policies 中覆盖或新增） */
+export const BUILTIN_POLICIES: Record<string, ManifestPolicy> = {
+  read: {
+    label: '只读',
+    prompt: '纯查询、筛选或视图聚焦，无数据副作用，可直接调用。',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+  },
+  auto: {
+    label: '自动',
+    prompt: '允许 Agent 直接执行并连续批量调用，无需逐条确认，完成后向用户汇总结果。',
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+  confirm: {
+    label: '需确认',
+    prompt: '只负责预填参数或打开确认界面，严禁宣称已提交/已生效，调用后必须停下提示用户在页面人工确认。',
+    annotations: { readOnlyHint: false, destructiveHint: true },
+    requiresUserConfirmation: true,
+    resultHint: '该操作需要人工确认，请提醒用户在页面核对并点击确认。',
+  },
+}
+
+/**
  * 页面 expose 方法的元数据（agent 规划与调用合同）。
  * signature / description 为可选，缺失时 prompt 里仅展示名字。
  */
@@ -106,6 +149,8 @@ export interface ManifestMethod {
   inputSchema?: Record<string, unknown>
   /** 原始形参名顺序（将 MCP 具名参数还原为位置参数，可选） */
   paramNames?: string[]
+  /** 方法执行策略标签列表（由 JSDoc `@wa-policy` 或 `wc.pages.json` 声明，如 `['auto']` / `['confirm']`） */
+  policies?: string[]
 }
 
 /** 页面 emit 事件的元数据（agent 通知面参考）。 */
@@ -161,6 +206,8 @@ export interface RuntimeManifest {
   chunkDir?: string
   /** 全局 Shell Ambient MCP 能力清单（可选） */
   shell?: ManifestShell
+  /** 方法执行策略字典（自定义 + 实际用到的内置策略；字典与引用分离，避免提示词在方法间重复） */
+  policies?: Record<string, ManifestPolicy>
   /** 项目级 agent 规则（可选；随 manifest 下发，agent-server 注入 system prompt） */
   rules?: ManifestRule[]
   pages: ManifestPage[]
@@ -173,6 +220,7 @@ export interface RuntimeManifestInput {
   styles?: { shared?: string[] }
   chunkDir?: string
   shell?: ManifestShell
+  policies?: Record<string, ManifestPolicy>
   rules?: ManifestRule[]
   pages?: Array<{
     tag?: string

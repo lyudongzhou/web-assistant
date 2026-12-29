@@ -3,7 +3,7 @@
   "tag": "usage-docs",
   "title": "WebAssistant 用法指南",
   "path": "/docs",
-  "description": "WebAssistant 用法指南页面，介绍 Web-MCP 的安装、老项目改造、新项目规范、Manifest、分析工具、部署与排查，并支持按章节聚焦查看。",
+  "description": "WebAssistant 用法指南页面，提供 Web-MCP 的安装、老项目改造、新项目规范、Manifest v2、分析工具、部署与排查等完整文档，并支持按章节聚焦查看。",
   "exposes": [
     {
       "name": "focusSection",
@@ -33,6 +33,9 @@
       },
       "paramNames": [
         "section"
+      ],
+      "policies": [
+        "read"
       ]
     },
     {
@@ -42,7 +45,10 @@
       "inputSchema": {
         "type": "object",
         "properties": {}
-      }
+      },
+      "policies": [
+        "read"
+      ]
     }
   ],
   "rules": [

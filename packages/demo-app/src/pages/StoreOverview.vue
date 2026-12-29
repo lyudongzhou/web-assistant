@@ -331,9 +331,13 @@ function openChildOverlay(input: OpenOverlayInput) {
 }
 
 defineExpose({
+  /** 聚焦展示指定的经营总览模块 @wa-policy read */
   focusModules,
+  /** 聚焦缺货商品清单 @wa-policy read */
   focusLowStock,
+  /** 恢复展示全部经营总览模块 @wa-policy read */
   resetView,
+  /** 刷新并上报当前经营总览数据 @wa-policy read */
   refresh,
 })
 
