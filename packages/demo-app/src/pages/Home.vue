@@ -13,7 +13,7 @@
       <h1 class="headline">
         <span class="headline-accent">WebAssistant</span>
       </h1>
-      <p class="tagline">由带 UI 的前端 MCP 构成的 Web 应用</p>
+      <p class="tagline">把传统 Web 系统升级为对话驱动的智能前端</p>
       <p class="subtitle">
         每个路由页面、原生弹窗与业务浮层都可以成为独立的 MCP 工具。<strong>AI 负责跨页导航、筛选去噪与表单预填</strong>，你在真实界面里核对并确认提交。
       </p>
