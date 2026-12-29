@@ -428,12 +428,18 @@ async function copyText(key: string, text: string): Promise<void> {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
   font-size: 12.5px;
   color: var(--wa-text, #1f2937);
+}
+
+.local-panel > * {
+  flex-shrink: 0;
 }
 
 .local-banner {
