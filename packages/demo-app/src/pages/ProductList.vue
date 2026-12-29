@@ -234,6 +234,13 @@ function batchRestock(options: BatchRestockOptions = {}) {
   const list = loadProducts()
   const changes: Array<{ sku: string; name: string; beforeStock: number; afterStock: number }> = []
 
+  const applyStock = (hit: RetailProduct, target: number) => {
+    const beforeStock = hit.stock
+    hit.stock = target
+    hit.status = target <= 15 ? '库存告急' : '正常在售'
+    changes.push({ sku: hit.sku, name: hit.name, beforeStock, afterStock: target })
+  }
+
   if (options.items?.length) {
     for (const item of options.items) {
       const target = Math.max(0, Number(item.targetStock) || 200)
@@ -243,26 +250,29 @@ function batchRestock(options: BatchRestockOptions = {}) {
           (item.productName && (p.name.includes(item.productName) || item.productName.includes(p.name))),
       )
       if (!hit) continue
-      const beforeStock = hit.stock
-      updateProduct(hit.sku, { stock: target })
-      changes.push({ sku: hit.sku, name: hit.name, beforeStock, afterStock: target })
+      applyStock(hit, target)
     }
   } else {
     const target = Math.max(0, Number(options.targetStock) || 200)
     for (const p of list) {
       if (p.stock <= 15 || p.status === '库存告急') {
-        const beforeStock = p.stock
-        updateProduct(p.sku, { stock: target })
-        changes.push({ sku: p.sku, name: p.name, beforeStock, afterStock: target })
+        applyStock(p, target)
       }
     }
   }
 
+  if (changes.length) {
+    saveProducts(list)
+    notifyDomainMutated()
+  }
   products.value = loadProducts()
   reportSnapshot()
   lastRestockNotice.value = changes.length
     ? `已自动完成 ${changes.length} 款商品批量补货：${changes.map((c) => `${c.name}（${c.beforeStock} → ${c.afterStock}）`).join('、')}`
     : '当前没有需要补货的库存告急商品。'
+  if (changes.length) {
+    ElMessage.success(`已自动批量补货 ${changes.length} 款商品`)
+  }
   return { updatedCount: changes.length, changes }
 }
 
