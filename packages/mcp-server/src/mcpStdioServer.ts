@@ -15,7 +15,7 @@ import type { BrowserSessionHub } from './sessionHub.js'
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26'
 export const MCP_SERVER_NAME = '@webassistant/mcp-server'
-export const MCP_SERVER_VERSION = '0.2.1'
+export const MCP_SERVER_VERSION = '0.2.2'
 
 const SERVER_INSTRUCTIONS = [
   '你是连接在 WebAssistant 语义业务工作台上的受控 MCP 助手。',
@@ -350,14 +350,26 @@ export function createMcpStdioServer(options: McpStdioServerOptions): McpStdioSe
         currentPage && typeof currentPage === 'object' && 'rules' in currentPage
           ? (currentPage as { rules?: unknown }).rules
           : []
-      const currentPageMethods =
+      const compactSig = (sig?: string): string | undefined => {
+        if (!sig) return undefined
+        const arrow = sig.indexOf(' => ')
+        return arrow > 0 && sig.length - arrow > 40 ? sig.slice(0, arrow) : sig
+      }
+      const rawCurrentPageMethods =
         currentPage && typeof currentPage === 'object' && 'exposes' in currentPage
-          ? (currentPage as { exposes?: unknown }).exposes
+          ? (currentPage as { exposes?: Array<{ name: string; signature?: string; description?: string }> }).exposes
           : []
+      const currentPageMethods = Array.isArray(rawCurrentPageMethods)
+        ? rawCurrentPageMethods.map((m) => ({
+            name: m.name,
+            ...(m.signature ? { signature: compactSig(m.signature) } : {}),
+            ...(m.description ? { description: m.description } : {}),
+          }))
+        : []
       const shellMethods = (session.manifestIndex?.shell?.exposes ?? []).map((m) => ({
         name: m.name,
-        signature: m.signature,
-        description: m.description,
+        ...(m.signature ? { signature: compactSig(m.signature) } : {}),
+        ...(m.description ? { description: m.description } : {}),
       }))
       const pages = (session.manifestIndex?.pages ?? []).map((p) => ({
         tag: p.tag,

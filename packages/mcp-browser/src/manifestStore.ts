@@ -117,7 +117,14 @@ export function createManifestStore(options: ManifestStoreOptions): ManifestStor
     const activeRules = (manifest.rules ?? []).filter((r) => !r.disabled)
     const shell = manifest.shell
       ? {
-          ...(manifest.shell.exposes?.length ? { exposes: manifest.shell.exposes } : {}),
+          ...(manifest.shell.exposes?.length
+            ? {
+                exposes: manifest.shell.exposes.map((m) => ({
+                  ...m,
+                  ...(m.signature ? { signature: compactSignature(m.signature) } : {}),
+                })),
+              }
+            : {}),
           ...(manifest.shell.rules?.length
             ? { rules: manifest.shell.rules.filter((r) => !r.disabled) }
             : {}),

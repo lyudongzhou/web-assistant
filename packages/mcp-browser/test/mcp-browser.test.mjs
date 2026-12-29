@@ -718,4 +718,43 @@ test('wsBridge: 双向心跳统计 RTT，看门狗超时自动判定假死断连
   mcp.dispose()
 })
 
+test('manifestStore & toolExecutor: shell 索引与工具描述自动裁掉冗长返回值联合类型，防止底层业务枚举泄漏到外层', () => {
+  const verboseManifest = {
+    version: 2,
+    shell: {
+      exposes: [
+        {
+          name: 'openOverlay',
+          signature:
+            '(input: { kind: "sku-adjust" | "refund-care" }) => { instanceId: string; state: { solution: "加急补发 + 优惠券" | "仅退款不退货"; couponAmount: number; note: string } }',
+          description: '打开独立子 MCP 浮层',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              input: { type: 'object', properties: { kind: { type: 'string' } }, required: ['kind'] },
+            },
+            required: ['input'],
+          },
+          paramNames: ['input'],
+        },
+      ],
+    },
+    pages: [],
+  }
+  const runtime = createMockRuntime(verboseManifest)
+  const mcp = createBrowserMcp(runtime)
+
+  const idx = mcp.getManifestIndex()
+  assert.equal(idx.shell.exposes[0].signature, '(input: { kind: "sku-adjust" | "refund-care" })')
+  assert.ok(!idx.shell.exposes[0].signature.includes('加急补发'))
+
+  const openOverlayTool = mcp.listTools('direct').find((t) => t.name === 'shell__openOverlay')
+  assert.ok(openOverlayTool)
+  assert.equal(openOverlayTool.description, '打开独立子 MCP 浮层')
+  assert.ok(!openOverlayTool.description.includes('加急补发'))
+
+  mcp.dispose()
+})
+
+
 

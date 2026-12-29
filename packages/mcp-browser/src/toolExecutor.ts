@@ -11,7 +11,7 @@ import type {
   ObservationMatch,
 } from '@webassistant/protocol'
 import { withActivityOrigin, type Runtime } from '@webassistant/wc-runtime-core'
-import type { ManifestStore } from './manifestStore.js'
+import { compactSignature, type ManifestStore } from './manifestStore.js'
 import type { ObservationBuffer } from './observationBuffer.js'
 
 export type ToolProjection = 'meta' | 'direct'
@@ -71,6 +71,7 @@ function sanitizeToolSegment(raw: string): string {
 }
 
 function methodToDirectTool(prefix: string, method: ManifestMethod, scopeLabel: string): McpTool {
+  const sig = method.signature ? compactSignature(method.signature) : undefined
   const inputSchema: Record<string, unknown> = method.inputSchema
     ? method.inputSchema
     : {
@@ -78,8 +79,8 @@ function methodToDirectTool(prefix: string, method: ManifestMethod, scopeLabel: 
         properties: {
           args: {
             type: 'array',
-            description: method.signature
-              ? `按方法签名顺序传实参：${method.signature}`
+            description: sig
+              ? `按方法签名顺序传实参：${sig}`
               : '按方法签名顺序传实参数组（无参方法可省略）',
             items: {},
           },
@@ -87,9 +88,9 @@ function methodToDirectTool(prefix: string, method: ManifestMethod, scopeLabel: 
       }
   return {
     name: `${prefix}${sanitizeToolSegment(method.name)}`,
-    description:
-      `${scopeLabel}方法 ${method.name}${method.signature ? method.signature : '()'}` +
-      (method.description ? `：${method.description}` : ''),
+    description: method.description?.trim()
+      ? method.description.trim()
+      : `${scopeLabel}方法 ${method.name}${sig ?? '()'}`,
     inputSchema,
     annotations: { readOnlyHint: false },
   }
