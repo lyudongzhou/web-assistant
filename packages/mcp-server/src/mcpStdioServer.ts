@@ -15,7 +15,7 @@ import type { BrowserSessionHub } from './sessionHub.js'
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26'
 export const MCP_SERVER_NAME = '@webassistant/mcp-server'
-export const MCP_SERVER_VERSION = '0.2.2'
+export const MCP_SERVER_VERSION = '0.2.3'
 
 const SERVER_INSTRUCTIONS = [
   '你是连接在 WebAssistant 语义业务工作台上的受控 MCP 助手。',

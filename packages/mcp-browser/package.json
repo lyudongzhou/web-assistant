@@ -1,6 +1,6 @@
 {
   "name": "@webassistant/mcp-browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "运行在浏览器内的标准 MCP 能力层（mcp ability）：工具双投影、按页切片懒加载、本地观察缓冲、WebMCP 渐进桥与同源 postMessage 桥",
   "main": "./dist/index.js",
