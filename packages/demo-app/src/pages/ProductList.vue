@@ -19,6 +19,15 @@
       </div>
     </header>
 
+    <el-alert
+      v-if="lastRestockNotice"
+      :title="lastRestockNotice"
+      type="success"
+      show-icon
+      closable
+      @close="lastRestockNotice = ''"
+    />
+
     <el-table :data="filtered" border>
       <el-table-column label="商品名称" min-width="240">
         <template #default="{ row }">
@@ -212,10 +221,57 @@ function openEditDialog(preset: ProductEditPreset = {}) {
   return { ui: 'product-edit-dialog', open: true, form: { ...editForm } }
 }
 
+export interface BatchRestockOptions {
+  /** 指定要补货的商品列表；不传时自动针对所有库存告急商品（stock <= 15）执行补货 */
+  items?: Array<{ sku?: string; productName?: string; targetStock: number }>
+  /** 当未传 items 时，所有库存告急商品统一补货到的目标库存（默认 200） */
+  targetStock?: number
+}
+
+const lastRestockNotice = ref('')
+
+function batchRestock(options: BatchRestockOptions = {}) {
+  const list = loadProducts()
+  const changes: Array<{ sku: string; name: string; beforeStock: number; afterStock: number }> = []
+
+  if (options.items?.length) {
+    for (const item of options.items) {
+      const target = Math.max(0, Number(item.targetStock) || 200)
+      const hit = list.find(
+        (p) =>
+          (item.sku && p.sku.toLowerCase() === item.sku.toLowerCase()) ||
+          (item.productName && (p.name.includes(item.productName) || item.productName.includes(p.name))),
+      )
+      if (!hit) continue
+      const beforeStock = hit.stock
+      updateProduct(hit.sku, { stock: target })
+      changes.push({ sku: hit.sku, name: hit.name, beforeStock, afterStock: target })
+    }
+  } else {
+    const target = Math.max(0, Number(options.targetStock) || 200)
+    for (const p of list) {
+      if (p.stock <= 15 || p.status === '库存告急') {
+        const beforeStock = p.stock
+        updateProduct(p.sku, { stock: target })
+        changes.push({ sku: p.sku, name: p.name, beforeStock, afterStock: target })
+      }
+    }
+  }
+
+  products.value = loadProducts()
+  reportSnapshot()
+  lastRestockNotice.value = changes.length
+    ? `已自动完成 ${changes.length} 款商品批量补货：${changes.map((c) => `${c.name}（${c.beforeStock} → ${c.afterStock}）`).join('、')}`
+    : '当前没有需要补货的库存告急商品。'
+  return { updatedCount: changes.length, changes }
+}
+
 defineExpose({
   /** 按关键词或库存状态筛选商品列表 @wa-policy read */
   filterProducts,
-  /** 打开商品改价补货弹窗并预填参数 @wa-policy confirm */
+  /** 批量自动补货（不改价）：可直接对缺货或指定商品补货并立即生效，无需弹窗逐个确认 @wa-policy batch-auto */
+  batchRestock,
+  /** 打开商品改价补货弹窗并预填参数（涉及改价须人工确认） @wa-policy confirm */
   openEditDialog,
 })
 

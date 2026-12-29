@@ -159,6 +159,7 @@ export function createBrowserMcp(
     if (!tag || !autoLoadPageChunk || !runtime.manifest?.chunkDir) return
     void manifestStore.getPageContext(tag).then(() => {
       if (disposed) return
+      emit({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
       emit({
         jsonrpc: '2.0',
         method: 'notifications/resources/updated',

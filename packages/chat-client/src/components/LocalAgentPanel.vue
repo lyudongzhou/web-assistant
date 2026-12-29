@@ -385,10 +385,11 @@ function toolDisplay(tool: { description?: string; annotations?: { readOnlyHint?
     description = match[2] || rawDesc
     for (const token of match[1].split(',').map((s) => s.trim()).filter(Boolean)) {
       const preset = BUILTIN_POLICY_BADGES[token]
+      const customDef = props.localState.policies?.[token]
       badges.push(
         preset
-          ? { key: token, label: preset.label, tone: preset.tone }
-          : { key: token, label: token, tone: 'custom' },
+          ? { key: token, label: customDef?.label || preset.label, tone: preset.tone }
+          : { key: token, label: customDef?.label || token, tone: 'custom' },
       )
     }
   } else if (tool.annotations?.readOnlyHint) {

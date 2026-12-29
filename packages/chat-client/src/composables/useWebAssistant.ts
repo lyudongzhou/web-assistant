@@ -276,9 +276,11 @@ export function useWebAssistant(options: UseWebAssistantOptions = {}): UseWebAss
 
   function refreshLocalTools(): void {
     if (!mcp.value) return
+    const indexPolicies = mcp.value.getManifestIndex().policies
     localMcpState.value = {
       ...localMcpState.value,
       tools: mcp.value.listTools('direct'),
+      ...(indexPolicies ? { policies: indexPolicies } : {}),
     }
   }
 

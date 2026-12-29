@@ -210,23 +210,25 @@
       "params": [],
       "props": [],
       "events": [],
-      "description": "商品与库存管理页面，用于查看商品售价、库存和销量，并支持筛选商品及打开改价补货弹窗。",
+      "description": "商品与库存管理页面，用于查看商品售价、库存与销量，支持筛选商品、批量补货以及打开弹窗修改商品价格和库存。",
       "keywords": [
         "商品管理",
         "库存管理",
         "商品列表",
-        "改价补货",
         "库存告急",
+        "批量补货",
+        "商品改价",
         "销量查询"
       ],
       "exampleQueries": [
         "帮我看看哪些商品库存告急",
-        "搜索一下音频耳机类商品",
-        "给某个商品改价并补货",
-        "打开商品编辑弹窗"
+        "把缺货的商品批量补货到 100 件",
+        "打开某个商品的改价补货弹窗",
+        "筛选一下音频耳机类商品"
       ],
       "exposeNames": [
         "filterProducts",
+        "batchRestock",
         "openEditDialog"
       ],
       "hasRules": true
@@ -439,6 +441,14 @@
     ]
   },
   "policies": {
+    "batch-auto": {
+      "label": "批量自动",
+      "prompt": "允许 Agent 直接对目标商品执行批量补货并立即生效，无需逐条弹出确认框；完成后向用户汇总每条商品补货前后的库存变化。",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
     "confirm": {
       "label": "需确认",
       "prompt": "只负责预填参数或打开确认界面，严禁宣称已提交/已生效，调用后必须停下提示用户在页面人工确认。",
@@ -470,7 +480,7 @@
   "rules": [
     {
       "name": "retail-global-rules",
-      "instructions": "演示站（数据非生产数据），采用 Shell + Stage + Overlay + Focus 架构。\n- 先读 `active-mcp-tree.shell.layoutMode`：\n  - `gentle`（老项目模式）：绝不调 `openOverlay`，直接 `render` 目标页并弹开原生弹窗/抽屉（建活动→`campaign-center`/`openCreateDrawer`，改价补货→`product-list`/`openEditDialog`，售后补偿→`store-orders`/`openRefundDialog`）。\n  - `disruptive`（颠覆模式）：保持主舞台不动，调 `openOverlay` 并发开浮层（`sku-adjust`/`refund-care`/`campaign-create`）。未点名修改时按 `currentFocus.id` 调 `updateOverlay`；若为 `global` 且存在多个同类浮层则 `ask_user`。\n- 切换模式调 `setLayoutMode('gentle' | 'disruptive')`；换肤/定制外观优先弹开 `openOverlay({ kind: 'theme-customizer', preset })`（或调 `setTheme({ preset?: 'spatial'|'midnight'|'emerald'|'amber', overlaySkin?: 'follow'|'glass'|'dark'|'wireframe', radius?: 'rounded'|'standard'|'sharp', dockWidth?: 'compact'|'standard'|'wide', reset?: boolean })`），让用户既能看到实时变化也能继续在浮层里微调并复制 CSS。\n- 问概念/用法先 `render('concept-studio')` 或 `render('usage-docs')` 再聚焦对应模块，回复精炼不堆长文。\n- 安全红线：改价、发券、发布活动只预填，绝不宣称已提交/已发布，提示人工确认。"
+      "instructions": "演示站（数据非生产数据），采用 Shell + Stage + Overlay + Focus 架构。\n- 先读 `active-mcp-tree.shell.layoutMode`：\n  - `gentle`（老项目模式）：绝不调 `openOverlay`，直接 `render` 目标页并弹开原生弹窗/抽屉（建活动→`campaign-center`/`openCreateDrawer`，改价补货→`product-list`/`openEditDialog`，售后补偿→`store-orders`/`openRefundDialog`）。\n  - `disruptive`（颠覆模式）：保持主舞台不动，调 `openOverlay` 并发开浮层（`sku-adjust`/`refund-care`/`campaign-create`）。未点名修改时按 `currentFocus.id` 调 `updateOverlay`；若为 `global` 且存在多个同类浮层则 `ask_user`。\n- 切换模式调 `setLayoutMode('gentle' | 'disruptive')`；换肤/定制外观优先弹开 `openOverlay({ kind: 'theme-customizer', preset })`（或调 `setTheme({ preset?: 'spatial'|'midnight'|'emerald'|'amber', overlaySkin?: 'follow'|'glass'|'dark'|'wireframe', radius?: 'rounded'|'standard'|'sharp', dockWidth?: 'compact'|'standard'|'wide', reset?: boolean })`），让用户既能看到实时变化也能继续在浮层里微调并复制 CSS。\n- 问概念/用法先 `render('concept-studio')` 或 `render('usage-docs')` 再聚焦对应模块，回复精炼不堆长文。\n- 批量补货（不改价）：跳转到 `product-list` 后直接调用 `batchRestock`（`batch-auto` 策略）一次性自动完成，无需逐个弹窗确认。\n- 安全红线：改价、发券、发布活动只预填，绝不宣称已提交/已发布，提示人工确认。"
     }
   ],
   "chunkDir": "pages"

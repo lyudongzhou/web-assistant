@@ -3,6 +3,16 @@
   "shell": {
     "component": "src/layout/AppShell.vue"
   },
+  "policies": {
+    "batch-auto": {
+      "label": "批量自动",
+      "prompt": "允许 Agent 直接对目标商品执行批量补货并立即生效，无需逐条弹出确认框；完成后向用户汇总每条商品补货前后的库存变化。",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    }
+  },
   "rules": ["rules/domain.md"],
   "pages": [
     {

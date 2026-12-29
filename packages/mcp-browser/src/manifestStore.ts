@@ -222,7 +222,11 @@ export function createManifestStore(options: ManifestStoreOptions): ManifestStor
     const page = getPage(tag)
     if (page) {
       const slice = pageToSlice(page)
-      chunkCache.set(tag, slice)
+      // 切片模式下（存在 loadPageChunk 且精简索引无 exposes/rules），不可把未加载的空壳写进 chunkCache，
+      // 否则后续异步 getPageContext(tag) 会命中空壳缓存而跳过 fetch pages/<tag>.json。
+      if (!options.loadPageChunk || page.exposes?.length || page.rules?.length) {
+        chunkCache.set(tag, slice)
+      }
       return slice
     }
     return {

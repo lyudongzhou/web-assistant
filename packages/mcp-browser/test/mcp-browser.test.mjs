@@ -827,5 +827,48 @@ test('manifestStore & toolExecutor: 方法执行策略映射到 MCP annotations 
   mcp.dispose()
 })
 
+test('browserMcp: 切片模式下 listTools 不会毒化缓存，异步切片到达后发出 tools/list_changed 并列出当前页工具', async () => {
+  const slicedManifest = {
+    version: 2,
+    chunkDir: 'pages',
+    pages: [
+      {
+        tag: 'product-list',
+        name: 'ProductList',
+        path: '/products',
+        framework: 'vue',
+        exposeNames: ['batchRestock'],
+      },
+    ],
+  }
+  const runtime = createMockRuntime(slicedManifest)
+  await runtime.navigate({ tag: 'product-list' })
+  let fetchCount = 0
+  const mcp = createBrowserMcp(runtime, {
+    loadPageChunk: async (tag) => {
+      fetchCount += 1
+      await new Promise((r) => setTimeout(r, 20))
+      return {
+        found: true,
+        tag,
+        exposes: [{ name: 'batchRestock', description: '批量自动补货', policies: ['batch-auto'] }],
+      }
+    },
+  })
+  const notices = []
+  mcp.subscribe((n) => notices.push(n))
+
+  // 切片尚未回来时先同步调 listTools（触发 getPageContextSync），不应毒化缓存
+  mcp.listTools('direct')
+  await new Promise((r) => setTimeout(r, 60))
+
+  assert.equal(fetchCount, 1)
+  assert.ok(notices.some((n) => n.method === 'notifications/tools/list_changed'))
+  const pageTool = mcp.listTools('direct').find((t) => t.name === 'product-list__batchRestock')
+  assert.ok(pageTool)
+  assert.equal(pageTool.description, '[batch-auto] 批量自动补货')
+  mcp.dispose()
+})
+
 
 

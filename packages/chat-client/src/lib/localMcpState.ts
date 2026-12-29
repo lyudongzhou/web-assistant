@@ -34,6 +34,8 @@ export interface LocalMcpState {
   latencyMs: number | null
   /** 连接失败或被其他页面接管（kicked）时的提示 */
   error: string | null
+  /** 当前站点声明的方法执行策略字典（用于渲染自定义策略徽章） */
+  policies?: Record<string, { label: string; prompt: string }>
 }
 
 /** Dock 四态视图：本地已对接 / 服务端对话 / 本地监听引导 / 本地已暂停 */
