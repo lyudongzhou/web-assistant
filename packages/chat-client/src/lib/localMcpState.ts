@@ -191,9 +191,9 @@ export function buildChromeDevToolsMcpConfig(browserUrl?: string): string {
 
 /** 生成当前页面的示例提示词，方便用户在 Cursor / Claude 中直接复制发第一句话 */
 export function buildLocalAgentPromptHint(pageUrl: string, currentTag?: string | null): string {
-  const target = pageUrl || '当前业务系统页面'
+  const target = pageUrl || '当前页面'
   if (currentTag) {
-    return `我已在 ${target}（当前页 <${currentTag}>）点击了「连接本地 Agent」，请先调用 get_site_rules 查看站点规则，再调用页面工具帮我完成……`
+    return `我已连接 ${target}（<${currentTag}>），请先调用 get_site_rules 查看规则，再帮我完成……`
   }
-  return `我已在 ${target} 点击了「连接本地 Agent」，请先调用 get_site_rules 查看站点规则，再调用页面工具帮我完成……`
+  return `我已连接 ${target}，请先调用 get_site_rules 查看规则，再帮我完成……`
 }

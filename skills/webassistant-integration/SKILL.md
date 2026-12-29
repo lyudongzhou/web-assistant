@@ -123,10 +123,10 @@ pnpm analyze
 
 ### 方式 1：开箱即用 `<HostAssistantDock>`（推荐）
 
-在根布局组件（如 `App.vue` 与 `<RouterView />` 并列）挂载。通过 `agent-provider` 可选择接入模式：
-- `agent-provider="server"`（默认）：仅连服务端 `agent-server`（推荐带 `--no-manifest` 启动，浏览器按会话上传能力索引）；
-- `agent-provider="local"`：纯本地客户端 Agent 模式（**零后端部署**，自动注册 W3C `document.modelContext`，Dock 内置 `chrome-devtools-mcp` 一键复制配置与工具监控，接入后自动最小化）；
-- `agent-provider="both"`：同时允许本地与服务端，检测到本地客户端 MCP 时优先自动最小化，用户可随时中断或切回在线对话。
+在根布局组件（如 `App.vue` 与 `<RouterView />` 并列）挂载。通过 `agent-provider` 选择接入模式：
+- `agent-provider="server"`（默认）：仅连服务端 `agent-server`（推荐带 `--no-manifest` 启动）；
+- `agent-provider="local"`：仅本地 Agent 模式（无需后端，搭配 `@webassistant/mcp-server` 的 MCP 或 `wa` CLI，在页面 Dock 点击「连接本地 Agent」接入）；
+- `agent-provider="both"`：同时支持本地与在线对话，本地连接成功后自动最小化为胶囊，可随时断开或切换。
 
 ```vue
 <template>

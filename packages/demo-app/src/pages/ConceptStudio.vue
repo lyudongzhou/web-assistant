@@ -82,20 +82,20 @@
 
       <div class="arch-flow">
         <div class="flow-node">
-          <span class="node-k">Agent Server</span>
-          <strong>ReAct 决策 + 业务规则</strong>
-          <span>读取 manifest.json + rules/domain.md</span>
+          <span class="node-k">本地 / 在线 Agent</span>
+          <strong>语义决策 + 规则约束</strong>
+          <span>支持 @webassistant/mcp-server（MCP / wa CLI）或无状态 agent-server</span>
         </div>
         <span class="flow-arrow" aria-hidden="true">⇄</span>
         <div class="flow-node accent">
-          <span class="node-k">WebSocket + Runtime Bridge</span>
-          <strong>唯一真相源（NavigationController）</strong>
-          <span>页面 router.push 与 Agent 指令汇入同一条链路</span>
+          <span class="node-k">浏览器 MCP 能力层</span>
+          <strong>@webassistant/mcp-browser + Runtime</strong>
+          <span>按页懒加载 manifest 切片，将路由与组件方法暴露为标准工具</span>
         </div>
         <span class="flow-arrow" aria-hidden="true">⇄</span>
         <div class="flow-node">
           <span class="node-k">Active MCP Tree</span>
-          <strong>实时状态上下文上报</strong>
+          <strong>实时页面状态同步</strong>
           <span>外壳模式 / 主舞台 / 浮层列表 / 当前焦点</span>
         </div>
       </div>

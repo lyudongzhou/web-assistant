@@ -52,7 +52,7 @@
           <span class="sec-num">01</span>
           <div>
             <h2>包生态与安装</h2>
-            <p>宿主直连模式只需引入 4 个前端包 + 部署 1 个无状态 Agent Server 后端服务。</p>
+            <p>前端只需接入运行时与悬浮窗；Agent 既可以用本地 MCP / CLI（无需后端），也可以部署无状态 <code>agent-server</code> 提供在线对话。</p>
           </div>
         </div>
 
@@ -62,39 +62,39 @@
               <tr>
                 <th>包名</th>
                 <th>运行位置</th>
-                <th>核心职责</th>
+                <th>职责</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><code>@webassistant/wc-runtime-vue</code></td>
                 <td>前端业务项目</td>
-                <td>Vue 宿主运行时桥接（<code>createVueHostRuntimeBinding</code>），兼容 <code>vue-router</code> v4/v5（支持无 <code>name</code> 路由按 <code>path</code> 兜底）及自定义 <code>HostRouterAdapter</code>（如 Framework7 移动端）</td>
+                <td>Vue 宿主运行时桥接（<code>createVueHostRuntimeBinding</code>），兼容 <code>vue-router</code> v4/v5 及自定义路由适配器</td>
               </tr>
               <tr>
                 <td><code>@webassistant/mcp-browser</code></td>
                 <td>前端业务项目</td>
-                <td>浏览器内标准 MCP 能力层（框架无关）：精简索引 + 按页切片懒加载、零竞态观察缓冲、W3C <code>document.modelContext</code> 适配与同源 JSON-RPC 桥</td>
+                <td>浏览器端 MCP 能力层：管理精简索引、按页切片懒加载、页面观察缓冲与本地 WebSocket 桥</td>
               </tr>
               <tr>
                 <td><code>@webassistant/chat-client</code></td>
                 <td>前端业务项目</td>
-                <td>开箱即用的浮窗/侧栏组件 <code>&lt;HostAssistantDock&gt;</code>，支持 <code>agent-provider="server | local | both"</code>（内置服务端对话 + 本地 WebMCP 接入指南与自动最小化胶囊）</td>
+                <td>开箱即用的 <code>&lt;HostAssistantDock&gt;</code>，支持在线对话与本地 Agent 接入（<code>agent-provider="server | local | both"</code>）</td>
               </tr>
               <tr>
                 <td><code>@webassistant/analyzer</code></td>
                 <td>前端 devDep / CLI</td>
-                <td>提供 <code>wc-analyze</code> 命令，提取 <code>inputSchema</code> / <code>paramNames</code>，默认输出精简 <code>manifest.json</code> + 按页切片 <code>pages/&lt;tag&gt;.json</code>（加 <code>--inline</code> 输出单文件）</td>
+                <td>提供 <code>wc-analyze</code> 命令，从 Vue 源码自动提取方法签名与参数 Schema，输出 <code>manifest.json</code> 与按页切片 <code>pages/*.json</code></td>
               </tr>
               <tr>
-                <td><code>@webassistant/protocol</code></td>
-                <td>前后端共享类型</td>
-                <td><code>wc.pages.json</code>、<code>manifest v2</code>、MCP 契约与 WebSocket 协议纯 TS 类型定义（零运行时依赖）</td>
+                <td><code>@webassistant/mcp-server</code></td>
+                <td>用户本机（可选）</td>
+                <td>提供标准 MCP（<code>webassistant-mcp</code>）与命令行工具（<code>wa</code>），供 Cursor、Claude Desktop、Claude Code 等本地 Agent 接入页面</td>
               </tr>
               <tr>
                 <td><code>agent-server</code></td>
-                <td>独立后端服务（可选）</td>
-                <td>NestJS + Fastify + WebSocket + LLM 决策网关，支持 <code>--no-manifest</code> 完全解耦（多业务站点共用同一实例，由浏览器按会话提供能力索引）</td>
+                <td>独立后端（可选）</td>
+                <td>提供网页内在线对话服务，带 <code>--no-manifest</code> 启动后可同时服务多个业务站点</td>
               </tr>
             </tbody>
           </table>
@@ -117,34 +117,34 @@
           <span class="sec-num">02</span>
           <div>
             <h2>老项目接入：6 步完成改造</h2>
-            <p>保留原有左侧菜单和原生 <code>&lt;el-dialog&gt;</code> / <code>&lt;el-drawer&gt;</code>，按下面 6 步配置即可接入跨页导航与弹窗预填。</p>
+            <p>保留原有左侧菜单和原生 <code>&lt;el-dialog&gt;</code> / <code>&lt;el-drawer&gt;</code>，按下面步骤即可接入跨页导航与弹窗预填。</p>
           </div>
         </div>
 
         <div class="step-grid">
           <div class="step-box">
             <strong>Step 1 · 装包并引入 Dock 样式</strong>
-            <p>安装前端包后，<strong>务必</strong>在 <code>src/main.ts</code> 引入 <code>@webassistant/chat-client/style.css</code>（漏掉这行面板会变成无样式裸 HTML）。</p>
+            <p>安装前端包后，在 <code>src/main.ts</code> 引入 <code>@webassistant/chat-client/style.css</code>。</p>
           </div>
           <div class="step-box">
-            <strong>Step 2 · 配置 Vite 代理 <code>/ws</code></strong>
-            <p>在 <code>vite.config.ts</code> 把 <code>/ws</code> 转发到本地 <code>agent-server</code>（默认 <code>ws://localhost:3000</code>）；若使用纯本地模式 <code>agent-provider="local"</code> 可跳过本步。</p>
+            <strong>Step 2 · 配置 Vite 代理 <code>/ws</code>（可选）</strong>
+            <p>需要网页内在线对话时，在 <code>vite.config.ts</code> 将 <code>/ws</code> 转发到 <code>agent-server</code>；仅用本地 Agent（<code>agent-provider="local"</code>）可跳过。</p>
           </div>
           <div class="step-box">
             <strong>Step 3 · 挂载 <code>&lt;HostAssistantDock&gt;</code></strong>
-            <p>新建 <code>AssistantDock.vue</code>，把现有 <code>router</code> 和 <code>app</code> 交给 <code>createVueHostRuntimeBinding</code>，再放进 <code>App.vue</code> 根目录。</p>
+            <p>新建 <code>AssistantDock.vue</code>，将 <code>router</code> 和 <code>app</code> 交给 <code>createVueHostRuntimeBinding</code>，再挂载到 <code>App.vue</code>。</p>
           </div>
           <div class="step-box">
-            <strong>Step 4 · 老页面 <code>defineExpose</code> + 上报数据</strong>
-            <p>在业务页把筛选、弹开原生弹窗的方法加上 TS 类型和中文 JSDoc 暴露出去，写库提交按钮保持不动。</p>
+            <strong>Step 4 · 页面 <code>defineExpose</code> + 上报数据</strong>
+            <p>在业务页暴露筛选、打开弹窗等方法并补充 TS 类型和注释，保存/提交按钮保持由用户手动点击。</p>
           </div>
           <div class="step-box">
             <strong>Step 5 · 写 <code>wc.pages.json</code> 并跑 <code>wc-analyze</code></strong>
-            <p>登记页面路径、全局规则与页面专属 <code>.md</code> 规则，执行分析脚本默认产出精简 <code>public/wc/manifest.json</code> + <code>pages/*.json</code> 切片。</p>
+            <p>登记页面路径与业务规则，运行分析脚本生成 <code>public/wc/manifest.json</code> 和 <code>pages/*.json</code>。</p>
           </div>
           <div class="step-box">
-            <strong>Step 6 · 启动 <code>agent-server --no-manifest</code> 或本地接入</strong>
-            <p>服务端只需配好 <code>DEEPSEEK_API_KEY</code> 并带 <code>--no-manifest</code> 启动即可；若用 <code>local</code> / <code>both</code> 模式，还可直接点 Dock 内「本地 Agent」一键复制 <code>chrome-devtools-mcp</code> 配置用 Cursor / Claude 操控页面。</p>
+            <strong>Step 6 · 连接本地 Agent 或启动在线服务端</strong>
+            <p>本地接入：配置 <code>@webassistant/mcp-server</code>（或 <code>wa listen</code>）并在页面 Dock 点击「连接本地 Agent」；在线对话：启动 <code>agent-server --no-manifest</code>。</p>
           </div>
         </div>
 
@@ -193,11 +193,11 @@
               </tr>
               <tr>
                 <td><code>agent-provider</code></td>
-                <td><code>"server"</code>（默认，仅服务端对话）| <code>"local"</code>（纯本地 WebMCP，零后端）| <code>"both"</code>（双模式：本地已对接时自动最小化胶囊，随时可中断或切回在线对话）</td>
+                <td><code>"server"</code>（仅在线对话）| <code>"local"</code>（仅本地 Agent）| <code>"both"</code>（同时支持，连接本地 Agent 后自动最小化为胶囊）</td>
               </tr>
               <tr>
                 <td><code>ws-base</code></td>
-                <td>WebSocket 地址，本地开发填 <code>"/ws"</code>（走 Vite 代理），生产跨域填 <code>"wss://你的后端域名/ws"</code>（<code>local</code> 模式无需配置）</td>
+                <td>在线对话 WebSocket 地址，本地开发填 <code>"/ws"</code>，生产填 <code>"wss://你的后端域名/ws"</code>（<code>local</code> 模式可省略）</td>
               </tr>
               <tr>
                 <td><code>layout</code> / <code>placement</code></td>
@@ -413,19 +413,39 @@
         </div>
       </section>
 
-      <!-- 6. Agent Server 部署与公网防刷 -->
+      <!-- 6. 本地 Agent 接入与服务端部署 -->
       <section v-if="showSection('deploy')" id="sec-deploy" class="doc-card">
         <div class="sec-head">
           <span class="sec-num">06</span>
           <div>
-            <h2>Agent Server 部署与公网防刷</h2>
-            <p><code>agent-server</code> 是无状态 Node.js 服务（默认端口 <code>3000</code>），支持本地文件热重载、Docker 一键部署或云主机 <code>systemd + Nginx</code> 托管。</p>
+            <h2>本地 Agent 接入与服务端部署</h2>
+            <p>你可以直接用本地 Agent（Cursor / Claude / Codex）连接业务页面，也可以部署无状态 <code>agent-server</code> 提供网页内在线对话。</p>
           </div>
         </div>
 
         <div class="code-block">
           <div class="code-head">
-            <span>① 本地联调（两种 manifest 读取方式）</span>
+            <span>① 本地 Agent · MCP 方式（Cursor / Claude Desktop / Claude Code）</span>
+            <button type="button" class="copy-btn" @click="copyCode('local-mcp', CODE.localMcp)">
+              {{ copiedKey === 'local-mcp' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.localMcp }}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>② 本地 Agent · CLI 方式（搭配 Skill 在终端直接调用）</span>
+            <button type="button" class="copy-btn" @click="copyCode('local-cli', CODE.localCli)">
+              {{ copiedKey === 'local-cli' ? '已复制 ✓' : '复制' }}
+            </button>
+          </div>
+          <pre><code>{{ CODE.localCli }}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>③ 在线对话 · 启动无状态 agent-server</span>
             <button type="button" class="copy-btn" @click="copyCode('deploy-dev', CODE.deployDev)">
               {{ copiedKey === 'deploy-dev' ? '已复制 ✓' : '复制' }}
             </button>
@@ -435,7 +455,7 @@
 
         <div class="code-block">
           <div class="code-head">
-            <span>② 生产环境变量与公网防刷兜底（.env.deploy）</span>
+            <span>④ 生产环境变量与公网防刷（.env.deploy）</span>
             <button type="button" class="copy-btn" @click="copyCode('deploy-env', CODE.deployEnv)">
               {{ copiedKey === 'deploy-env' ? '已复制 ✓' : '复制' }}
             </button>
@@ -445,7 +465,7 @@
 
         <div class="code-block">
           <div class="code-head">
-            <span>③ Nginx 反向代理关键配置（/ws 升级 + 限流 + /health）</span>
+            <span>⑤ Nginx 反向代理配置（/ws 升级 + 限流 + /health）</span>
             <button type="button" class="copy-btn" @click="copyCode('deploy-nginx', CODE.deployNginx)">
               {{ copiedKey === 'deploy-nginx' ? '已复制 ✓' : '复制' }}
             </button>
@@ -459,31 +479,31 @@
         <div class="sec-head">
           <span class="sec-num">07</span>
           <div>
-            <h2>接入检查清单与常见排查</h2>
-            <p>上线前逐项核对，避开真实环境中最容易踩的 4 个坑。</p>
+            <h2>常见排查</h2>
+            <p>接入和联调过程中最常见的问题及处理方式。</p>
           </div>
         </div>
 
         <div class="faq-list">
           <div class="faq-item">
-            <strong>1. 改了页面的 <code>defineExpose</code> 但 AI 还是调旧方法？</strong>
-            <p>一定要重新执行 <code>pnpm --filter demo-app analyze</code> 刷新 <code>public/wc/manifest.json</code>；生产环境如果使用 <code>MANIFEST_PATH</code> 指向本地文件，更新后建议重启 <code>agent-server</code> 并检查 <code>/wc/manifest.json</code> 内容。</p>
+            <strong>1. 点击「连接本地 Agent」提示未检测到监听服务？</strong>
+            <p>本地接入采用按需监听：MCP 方式需先让 Agent 调用 <code>start_listening</code>，CLI 方式需先运行 <code>wa listen</code>，再回到页面 Dock 点击「连接本地 Agent」。</p>
           </div>
           <div class="faq-item">
-            <strong>2. 公网 HTTP（无 HTTPS 域名）下页面跳转报错？</strong>
-            <p>浏览器在非 HTTPS 的公网 IP 环境下会隐藏 <code>crypto.randomUUID()</code>。本仓库 <code>wc-runtime-core</code> 已内置基于 <code>crypto.getRandomValues()</code> 的安全兜底，确保升级到最新 runtime 即可。</p>
+            <strong>2. 客户端报 MCP 初始化超时（initialize timeout）？</strong>
+            <p>首次用 <code>npx</code> 下载包可能超过 10 秒。建议全局安装 <code>npm i -g @webassistant/mcp-server</code>，然后在 MCP 配置里直接把 <code>command</code> 写为 <code>"webassistant-mcp"</code>。</p>
           </div>
           <div class="faq-item">
-            <strong>3. WebSocket 连接 403 或 60 秒后自动断开？</strong>
-            <p>403 通常是 <code>WS_ALLOWED_ORIGINS</code> 未包含当前前端协议+域名+端口；60 秒断开请在 Nginx <code>/ws</code> location 中将 <code>proxy_read_timeout</code> 设为 <code>300s</code> 以上并带上 <code>Upgrade</code> / <code>Connection</code> 头。</p>
+            <strong>3. 改了页面的 <code>defineExpose</code> 但 Agent 还是调旧方法？</strong>
+            <p>重新执行 <code>pnpm analyze</code> 刷新 <code>public/wc/manifest.json</code> 与 <code>pages/*.json</code>，刷新浏览器页面后新方法会立即生效。</p>
           </div>
           <div class="faq-item">
-            <strong>4. 公网演示站如何防止 API Key 被恶意刷爆？</strong>
-            <p>同时启用两层防护：Nginx 侧 <code>limit_conn</code> 限制单 IP 并发连接数，<code>agent-server</code> 侧通过 <code>CHAT_RATE_LIMIT_PER_MIN</code>、<code>CHAT_RATE_LIMIT_PER_DAY</code> 与 <code>SESSION_MAX_TURNS</code> 强制限流，并给 LLM 账号设置月度消费硬上限。</p>
+            <strong>4. 在线对话 WebSocket 报 403 或 60 秒断开？</strong>
+            <p>403 通常是 <code>WS_ALLOWED_ORIGINS</code> 未包含当前前端域名；60 秒断开请在 Nginx <code>/ws</code> 中将 <code>proxy_read_timeout</code> 设为 <code>300s</code> 以上并带上 <code>Upgrade</code> / <code>Connection</code> 头。</p>
           </div>
           <div class="faq-item">
-            <strong>5. 老项目路由没写 <code>name</code>，或移动端用了 Framework7 等非 <code>vue-router</code> 路由怎么办？</strong>
-            <p><code>@webassistant/wc-runtime-vue</code> 支持 <code>vue-router</code> v4/v5，若宿主路由只配了 <code>path</code> 没配 <code>name</code> 会自动按 <code>path</code> 兜底匹配与跳转；如果宿主不使用 <code>vue-router</code>（如 Framework7 移动端或自定义 Tab），可直接向 <code>createVueHostRuntimeBinding</code> 传入 <code>routerAdapter</code> + <code>createPageExposeRegistry()</code> 接入。</p>
+            <strong>5. 老项目路由没写 <code>name</code>，或移动端未使用 <code>vue-router</code>？</strong>
+            <p><code>@webassistant/wc-runtime-vue</code> 支持 <code>vue-router</code> v4/v5，无 <code>name</code> 路由会自动按 <code>path</code> 匹配；非 <code>vue-router</code> 项目可传入自定义 <code>routerAdapter</code> 与 <code>createPageExposeRegistry()</code>。</p>
           </div>
         </div>
       </section>
@@ -593,18 +613,18 @@ const SECTIONS: { id: Exclude<DocSectionId, 'all'>; num: string; title: string }
   { id: 'new-spec', num: '03', title: 'MCP 类型区别与用法' },
   { id: 'manifest', num: '04', title: 'MCP 清单与文档结构' },
   { id: 'analyzer', num: '05', title: '自动化分析工具' },
-  { id: 'deploy', num: '06', title: 'Agent 部署与防刷' },
-  { id: 'troubleshoot', num: '07', title: '检查清单与排查' },
+  { id: 'deploy', num: '06', title: '本地接入与服务端部署' },
+  { id: 'troubleshoot', num: '07', title: '常见排查' },
   { id: 'customize', num: '08', title: '样式定制与扩展' },
 ]
 
 const CODE = {
-  pkgInstall: `# 前端项目安装运行时、对话悬浮窗与分析 CLI
+  pkgInstall: `# 前端项目安装运行时、悬浮窗与分析 CLI
 pnpm add @webassistant/wc-runtime-vue @webassistant/chat-client
 pnpm add -D @webassistant/analyzer
 
-# 克隆仓库本地启动后端 Agent Server（或使用 Docker 镜像）
-pnpm --filter agent-server dev`,
+# 可选：用户本机安装本地 MCP / wa CLI（无需部署后端）
+npm i -g @webassistant/mcp-server`,
 
   customTokens: `:root {
   /* 1. 定制 Dock（<HostAssistantDock> 消费 --wa-*） */
@@ -737,20 +757,18 @@ const { createRuntime } = createVueHostRuntimeBinding({ router, app, services })
 </template>
 -->`,
 
-  legacyRun: `# 1. 在前端项目 package.json 添加脚本：
+  legacyRun: `# 1. 在前端项目 package.json 添加脚本并生成 manifest 切片：
 #    "analyze": "mkdir -p public/wc && wc-analyze --config wc.pages.json --out public/wc/manifest.json"
 pnpm analyze
 
-# 2. 在 agent-server/.env 填好模型密钥：
-#    DEEPSEEK_API_KEY=sk-xxxx
+# 2A. 本地 Agent 接入（无需启动后端）：
+#     配置 @webassistant/mcp-server 或运行 wa listen，然后在页面右下角 Dock 点击「连接本地 Agent」
 
-# 3. 启动后端（指向刚才生成的 manifest.json，改完重新 analyze 会自动热重载）
-pnpm --filter agent-server dev -- --manifest /你的前端项目路径/public/wc/manifest.json
+# 2B. 在线对话模式（启动无状态 agent-server）：
+#     在 agent-server/.env 填好 DEEPSEEK_API_KEY 后执行：
+pnpm --filter agent-server dev -- --no-manifest
 
-# 4. 启动你的前端项目（pnpm dev），打开浏览器验证 3 件事：
-#    ① 右下角出现「AI 助手」胶囊，点开后无样式错乱
-#    ② DevTools → Network → WS 中 /ws 状态为 101 Switching Protocols
-#    ③ 输入一句「帮我新建满 300 减 50 的活动」，能自动跳页并弹开你的原生抽屉预填`,
+# 3. 启动前端项目（pnpm dev），打开浏览器验证交互`,
 
   customShell: `// 1. wc.pages.json 中声明 shell.component（wc-analyze 只解析一次写入 manifest.shell）
 {
@@ -860,10 +878,42 @@ pnpm analyze
 # 如需传统单文件全量内联 manifest，可追加 --inline：
 # wc-analyze --config wc.pages.json --out public/wc/manifest.json --inline`,
 
-  deployDev: `# 推荐：client-mcp 解耦模式（无需任何业务 manifest，一个后端可同时服务多个站点）
+  localMcp: `// Cursor / Claude Desktop / Claude Code MCP 配置
+{
+  "mcpServers": {
+    "webassistant": {
+      "command": "npx",
+      "args": ["-y", "@webassistant/mcp-server"]
+    }
+  }
+}
+
+// 推荐先全局安装一次（启动更快，避免首次 npx 超时）：
+// npm i -g @webassistant/mcp-server
+// 配置改为 { "command": "webassistant-mcp" }
+//
+// 使用流程：
+// 1. 让 Agent 调用 start_listening 开启监听
+// 2. 在业务页面右下角 Dock 点击「连接本地 Agent」
+// 3. 直接发指令，完成后可调用 stop_listening 释放端口`,
+
+  localCli: `# 1. 全局安装命令行工具
+npm i -g @webassistant/mcp-server
+
+# 2. 开启监听，再去目标页面右下角 Dock 点击「连接本地 Agent」
+wa listen
+
+# 3. 常用命令
+wa status                                  # 查看连接状态与心跳延迟
+wa rules                                   # 查看站点规则、页面目录与方法签名
+wa nav campaign-center                     # 跳转到指定业务页
+wa call openOverlay '{"kind":"campaign-create","preset":{"threshold":300,"discount":50}}'
+wa stop                                    # 断开连接并释放端口`,
+
+  deployDev: `# 推荐：无状态模式（一个后端可同时服务多个业务站点）
 pnpm dev:agent -- --no-manifest
 
-# 兼容旧版：本地文件热重载（若指向切片 manifest.json 会自动合并同目录 pages/*.json）
+# 兼容旧版：指定本地 manifest 文件
 # pnpm dev:agent -- --manifest ../demo-app/public/wc/manifest.json`,
 
   deployEnv: `# 必填：大模型 API Key

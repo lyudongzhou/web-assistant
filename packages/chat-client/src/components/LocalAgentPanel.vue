@@ -23,7 +23,7 @@
           :disabled="localState.wsStatus === 'connecting'"
           @click="onConnectWs"
         >
-          {{ localState.wsStatus === 'connecting' ? '正在连接本地 MCP…' : '一键连接本地 Agent' }}
+          {{ localState.wsStatus === 'connecting' ? '连接中…' : '连接本地 Agent' }}
         </button>
         <button
           v-if="localState.wsStatus === 'connected'"
@@ -31,7 +31,7 @@
           type="button"
           @click="emit('disconnect-ws')"
         >
-          断开本地连接
+          断开连接
         </button>
         <button
           v-else-if="isConnected"
@@ -39,7 +39,7 @@
           type="button"
           @click="emit('pause')"
         >
-          中断本地接管
+          断开连接
         </button>
         <button
           v-else-if="localState.status === 'paused'"
@@ -47,7 +47,7 @@
           type="button"
           @click="emit('resume')"
         >
-          恢复本地监听
+          恢复接入
         </button>
         <button
           v-if="canSwitchServer"
@@ -55,7 +55,7 @@
           type="button"
           @click="emit('switch-server')"
         >
-          切回在线对话
+          在线对话
         </button>
         <button
           v-if="isConnected"
@@ -73,11 +73,11 @@
           type="button"
           @click="wsAdvOpen = !wsAdvOpen"
         >
-          {{ wsAdvOpen ? '收起高级连接选项 ▴' : '高级连接选项（端口 / Token）▾' }}
+          {{ wsAdvOpen ? '收起高级设置 ▴' : '高级设置（地址 / Token）▾' }}
         </button>
         <div v-if="wsAdvOpen" class="ws-adv-form">
           <label class="ws-field">
-            <span>本地 WS 地址</span>
+            <span>连接地址</span>
             <input
               v-model="wsUrlDraft"
               type="text"
@@ -89,7 +89,7 @@
             <input
               v-model="wsTokenDraft"
               type="password"
-              placeholder="仅服务端开启 --token 时填写"
+              placeholder="仅开启 --token 时填写"
             />
           </label>
         </div>
@@ -103,7 +103,7 @@
         type="button"
         @click="guideOpen = !guideOpen"
       >
-        <span class="section-title">本地 Agent 接入指南</span>
+        <span class="section-title">接入方式</span>
         <span class="section-meta">{{ guideOpen ? '收起 ▴' : '展开 ▾' }}</span>
       </button>
 
@@ -115,7 +115,7 @@
             type="button"
             @click="guideTab = 'ws'"
           >
-            MCP（推荐）
+            MCP
           </button>
           <button
             class="tab"
@@ -123,7 +123,7 @@
             type="button"
             @click="guideTab = 'cli'"
           >
-            CLI + Skill
+            CLI
           </button>
           <button
             class="tab"
@@ -131,13 +131,13 @@
             type="button"
             @click="guideTab = 'devtools'"
           >
-            原生 WebMCP
+            WebMCP
           </button>
         </div>
 
         <div v-if="guideTab === 'ws'" class="guide-content">
           <p class="guide-step">
-            <strong>1.</strong> 在 Cursor / Claude Desktop / Claude Code 的 MCP 配置里粘贴下方 JSON（零插件、零 Chrome 启动参数、<strong>仅暴露业务工具，绝不暴露 DOM 点击权限，1 Agent 独占 1 页面</strong>）：
+            <strong>1.</strong> 在 Cursor、Claude Desktop 或 Claude Code 的 MCP 配置中添加：
           </p>
           <div class="code-box">
             <button
@@ -150,7 +150,7 @@
             <pre><code>{{ wsMcpConfig }}</code></pre>
           </div>
           <p class="guide-step">
-            <strong>2.</strong> 先对 Agent 说「<strong>进入监听模式</strong>」（Agent 调用 <code>start_listening</code> 才会占用端口，多窗口不冲突），然后点击上方 <strong>「一键连接本地 Agent」</strong> 接入本页；连上后直接下指令：
+            <strong>2.</strong> 重载 MCP 后，让 Agent 开启页面监听，再点击上方 <strong>「连接本地 Agent」</strong> 即可开始对话：
           </p>
           <div class="prompt-box">
             <span class="prompt-text">{{ promptHint }}</span>
@@ -166,7 +166,7 @@
 
         <div v-else-if="guideTab === 'cli'" class="guide-content">
           <p class="guide-step">
-            <strong>1.</strong> 全局安装 CLI（适合 Cursor / Claude Code / Codex 等带终端的 Agent，零 MCP 缓存坑）：
+            <strong>1.</strong> 安装命令行工具并开启监听：
           </p>
           <div class="code-box">
             <button
@@ -179,13 +179,13 @@
             <pre><code>{{ cliInstallCmd }}</code></pre>
           </div>
           <p class="guide-step">
-            <strong>2.</strong> Agent 执行 <code>wa listen</code> 进入监听后，点击上方 <strong>「一键连接本地 Agent」</strong>，之后即可使用 <code>wa rules</code> / <code>wa nav</code> / <code>wa call</code> / <code>wa stop</code>。
+            <strong>2.</strong> 点击上方 <strong>「连接本地 Agent」</strong>，之后即可通过 <code>wa rules</code>、<code>wa nav</code>、<code>wa call</code>、<code>wa stop</code> 操作当前页面。
           </p>
         </div>
 
         <div v-else class="guide-content">
           <p class="guide-step">
-            <strong>实验性备选：</strong>使用官方 <code>chrome-devtools-mcp</code> 原生 W3C WebMCP（需 Chrome 146+ 且自带完整 DevTools 权限）：
+            如果浏览器已开启 W3C WebMCP（<code>document.modelContext</code>），也可以通过 <code>chrome-devtools-mcp</code> 接入：
           </p>
           <div class="code-box">
             <button
@@ -198,7 +198,7 @@
             <pre><code>{{ devtoolsConfig }}</code></pre>
           </div>
           <p class="guide-step muted">
-            也可通过 <code>--browserUrl=http://127.0.0.1:9222</code> 复用日常 Chrome，或开启 <code>chrome://flags/#enable-webmcp-testing</code>。
+            也可使用 <code>--browserUrl=http://127.0.0.1:9222</code> 连接已打开的 Chrome。
           </p>
         </div>
       </div>
@@ -352,26 +352,26 @@ const globalTools = computed(() => {
 
 const bannerTitle = computed(() => {
   const st = props.localState
-  if (st.status === 'paused') return '已暂停本地 Agent 接管'
-  if (st.busy) return `${st.clientName || '本地 Agent'} 正在操作当前页面…`
-  if (st.wsStatus === 'connecting') return '正在连接本地 @webassistant/mcp-server…'
+  if (st.status === 'paused') return '已暂停本地接入'
+  if (st.busy) return `${st.clientName || '本地 Agent'} 执行中…`
+  if (st.wsStatus === 'connecting') return '正在连接本地 Agent…'
   if (st.wsStatus === 'connected') {
     const who = st.clientName || '本地 Agent'
-    return `${who} 已连接（独占控制 · ${st.registeredToolCount || st.tools.length} 个工具）`
+    return `${who} 已连接 · ${st.registeredToolCount || st.tools.length} 个工具`
   }
   if (st.status === 'active') {
-    return `本地 Agent 已接入（${st.registeredToolCount || st.tools.length} 个工具）`
+    return `本地 Agent 已连接 · ${st.registeredToolCount || st.tools.length} 个工具`
   }
   if (st.status === 'ready') {
-    return `WebMCP 已就绪（已注册 ${st.registeredToolCount || st.tools.length} 个工具）`
+    return `WebMCP 就绪 · ${st.registeredToolCount || st.tools.length} 个工具`
   }
-  return '本地 Agent 未连接（等待点击授权）'
+  return '本地 Agent 未连接'
 })
 
 const bannerDesc = computed(() => {
   const st = props.localState
   if (st.status === 'paused') {
-    return '已断开本地连接并拦截外部调用，刷新当前页后仍保持暂停。'
+    return '已断开本地连接，可随时点击恢复。'
   }
   if (st.wsStatus === 'connected') {
     const hb =
@@ -380,15 +380,15 @@ const bannerDesc = computed(() => {
         : st.lastHeartbeatAt
           ? `心跳正常（${formatClock(st.lastHeartbeatAt)}）`
           : '心跳检测中'
-    const last = st.lastActivityAt ? ` · 最近调用 ${formatClock(st.lastActivityAt)}` : ' · 等待指令'
-    return `反向 WS（${st.wsUrl}）· ${hb}${last}。`
+    const last = st.lastActivityAt ? ` · 最近调用 ${formatClock(st.lastActivityAt)}` : ''
+    return `${hb}${last}`
   }
   if (st.status === 'active' || st.status === 'ready') {
-    const src = st.transport === 'bridge' ? '同源 Bridge' : 'W3C WebMCP'
-    const last = st.lastActivityAt ? ` · 最近调用 ${formatClock(st.lastActivityAt)}` : ' · 等待指令'
-    return `通道：${src}${last}。接管期间建议最小化面板，随时可在此中断。`
+    const src = st.transport === 'bridge' ? '同源 Bridge' : 'WebMCP'
+    const last = st.lastActivityAt ? ` · 最近调用 ${formatClock(st.lastActivityAt)}` : ''
+    return `${src} 已就绪${last}`
   }
-  return '先让 Agent 调用 start_listening 进入监听模式，再点击下方「一键连接本地 Agent」即可独占接管本页。'
+  return '先在本地 Agent 开启监听，再点击下方按钮连接当前页面。'
 })
 
 function onConnectWs(): void {

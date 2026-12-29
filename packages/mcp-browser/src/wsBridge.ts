@@ -518,7 +518,7 @@ export function createWsBridge(
           latencyMs: null,
           error:
             state.error ??
-            `未检测到处于监听模式的本地 @webassistant/mcp-server（${currentUrl}），请先让 Agent 调用 start_listening 后再点击连接`,
+            `未检测到本地监听服务（${currentUrl}），请先在 Agent 中开启监听后重试`,
         })
       }
     }

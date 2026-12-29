@@ -87,12 +87,12 @@ pnpm dev:agent -- --no-manifest
 pnpm dev
 ```
 
-> **纯本地 Agent 模式（零后端部署）**：将 `<HostAssistantDock agent-provider="local" />`（或 `"both"`）开启后，无需启动 `agent-server`，直接通过 Dock 内置的「本地 Agent 接入指南」一键复制 Google 官方 `chrome-devtools-mcp` 配置到 Cursor / Claude Desktop 即可操控当前页面。
+> **本地 Agent 接入（无需部署后端）**：将 `<HostAssistantDock agent-provider="local" />`（或 `"both"`）开启后，在 Cursor / Claude 中配置 `@webassistant/mcp-server`（或全局安装后运行 `wa listen`），开启监听并在页面右下角 Dock 点击「连接本地 Agent」即可通过语义工具操控当前页面。
 
 打开浏览器访问 `http://localhost:5173/`：
 - **首页**：Canvas 交互粒子星图 + AI 意图入口 + 三大核心模块
 - **01 · 概念全景**：Web-MCP 四层架构模型与双升级路径
-- **02 · 工程手册**：包安装、老项目 6 步改造、Manifest v2 默认切片、无 manifest 部署与本地 WebMCP 接入、样式定制与无头扩展
+- **02 · 工程手册**：包安装、老项目 6 步改造、Manifest v2 默认切片、本地 MCP / CLI 接入与无状态服务端部署、样式定制与无头扩展
 - **03 · 在线实战**：星河数码店铺后台，实时对比「温和升级（左菜单 + 原生弹窗）」与「颠覆升级（无菜单 + 去噪 + 多浮层子 MCP）」，右上角可打开「外观定制」实时换肤并复制 CSS Token
 
 ### 常用开发命令
@@ -100,7 +100,7 @@ pnpm dev
 ```bash
 pnpm analyze      # 生成 packages/demo-app/public/wc/manifest.json + pages/*.json 切片（加 --inline 输出单文件）
 pnpm typecheck    # 全仓 TypeScript / vue-tsc 类型检查
-pnpm test         # 运行各核心包单元测试（core / mcp-browser / vue / chat-client / analyzer / agent-server / demo-app）
+pnpm test         # 运行各核心包单元测试（core / mcp-browser / mcp-server / vue / chat-client / analyzer / agent-server / demo-app）
 pnpm build:demo   # 构建可部署的前端静态产物
 ```
 
