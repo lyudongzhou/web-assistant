@@ -427,28 +427,31 @@ export function createKernel(deps: KernelDeps): Runtime {
       defaultFramework: surface.framework ?? undefined,
     })
     const rawPages = raw.pages ?? []
-    rawManifest = {
-      version: MANIFEST_VERSION,
-      containers: Object.fromEntries(
-        manifest.containers.map((c) => [c.framework, { bundle: c.bundle ?? '', tagName: c.tagName }]),
-      ),
-      ...(raw.styles ? { styles: raw.styles } : {}),
-      ...(raw.chunkDir ? { chunkDir: raw.chunkDir } : {}),
-      ...(raw.shell ? { shell: raw.shell } : {}),
-      ...(raw.rules ? { rules: raw.rules } : {}),
-      pages: rawPages.map((page, index) => {
-        const route = manifest!.routes[index]
-        const tag = route?.tag ?? resolveTag(page)
-        const framework = route?.framework ?? page.framework ?? surface?.framework ?? ''
-        const path = route?.path ?? page.path ?? `/${tag}`
-        return {
-          ...page,
-          tag,
-          path,
-          framework,
+    rawManifest = raw._sig
+      ? (raw as RuntimeManifest)
+      : {
+          version: MANIFEST_VERSION,
+          containers: Object.fromEntries(
+            manifest.containers.map((c) => [c.framework, { bundle: c.bundle ?? '', tagName: c.tagName }]),
+          ),
+          ...(raw.styles ? { styles: raw.styles } : {}),
+          ...(raw.chunkDir ? { chunkDir: raw.chunkDir } : {}),
+          ...(raw.shell ? { shell: raw.shell } : {}),
+          ...(raw.policies ? { policies: raw.policies } : {}),
+          ...(raw.rules ? { rules: raw.rules } : {}),
+          pages: rawPages.map((page, index) => {
+            const route = manifest!.routes[index]
+            const tag = route?.tag ?? resolveTag(page)
+            const framework = route?.framework ?? page.framework ?? surface?.framework ?? ''
+            const path = route?.path ?? page.path ?? `/${tag}`
+            return {
+              ...page,
+              tag,
+              path,
+              framework,
+            }
+          }),
         }
-      }),
-    }
     nav.setRoutes(manifest.routes)
     await surface.attach(manifest, root ?? null)
     ready = true

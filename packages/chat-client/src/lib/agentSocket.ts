@@ -198,6 +198,12 @@ export function createAgentSocket(options: AgentSocketOptions): AgentSocket {
       // 第 2 次及以后的握手 = 新会话（会话 = 连接）：通知上层清空聊天区
       if (isReset) onSessionReset?.(msg.sessionId)
     }
+    if (!connected && msg.t === 'chat.error' && readyReject) {
+      if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null }
+      readyReject(new Error(msg.message || 'WebSocket 握手被服务端拒绝'))
+      readyReject = null
+      readyResolve = null
+    }
     onMessage?.(msg)
   }
 
