@@ -96,26 +96,31 @@
       </button>
     </div>
 
-    <!-- 真实项目演示占位入口：ezBookkeeping 保守改造 vs 颠覆改造 -->
+    <!-- 真实项目演示入口：ezBookkeeping 保守改造 vs 颠覆改造 -->
     <section class="demo-showcase" aria-label="ezBookkeeping 真实项目演示入口">
       <div class="demo-showcase-head">
         <div class="demo-head-left">
           <span class="demo-eyebrow">LIVE DEMOS · 真实开源项目改造</span>
           <h2 class="demo-heading">ezBookkeeping 双形态演练入口</h2>
         </div>
-        <span class="demo-status-pill">演示服务部署中 · 敬请期待</span>
+        <span class="demo-status-pill is-live">已上线 · 双形态实时体验</span>
       </div>
 
       <div class="demo-grid">
-        <div
+        <a
           v-for="item in DEMO_ENTRIES"
           :key="item.id"
+          :href="item.url"
+          target="_blank"
+          rel="noopener noreferrer"
           class="demo-card"
           :class="[item.tone, { 'is-placeholder': !item.url }]"
         >
           <div class="demo-card-top">
             <span class="demo-mode-tag">{{ item.badge }}</span>
-            <span class="demo-state-tag">{{ item.url ? '已上线' : '即将上线' }}</span>
+            <span class="demo-state-tag" :class="{ 'is-live': Boolean(item.url) }">
+              {{ item.url ? '已上线' : '即将上线' }}
+            </span>
           </div>
 
           <h3 class="demo-card-title">{{ item.title }}</h3>
@@ -126,19 +131,13 @@
           </ul>
 
           <div class="demo-card-foot">
-            <a
-              v-if="item.url"
-              :href="item.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="demo-action"
-            >
-              <span>进入演示</span>
+            <span v-if="item.url" class="demo-action">
+              <span>进入在线演示</span>
               <span aria-hidden="true">↗</span>
-            </a>
+            </span>
             <span v-else class="demo-placeholder-cta">服务部署中，上线后即可直接体验</span>
           </div>
-        </div>
+        </a>
       </div>
     </section>
 
@@ -274,6 +273,7 @@ const DEMO_ENTRIES: DemoEntry[] = [
       'AI 负责跨页导航、筛选查询与记账表单预填',
       '关键入账与修改通过 confirm 策略交由人工确认',
     ],
+    url: 'http://47.98.173.30:8088/desktop.html',
   },
   {
     id: 'ezbk-disruptive',
@@ -286,6 +286,7 @@ const DEMO_ENTRIES: DemoEntry[] = [
       '支持账单附件解析与 batch-auto 批量自动归类记账',
       '独立业务浮层并发协作，保留人机协同安全边界',
     ],
+    url: 'http://47.98.173.30:8088/ai.html',
   },
 ]
 
@@ -965,6 +966,12 @@ function submitPrompt(): void {
   backdrop-filter: blur(12px);
 }
 
+.demo-status-pill.is-live {
+  color: #047857;
+  background: rgba(209, 250, 229, 0.88);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
 .demo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -977,28 +984,35 @@ function submitPrompt(): void {
   gap: 10px;
   padding: 20px 22px;
   border-radius: 22px;
-  border: 1px dashed rgba(15, 23, 42, 0.14);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(20px) saturate(160%);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
   box-shadow:
     0 14px 32px -22px rgba(15, 23, 42, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
   transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
 }
 
+.demo-card.is-placeholder {
+  border-style: dashed;
+  cursor: default;
+}
+
 .demo-card:not(.is-placeholder):hover {
-  transform: translateY(-3px);
-  border-style: solid;
+  transform: translateY(-4px);
   border-color: rgba(37, 99, 235, 0.35);
-  box-shadow: 0 20px 38px -20px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 22px 40px -20px rgba(37, 99, 235, 0.22);
 }
 
 .demo-card.conservative {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(236, 253, 245, 0.62));
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(236, 253, 245, 0.66));
 }
 
 .demo-card.disruptive {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(238, 242, 255, 0.68));
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(238, 242, 255, 0.72));
 }
 
 .demo-card-top {
@@ -1034,6 +1048,11 @@ function submitPrompt(): void {
   padding: 2px 8px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.05);
+}
+
+.demo-state-tag.is-live {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
 }
 
 .demo-card-title {
