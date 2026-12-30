@@ -50,8 +50,8 @@
       </div>
     </div>
 
-    <!-- 三大 3D 空间悬浮主题卡片（定制 3D 玻璃视觉 + 鼠标聚光灯 + 微倾斜视差 + 滚动字幕） -->
-    <div class="orb-stage" aria-label="三大核心入口卡片">
+    <!-- 核心入口卡片：理念 + 工程手册 -->
+    <div class="orb-stage" aria-label="核心文档入口卡片">
       <button
         v-for="(orb, idx) in PRIMARY_ORBS"
         :key="orb.id"
@@ -96,6 +96,52 @@
       </button>
     </div>
 
+    <!-- 真实项目演示占位入口：ezBookkeeping 保守改造 vs 颠覆改造 -->
+    <section class="demo-showcase" aria-label="ezBookkeeping 真实项目演示入口">
+      <div class="demo-showcase-head">
+        <div class="demo-head-left">
+          <span class="demo-eyebrow">LIVE DEMOS · 真实开源项目改造</span>
+          <h2 class="demo-heading">ezBookkeeping 双形态演练入口</h2>
+        </div>
+        <span class="demo-status-pill">演示服务部署中 · 敬请期待</span>
+      </div>
+
+      <div class="demo-grid">
+        <div
+          v-for="item in DEMO_ENTRIES"
+          :key="item.id"
+          class="demo-card"
+          :class="[item.tone, { 'is-placeholder': !item.url }]"
+        >
+          <div class="demo-card-top">
+            <span class="demo-mode-tag">{{ item.badge }}</span>
+            <span class="demo-state-tag">{{ item.url ? '已上线' : '即将上线' }}</span>
+          </div>
+
+          <h3 class="demo-card-title">{{ item.title }}</h3>
+          <p class="demo-card-desc">{{ item.desc }}</p>
+
+          <ul class="demo-points">
+            <li v-for="pt in item.points" :key="pt">{{ pt }}</li>
+          </ul>
+
+          <div class="demo-card-foot">
+            <a
+              v-if="item.url"
+              :href="item.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="demo-action"
+            >
+              <span>进入演示</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <span v-else class="demo-placeholder-cta">服务部署中，上线后即可直接体验</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 底部快捷入口 -->
     <div class="mini-orbs" aria-label="高频直达快捷入口">
       <button
@@ -122,13 +168,24 @@ interface PrimaryOrb {
   id: string
   step: string
   chip: string
-  theme: 'concept' | 'usage' | 'playground'
+  theme: 'concept' | 'usage'
   image: string
   title: string
   desc: string
   lines: string[]
   cta: string
   to: RouteLocationRaw
+}
+
+interface DemoEntry {
+  id: string
+  tone: 'conservative' | 'disruptive'
+  badge: string
+  title: string
+  desc: string
+  points: string[]
+  /** 独立演示服务部署完成后填入对应地址即可激活跳转 */
+  url?: string
 }
 
 const router = useRouter()
@@ -161,11 +218,11 @@ function onCardLeave(id: string): void {
 }
 
 const PLACEHOLDERS = [
-  '打开经营总览，只保留差评预警和库存告急',
-  '把助手和浮层换成暗夜极客风，圆角调锐利一点',
-  '新建一个周末满 300 减 50 的耳机大促活动，预算 5 万',
-  '在旁边同时开两个改价补货浮层，降噪耳机补到 500 件',
   'Web-MCP 和传统后端 MCP 有什么区别？',
+  '老项目不改原有弹窗，怎么 4 步零重构接入？',
+  '怎么用 @wa-policy 区分自动执行和人工确认？',
+  '如何用本地 Cursor / Claude 通过 MCP 控制页面？',
+  '把助手换成暗夜极客风，圆角调锐利一点',
 ]
 
 const activePlaceholder = computed(() => PLACEHOLDERS[tickerIndex.value % PLACEHOLDERS.length])
@@ -182,7 +239,7 @@ const PRIMARY_ORBS: PrimaryOrb[] = [
     lines: [
       '💬 Web-MCP 和传统后端 MCP 的本质差异在哪？',
       '💬 Shell + Stage + Overlay 四层运行时如何协同？',
-      '💬 多浮层并发操作时，双向注意力焦点怎么工作？',
+      '💬 浏览器端按页切片如何避免上下文爆炸？',
     ],
     cta: '探索架构全景',
     to: { name: 'ConceptStudio' },
@@ -194,30 +251,41 @@ const PRIMARY_ORBS: PrimaryOrb[] = [
     theme: 'usage',
     image: '/images/orb-usage.jpg',
     title: '接入、定制与生产部署',
-    desc: '老项目 4 步零重构接入、Manifest v2 自动分析、主题/无头深度定制与公网防刷部署。',
+    desc: '老项目零重构接入、Manifest v2 自动分析、@wa-policy 执行策略、本地 MCP / CLI 与公网部署。',
     lines: [
-      '💬 老项目不拆原有弹窗，如何 4 步零侵入上线？',
-      '💬 如何改 Dock / 浮层皮肤，或用无头 Hook 重写 UI？',
-      '💬 Agent Server 如何配合 Nginx 做公网限流防刷？',
+      '💬 老项目不拆原有弹窗，如何快速零侵入上线？',
+      '💬 如何通过 @wa-policy 定义自动批量与人工确认策略？',
+      '💬 本地 Cursor / wa CLI 与线上 Agent Server 如何选择？',
     ],
     cta: '阅读工程手册',
     to: { name: 'UsageDocs' },
   },
+]
+
+const DEMO_ENTRIES: DemoEntry[] = [
   {
-    id: 'playground',
-    step: '03 · 实战沙盒',
-    chip: '双形态可交互',
-    theme: 'playground',
-    image: '/images/orb-playground.jpg',
-    title: '双形态在线演练台',
-    desc: '在真实业务工作台里，实时对比「老项目温和升级（原生弹窗）」与「无菜单多浮层颠覆形态」。',
-    lines: [
-      '✨ 一句话动态去噪：只看差评预警和库存告急',
-      '✨ 不切走主舞台，并排弹开多个子 MCP 任务浮层',
-      '✨ 跨页调度原生抽屉，自动算好并预填 12 项大促配置',
+    id: 'ezbk-conservative',
+    tone: 'conservative',
+    badge: '保守修改 · 温和升级',
+    title: 'ezBookkeeping 保守改造版',
+    desc: '基于开源个人记账项目 ezBookkeeping，完整保留原有菜单、路由与原生表单，仅通过 defineExpose 与策略标注接入 WebAssistant。',
+    points: [
+      '零 UI 重构：老界面与业务流程原样保留',
+      'AI 负责跨页导航、筛选查询与记账表单预填',
+      '关键入账与修改通过 confirm 策略交由人工确认',
     ],
-    cta: '启动在线沙盒',
-    to: { name: 'PlaygroundHub' },
+  },
+  {
+    id: 'ezbk-disruptive',
+    tone: 'disruptive',
+    badge: '颠覆修改 · AI-Native',
+    title: 'ezBookkeeping 颠覆改造版',
+    desc: '以对话与意图驱动重构 ezBookkeeping 交互形态：弱化繁琐菜单跳转，围绕动态聚焦报表、任务浮层与批量自动策略打造下一代财务工作台。',
+    points: [
+      '意图优先：一句话直达账单分析与多维收支视图',
+      '支持账单附件解析与 batch-auto 批量自动归类记账',
+      '独立业务浮层并发协作，保留人机协同安全边界',
+    ],
   },
 ]
 
@@ -225,11 +293,9 @@ const QUICK_ORBS: { label: string; tone: 'blue' | 'teal' | 'amber'; to: RouteLoc
   { label: '四层架构图', tone: 'blue', to: { name: 'ConceptStudio', query: { topic: 'layers' } } },
   { label: '安装哪些包', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'packages' } } },
   { label: '老项目接入步骤', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'legacy' } } },
-  { label: 'Manifest v2 结构', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
-  { label: 'Agent 部署与防刷', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'deploy' } } },
+  { label: 'Manifest v2 与策略', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
+  { label: '本地 MCP 与服务端部署', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'deploy' } } },
   { label: '样式定制与无头扩展', tone: 'blue', to: { name: 'UsageDocs', query: { section: 'customize' } } },
-  { label: '直接体验颠覆多浮层', tone: 'amber', to: { name: 'PlaygroundHub', query: { mode: 'disruptive' } } },
-  { label: '直接体验温和原生弹窗', tone: 'amber', to: { name: 'PlaygroundHub', query: { mode: 'gentle' } } },
 ]
 
 let timer: ReturnType<typeof setInterval> | null = null
@@ -483,14 +549,15 @@ function submitPrompt(): void {
   cursor: not-allowed;
 }
 
-/* 三大 3D 空间主题卡片 */
+/* 核心 3D 空间主题卡片（2 列居中） */
 .orb-stage {
   position: relative;
   z-index: 1;
   width: 100%;
+  max-width: 920px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
 }
 
 .orb-card {
@@ -843,8 +910,186 @@ function submitPrompt(): void {
   box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15);
 }
 
+/* 真实开源项目演示占位入口：ezBookkeeping 保守改造 vs 颠覆改造 */
+.demo-showcase {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.demo-showcase-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 4px;
+}
+
+.demo-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.demo-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--app-primary);
+}
+
+.demo-heading {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--app-text);
+  letter-spacing: -0.02em;
+}
+
+.demo-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b45309;
+  background: rgba(254, 243, 199, 0.85);
+  border: 1px solid rgba(217, 119, 6, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 22px;
+  border: 1px dashed rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    0 14px 32px -22px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.demo-card:not(.is-placeholder):hover {
+  transform: translateY(-3px);
+  border-style: solid;
+  border-color: rgba(37, 99, 235, 0.35);
+  box-shadow: 0 20px 38px -20px rgba(37, 99, 235, 0.2);
+}
+
+.demo-card.conservative {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(236, 253, 245, 0.62));
+}
+
+.demo-card.disruptive {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.86), rgba(238, 242, 255, 0.68));
+}
+
+.demo-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.demo-mode-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.demo-card.conservative .demo-mode-tag {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.demo-card.disruptive .demo-mode-tag {
+  background: rgba(79, 70, 229, 0.14);
+  color: #4338ca;
+}
+
+.demo-state-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--app-text-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.demo-card-title {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--app-text);
+  letter-spacing: -0.015em;
+}
+
+.demo-card-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--app-text-secondary);
+}
+
+.demo-points {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text-secondary);
+}
+
+.demo-card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.demo-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--app-primary);
+  text-decoration: none;
+}
+
+.demo-placeholder-cta {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+}
+
 @media (max-width: 920px) {
-  .orb-stage {
+  .orb-stage,
+  .demo-grid {
     grid-template-columns: 1fr;
   }
   .float-1,
