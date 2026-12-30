@@ -77,8 +77,9 @@ test('buildAgentContext：注入 call_page_method 传参规则 + 示例 + 当前
   assert.match(prompt, /方法签名里出现的参数必须放进 call_page_method 的 args/)
   assert.match(prompt, /call_page_method\(\{ name: "nextPage" \}\)/)
   assert.match(prompt, /call_page_method\(\{ name: "openCreateDialog", args: \[\{ name: "订单库", host: "10\.0\.0\.9", port: 3306 \}\] \}\)/)
-  // 写入不进执行面：prompt 必须明确「agent 不代用户提交」
-  assert.match(prompt, /保存、新增、删除等写后端的动作不在可调用方法里/)
+  // 执行策略约束：标为 confirm 的方法必须人工确认、绝不宣称已提交
+  assert.match(prompt, /严格遵守「方法执行策略」中的标签约束/)
+  assert.match(prompt, /绝不宣称已提交/)
   // 当前页可用方法段带调用方式提示
   assert.match(prompt, /\[当前页 <user-list> 可用方法\]/)
   assert.match(prompt, /调用方式：call_page_method\(\{ name: "<方法名>", args: \[按上面签名顺序传实参\] \}\)/)
@@ -212,28 +213,13 @@ test('buildAgentContext：修订轮注入「本轮是计划修改」+ 用户的�
   assert.match(revising, /step-2 逐个查看配置/)
 })
 
-test('buildAgentContext：规则 15 常驻（"改计划必须用 revise_plan，不要换新计划"）', async () => {
+test('buildAgentContext：瘦身后规则 10/11 常驻（ask_user 提问 + recall_page_context 秒查），不再注入重型 plan/handoff 规则', async () => {
   const svc = await makeService()
   const prompt = svc.buildAgentContext()
-  assert.match(prompt, /15\. 用户对\*\*当前计划\*\*提修改意见时/)
-  assert.match(prompt, /必须调用 revise_plan/)
-  assert.match(prompt, /不要\*\*因为一句修改意见就换一份新计划/)
-})
-
-// ───────── 人工步骤（add-plan-manual-steps）：判据规则 + 计划段三态 + 回执段 ─────────
-
-test('buildAgentContext：规则 16/17 常驻（判据 + 先校验再继续）', async () => {
-  const svc = await makeService()
-  const prompt = svc.buildAgentContext()
-  // 规则 16：能不能自己做由页面事实决定；写后端/需人的动作必须交接
-  assert.match(prompt, /16\. 计划里的每一步「你自己能不能做」由\*\*页面事实\*\*决定/)
-  assert.match(prompt, /必须用 handoff_step 把这一步交回用户/)
-  assert.match(prompt, /不要自己假设用户做完了/)
-  // 规则 17：用户说做完了要先校验；校验不通过**必须**用 issue 交回重做（不许用 finish_turn 糊过去）
-  assert.match(prompt, /17\. 用户点过「我已完成，下一步」/)
-  assert.match(prompt, /先校验再往下做/)
-  assert.match(prompt, /必须\*\*用 handoff_step\(\{ stepId, issue: \{ reason, expected \} \}\) 把那一步\*\*交回用户重做/)
-  assert.match(prompt, /不要\*\*用 finish_turn 交接/)
+  assert.match(prompt, /10\. 信息不足且无法从页面数据中得到时，用 ask_user 提问/)
+  assert.match(prompt, /11\. 跨页操作或在不跳页.*先调用 recall_page_context/)
+  assert.doesNotMatch(prompt, /必须调用 revise_plan/)
+  assert.doesNotMatch(prompt, /必须用 handoff_step/)
 })
 
 test('buildAgentContext：计划段把"已交给用户"的步骤标出来（带指引 + 上次没做成的原因）', async () => {

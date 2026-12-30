@@ -122,7 +122,7 @@ const props = withDefaults(
     plan: null,
     ask: null,
     mode: null,
-    showModeSwitch: true,
+    showModeSwitch: false,
   },
 )
 

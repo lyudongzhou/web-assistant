@@ -16,7 +16,7 @@ import { AgentService } from '../agent/agent.service.js'
 import { planCardStatus } from '../agent/turnEnd.js'
 import type { IncomingMessage } from 'node:http'
 import { truncate, errorText } from '../logging.js'
-import { AbuseGuard, resolveClientIp } from './guard.js'
+import { AbuseGuard, resolveClientIp, sanitizeUserRules } from './guard.js'
 
 interface ClientSocket {
   readyState: number
@@ -106,6 +106,7 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() message: Extract<ClientMessage, { t: 'session.hello' }>,
   ) {
     const useClientMcp = Boolean(message.clientMcp && message.manifestIndex)
+    let verifiedManifestHash: string | undefined
     if (useClientMcp) {
       if (message.manifestVersion !== 2) {
         this.logger.warn(
@@ -121,6 +122,12 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
         this.logger.warn(`session.hello rejected (client-mcp): ${decision.code} ${decision.message}`)
         return { t: 'chat.error' as const, message: decision.message }
       }
+      const sigDecision = this.agents.signatureVerifier.verifyManifestIndex(message.manifestIndex)
+      if (!sigDecision.ok) {
+        this.logger.warn(`session.hello rejected (signature): ${sigDecision.code} ${sigDecision.message}`)
+        return { t: 'chat.error' as const, message: sigDecision.message }
+      }
+      verifiedManifestHash = sigDecision.manifestHash
     }
     const manifestVersion = useClientMcp ? 2 : this.manifests.getManifestVersion()
     if (!useClientMcp && message.manifestVersion !== manifestVersion) {
@@ -140,6 +147,7 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (useClientMcp && message.manifestIndex) {
       session.clientMcp = true
       session.manifestIndex = message.manifestIndex
+      this.agents.setSessionManifestHash(session.id, verifiedManifestHash)
     }
     state.session = session
     state.turns = 0
@@ -147,14 +155,10 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.rpc.register(session.id, client)
     this.logger.log(
       useClientMcp
-        ? `session.hello conn#${state.id} session=${session.id} clientMcp=true pages=${message.manifestIndex?.pages.length ?? 0}`
+        ? `session.hello conn#${state.id} session=${session.id} clientMcp=true pages=${message.manifestIndex?.pages.length ?? 0} verified=${Boolean(verifiedManifestHash)}`
         : `session.hello conn#${state.id} session=${session.id} manifestVersion=${manifestVersion}`,
     )
 
-    // 每次建立连接都先说一段欢迎语（介绍能力，按 manifest 页面生成）。
-    // session.ready 是本 handler 的返回值，Nest 在 return 之后同步发送；这里用 setTimeout(0)（宏任务）
-    // 保证聊天气泡问候排在其后，客户端不会先收到 chat.text 再收到 session.ready。
-    // 结构化载荷（welcome）随 session.ready 一并下发，供渲染区「欢迎页」渲染能力卡片。
     const welcome =
       useClientMcp && message.manifestIndex
         ? this.manifests.buildWelcomeForIndex(message.manifestIndex)
@@ -163,7 +167,6 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
       setTimeout(() => {
         this.logger.debug(`welcome -> session=${session.id} capabilities=${welcome.capabilities.length}`)
         this.rpc.notify(session.id, { t: 'chat.text', delta: welcome.text, channel: 'text' })
-        // 欢迎语不是一次 agent run：不带 startedAt/durationMs（过程区的耗时只属于真正的 run）
         this.rpc.notify(session.id, { t: 'chat.done', steps: 0 })
       }, 0)
     }
@@ -191,15 +194,13 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const session = this.findSession(client)
     if (!session || !state) return
     this.logger.log(
-      `chat.send session=${session.id} mode=${message.mode ?? '-'} planId=${message.planId ?? '-'} revisePlanId=${message.revisePlanId ?? '-'} stepDoneId=${message.stepDoneId ?? '-'} questionId=${message.questionId ?? '-'} text="${truncate(message.text)}"`,
+      `chat.send session=${session.id} attachments=${message.attachments?.length ?? 0} text="${truncate(message.text)}"`,
     )
-    // 同一会话串行：长驻 agent runtime 正在跑时拒绝新的一轮（不再允许并发 run）。
     if (this.agents.isRunning(session.id)) {
       this.logger.warn(`chat.send session=${session.id} 拒绝：上一轮仍在进行中`)
       this.rpc.notify(session.id, { t: 'chat.error', message: '上一轮仍在进行中，请等它结束后再发送。' })
       return
     }
-    // 公网防刷兜底：输入长度 / 单会话轮次 / 单 IP 分钟与日频率限制
     const guardDecision = this.guard.checkAndRecordChat(state.ip, message.text ?? '', state.turns)
     if (!guardDecision.ok) {
       this.logger.warn(
@@ -211,7 +212,14 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
     state.turns += 1
     if (message.pageContext) {
       const snap = message.pageContext
-      session.currentPageSnapshot = snap
+      const safeSlice =
+        snap.pageContext && this.agents.verifySessionPageSlice(session.id, snap.pageContext)
+          ? snap.pageContext
+          : undefined
+      session.currentPageSnapshot = {
+        ...snap,
+        ...(safeSlice ? { pageContext: safeSlice } : { pageContext: undefined }),
+      }
       session.currentPage = {
         tag: snap.tag,
         params: snap.params ?? {},
@@ -224,28 +232,25 @@ export class AgentGateway implements OnGatewayConnection, OnGatewayDisconnect {
         [snap.tag]: snap.exposedKeys,
       }
     }
-    // 回合边界的"用户回应"必须先落到 session 上，再起本轮 run —— 顺序反了会出两个问题：
-    // ① 计划确认晚于本轮第一次 render → 会被 plan 门禁拦下（approvedAt 还是空的）；
-    // ② 回答没记上 → 同一问题在下一轮被重复提问。
-    // 「修改计划」（revisePlanId）不在这里落 session：它要等本轮 run 拿到 planId 后由
-    // `AgentService.run()` 写成 `session.planTurn`（需要验证卡片是否过期）。
     this.resolveTurnEndInput(session, message)
     const userText =
       (message.text ?? '').trim() ||
       (message.attachments?.length ? '请解析并处理我上传的附件。' : '')
-    void this.agents.run(session.id, userText, {
-      ...(message.mode ? { mode: message.mode } : {}),
-      ...(message.planId ? { planId: message.planId } : {}),
-      ...(message.revisePlanId ? { revisePlanId: message.revisePlanId } : {}),
-      ...(message.stepDoneId ? { stepDoneId: message.stepDoneId } : {}),
-      ...(message.questionId ? { questionId: message.questionId } : {}),
-      ...(message.attachments?.length ? { attachments: message.attachments } : {}),
-      ...(message.userRules?.length ? { userRules: message.userRules } : {}),
-    }).catch((error: unknown) => {
-      const reason = errorText(error)
-      this.logger.error(`chat.send session=${session.id} agent run failed: ${reason}`)
-      this.rpc.notify(session.id, { t: 'chat.error', message: reason })
-    })
+    const safeUserRules = sanitizeUserRules(message.userRules, this.guard.config.maxUserRulesChars)
+    void this.agents
+      .run(session.id, userText, {
+        ...(message.questionId ? { questionId: message.questionId } : {}),
+        ...(message.attachments?.length ? { attachments: message.attachments } : {}),
+        ...(safeUserRules?.length ? { userRules: safeUserRules } : {}),
+      })
+      .then((steps) => {
+        this.guard.recordSteps(steps)
+      })
+      .catch((error: unknown) => {
+        const reason = errorText(error)
+        this.logger.error(`chat.send session=${session.id} agent run failed: ${reason}`)
+        this.rpc.notify(session.id, { t: 'chat.error', message: reason })
+      })
   }
 
   @SubscribeMessage('chat.plan.cancel')

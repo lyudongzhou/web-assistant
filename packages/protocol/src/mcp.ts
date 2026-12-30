@@ -101,6 +101,14 @@ export interface ManifestIndex {
   policies?: Record<string, ManifestPolicy>
   rules?: ManifestRule[]
   pages: ManifestPageIndex[]
+  /** 可选：原始 manifest 切片目录标识（透传以便验签逐字节一致） */
+  chunkDir?: string
+  /** 可选：容器映射（透传以便验签逐字节一致） */
+  containers?: Record<string, { bundle?: string; tagName?: string }>
+  /** 可选：共享样式（透传以便验签逐字节一致） */
+  styles?: { shared?: string[] }
+  /** 可选 Ed25519 构建期签名信封（ed25519:<kid>:<base64>） */
+  _sig?: string
 }
 
 /** 单页详细上下文切片（按需懒加载 / recall_page_context 返回） */
@@ -127,6 +135,10 @@ export interface PageContextSlice {
     primaryKey?: string
   }>
   error?: string
+  /** 可选：绑定所属 manifest.json 的 sha256 摘要，防止跨站混拼切片 */
+  manifestHash?: string
+  /** 可选 Ed25519 构建期签名信封（ed25519:<kid>:<base64>） */
+  _sig?: string
 }
 
 /** 每轮随 chat.send 带给 agent-server 的当前页动态快照 */

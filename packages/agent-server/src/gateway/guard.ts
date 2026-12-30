@@ -19,6 +19,14 @@ export interface GuardConfig {
   maxTurnsPerSession: number
   /** 单条用户输入最大字符数（默认 4000；0 = 不限制） */
   maxInputChars: number
+  /** 全局每日最多发起的 chat.send 次数（默认 2000；0 = 不限制） */
+  globalDailyChats: number
+  /** 全局每日累计最大 LLM step 次数（默认 15000；0 = 不限制） */
+  globalDailySteps: number
+  /** 单次请求 userRules 总字符上限（默认 2000；0 = 不限制） */
+  maxUserRulesChars: number
+  /** 单次工具返回值最大字节数（默认 8192；0 = 不限制） */
+  maxToolResultBytes: number
   /** 是否信任反代头（CF-Connecting-IP / X-Forwarded-For / X-Real-IP），默认 true */
   trustProxy: boolean
   /** 允许建立 WS 的 Origin 白名单（为空数组表示不限制） */
@@ -63,6 +71,10 @@ export function readGuardConfig(env: NodeJS.ProcessEnv = process.env): GuardConf
     chatPerDayPerIp: parseNonNegativeInt(env.CHAT_RATE_LIMIT_PER_DAY, 200),
     maxTurnsPerSession: parseNonNegativeInt(env.SESSION_MAX_TURNS, 50),
     maxInputChars: parseNonNegativeInt(env.CHAT_MAX_INPUT_CHARS, 4000),
+    globalDailyChats: parseNonNegativeInt(env.GLOBAL_MAX_CHATS_PER_DAY, 2000),
+    globalDailySteps: parseNonNegativeInt(env.GLOBAL_MAX_STEPS_PER_DAY, 15000),
+    maxUserRulesChars: parseNonNegativeInt(env.CHAT_MAX_USER_RULES_CHARS, 2000),
+    maxToolResultBytes: parseNonNegativeInt(env.TOOL_RESULT_MAX_BYTES, 8192),
     trustProxy: parseBool(env.TRUST_PROXY, true),
     allowedOrigins: parseOriginList(env.WS_ALLOWED_ORIGINS),
   }
@@ -165,11 +177,30 @@ export class AbuseGuard {
   private totalActive = 0
   /** 每个 IP 的近期 chat.send 时间戳（仅保留最近 24h 内记录） */
   private readonly chatHistoryByIp = new Map<string, number[]>()
+  /** 全局每日熔断计数（按 UTC 自然日自动归零） */
+  private globalDayKey = ''
+  private globalChatsToday = 0
+  private globalStepsToday = 0
 
   constructor(
     readonly config: GuardConfig = readGuardConfig(),
     private readonly now: () => number = () => Date.now(),
   ) {}
+
+  private ensureCurrentDay(ts: number): void {
+    const key = new Date(ts).toISOString().slice(0, 10)
+    if (key !== this.globalDayKey) {
+      this.globalDayKey = key
+      this.globalChatsToday = 0
+      this.globalStepsToday = 0
+    }
+  }
+
+  recordSteps(steps: number): void {
+    if (!Number.isFinite(steps) || steps <= 0) return
+    this.ensureCurrentDay(this.now())
+    this.globalStepsToday += Math.floor(steps)
+  }
 
   validateManifestIndex(index: unknown): GuardDecision {
     return validateManifestIndex(index)
@@ -223,10 +254,29 @@ export class AbuseGuard {
       }
     }
 
-    const needHistory = this.config.chatPerMinPerIp > 0 || this.config.chatPerDayPerIp > 0
-    if (!needHistory) return { ok: true }
-
     const t = this.now()
+    this.ensureCurrentDay(t)
+    if (this.config.globalDailyChats > 0 && this.globalChatsToday >= this.config.globalDailyChats) {
+      return {
+        ok: false,
+        code: 'GLOBAL_DAILY_LIMIT',
+        message: '今日站点全局 AI 对话额度已达上限，请明天再来体验或切换本地 Agent 模式。',
+      }
+    }
+    if (this.config.globalDailySteps > 0 && this.globalStepsToday >= this.config.globalDailySteps) {
+      return {
+        ok: false,
+        code: 'GLOBAL_DAILY_STEPS_LIMIT',
+        message: '今日站点全局 AI 算力额度已达上限，请明天再来体验或切换本地 Agent 模式。',
+      }
+    }
+
+    const needHistory = this.config.chatPerMinPerIp > 0 || this.config.chatPerDayPerIp > 0
+    if (!needHistory) {
+      this.globalChatsToday += 1
+      return { ok: true }
+    }
+
     const dayCutoff = t - ONE_DAY_MS
     const minCutoff = t - ONE_MINUTE_MS
     const existing = this.chatHistoryByIp.get(ip) ?? []
@@ -259,6 +309,7 @@ export class AbuseGuard {
 
     recentDay.push(t)
     this.chatHistoryByIp.set(ip, recentDay)
+    this.globalChatsToday += 1
     this.pruneStaleIps(dayCutoff)
     return { ok: true }
   }
@@ -273,10 +324,148 @@ export class AbuseGuard {
     }
   }
 
-  getStats(): { totalActive: number; trackedIps: number } {
+  getStats(): {
+    totalActive: number
+    trackedIps: number
+    globalChatsToday: number
+    globalStepsToday: number
+  } {
+    this.ensureCurrentDay(this.now())
     return {
       totalActive: this.totalActive,
       trackedIps: this.activeByIp.size,
+      globalChatsToday: this.globalChatsToday,
+      globalStepsToday: this.globalStepsToday,
     }
   }
+}
+
+/** 限制浏览器上报的 userRules 总字符数，防止塞入超长 Prompt */
+export function sanitizeUserRules<T extends { name: string; content: string }>(
+  rules: T[] | undefined,
+  maxChars = 2000,
+): T[] | undefined {
+  if (!rules?.length) return undefined
+  if (maxChars <= 0) return rules
+  const out: T[] = []
+  let remaining = maxChars
+  for (const r of rules) {
+    if (!r || typeof r.content !== 'string') continue
+    const name = typeof r.name === 'string' ? r.name.slice(0, 80) : 'rule'
+    const text = r.content.trim()
+    if (!text) continue
+    if (text.length <= remaining) {
+      out.push({ ...r, name, content: text })
+      remaining -= text.length
+    } else if (remaining > 20) {
+      out.push({ ...r, name, content: `${text.slice(0, remaining - 1)}…` })
+      remaining = 0
+      break
+    } else {
+      break
+    }
+  }
+  return out.length ? out : undefined
+}
+
+/**
+ * 工具返回值结构化截断（默认 ≤ 8KB）：
+ * 优先保留顶层策略与控制字段（status / target / policies / requiresUserConfirmation / policyHint / error），
+ * 只裁剪内部的 `value` 大数组或长文本，绝不把 JSON 截残、也绝不截丢人工确认信号。
+ */
+export function truncateToolResult<T>(value: T, maxBytes = 8192): T {
+  if (maxBytes <= 0 || value === null || value === undefined) return value
+  let serialized: string
+  try {
+    serialized = JSON.stringify(value)
+  } catch {
+    return value
+  }
+  if (!serialized || Buffer.byteLength(serialized, 'utf8') <= maxBytes) return value
+
+  if (typeof value === 'string') {
+    const budget = Math.max(200, Math.floor(maxBytes / 3))
+    return `${value.slice(0, budget)}…（结果已截断，原长 ${value.length} 字）` as unknown as T
+  }
+
+  if (Array.isArray(value)) {
+    const sliced = trimArrayToBudget(value, maxBytes - 256)
+    return {
+      items: sliced,
+      truncated: true,
+      totalCount: value.length,
+      shownCount: sliced.length,
+      hint: `结果共 ${value.length} 条，已截断为前 ${sliced.length} 条，请增加筛选条件缩小范围。`,
+    } as unknown as T
+  }
+
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>
+    const preserved: Record<string, unknown> = {}
+    const CONTROL_KEYS = [
+      'status',
+      'target',
+      'async',
+      'found',
+      'tag',
+      'policies',
+      'requiresUserConfirmation',
+      'policyHint',
+      'error',
+    ]
+    for (const k of CONTROL_KEYS) {
+      if (obj[k] !== undefined) preserved[k] = obj[k]
+    }
+    const controlBytes = Buffer.byteLength(JSON.stringify(preserved), 'utf8')
+    const remainBudget = Math.max(512, maxBytes - controlBytes - 256)
+
+    if (obj.value !== undefined) {
+      if (Array.isArray(obj.value)) {
+        const sliced = trimArrayToBudget(obj.value, remainBudget)
+        return {
+          ...preserved,
+          value: sliced,
+          truncated: true,
+          totalCount: obj.value.length,
+          shownCount: sliced.length,
+          hint: `返回值共 ${obj.value.length} 条，已截断为前 ${sliced.length} 条，请增加筛选条件缩小范围。`,
+        } as unknown as T
+      }
+      const rawVal = JSON.stringify(obj.value)
+      const charBudget = Math.max(200, Math.floor(remainBudget / 3))
+      return {
+        ...preserved,
+        valuePreview: `${rawVal.slice(0, charBudget)}…`,
+        truncated: true,
+        hint: '返回值过大已截断，请缩小查询范围或只取必要字段。',
+      } as unknown as T
+    }
+
+    const preview = serialized.slice(0, Math.max(200, Math.floor(remainBudget / 3)))
+    return {
+      ...preserved,
+      preview: `${preview}…`,
+      truncated: true,
+      hint: '工具返回结果过大已截断，请增加筛选条件。',
+    } as unknown as T
+  }
+
+  return value
+}
+
+function trimArrayToBudget(items: unknown[], budgetBytes: number): unknown[] {
+  const out: unknown[] = []
+  let used = 2
+  for (const item of items) {
+    const piece = JSON.stringify(item)
+    const size = Buffer.byteLength(piece, 'utf8') + 1
+    if (out.length > 0 && used + size > budgetBytes) break
+    if (out.length === 0 && size > budgetBytes) {
+      out.push(`${piece.slice(0, Math.max(120, Math.floor(budgetBytes / 3)))}…`)
+      break
+    }
+    out.push(item)
+    used += size
+  }
+  return out
 }

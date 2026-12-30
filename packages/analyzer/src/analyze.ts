@@ -53,6 +53,20 @@ export {
   parseRuleMarkdown,
 } from './rules.js'
 
+// Ed25519 构建期签名工具（手动 keygen / 构建期签名 / 独立补签）
+export {
+  generateEd25519KeyPair,
+  hashCanonicalJson,
+  loadPrivateKeyObject,
+  loadPublicKeyObject,
+  signJsonArtifact,
+  signManifestDirectory,
+  verifyJsonArtifact,
+  type GeneratedKeyPair,
+  type SignArtifactOptions,
+  type SignedManifestDirResult,
+} from './signing.js'
+
 export interface AnalyzeOptions {
   /** wc.pages.json 的绝对路径 */
   configPath: string

@@ -244,7 +244,7 @@ const props = withDefaults(
     plan: null,
     ask: null,
     mode: null,
-    showModeSwitch: true,
+    showModeSwitch: false,
     enableAttachments: true,
     attachmentAccept: DEFAULT_ATTACHMENT_ACCEPT,
     onFileProcess: undefined,

@@ -123,6 +123,10 @@ export function createManifestStore(options: ManifestStoreOptions): ManifestStor
     if (!manifest) {
       return { version: MANIFEST_VERSION, pages: [] }
     }
+    // 已签名的精简索引 manifest 原样透传，保证服务端按 canonical JSON 验签逐字节一致
+    if (manifest._sig) {
+      return manifest as unknown as ManifestIndex
+    }
     const activeRules = (manifest.rules ?? []).filter((r) => !r.disabled)
     const shell = manifest.shell
       ? {

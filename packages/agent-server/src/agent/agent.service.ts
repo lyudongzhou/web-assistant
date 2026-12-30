@@ -61,35 +61,24 @@ import { SessionService } from '../session/session.service.js'
 import { RpcService } from '../rpc/rpc.service.js'
 import { truncate, errorText } from '../logging.js'
 import { projectTraceEvent } from './traceEvents.js'
+import { truncateToolResult } from '../gateway/guard.js'
+import { ManifestSignatureVerifier } from '../gateway/signature.js'
 
-const MAX_ITERATIONS = Number(process.env.MAX_AGENT_STEPS || 12)
-const TOOL_TIMEOUT_MS = Number(process.env.TOOL_CALL_TIMEOUT_MS || 8_000)
+const MAX_ITERATIONS = Number(process.env.MAX_AGENT_STEPS || 25)
+const TOOL_TIMEOUT_MS = Number(process.env.TOOL_CALL_TIMEOUT_MS || 15_000)
 const OBSERVATION_TIMEOUT_MS = Number(process.env.OBSERVATION_WAIT_TIMEOUT_MS || 10_000)
+const TOOL_RESULT_MAX_BYTES = Number(process.env.TOOL_RESULT_MAX_BYTES || 8192)
 
 /**
- * plan 门禁：`hard`（默认）时，plan 模式下**未确认计划**的 `render` / `call_page_method`
- * 会被 `hooks.beforeTool` 直接拦掉（工具不执行，模型收到 isError 的 tool-result）；
- * `off` 时降级为软提醒（`appendContext` 注入提示但仍放行）。
- */
-const PLAN_GATE = process.env.PLAN_GATE === 'off' ? 'off' : 'hard'
-
-/** 未配置 `chat.send.mode` 时的默认模式（`auto` / `act` / `plan`，非法值回落 `auto`） */
-const MODE_DEFAULT: AgentMode = resolveDefaultMode(process.env.MODE_DEFAULT)
-
-/**
- * 步数软着陆的提醒文案。
- * 模型**无法感知**自己还剩几步（SDK 不告诉它），只能由服务端在倒数一步时明确告知，
- * 否则"复杂任务跑到一半被上限打断"就是必然的。
+ * 步数软着陆的提醒文案：在倒数一步提醒模型自然收尾汇总结果，不再强制走 finish_turn。
  */
 const TURN_BUDGET_REMINDER =
   `[SYSTEM] 本轮步数即将用尽（上限 ${MAX_ITERATIONS} 步）。` +
-  '现在必须收尾：立刻调用 finish_turn 说明已完成什么、还剩什么（若整个任务已完成则 doneAll=true）。' +
-  '不要开启新的页面操作，也不要调用 wait_for_observation。'
+  '请停止发起新的页面操作，直接向用户简洁汇总当前已完成的内容和剩余待处理项。'
 
 /** 单轮 run 被步数上限打断时的用户可见文案（**不是**错误） */
 const BUDGET_PAUSED_TEXT =
-  '本轮步数已用尽，任务已暂停（进度都已保存）。回复「继续」我接着做；' +
-  '如果希望一次多做几步，可以调大服务端的 MAX_AGENT_STEPS。'
+  '本轮操作步数已达上限，已先为你暂停。回复「继续」即可接着执行剩余操作。'
 
 /** plan 门禁的拦截原因 —— 必须写清"怎么解锁"，否则模型会在拦截和重试之间空转 */
 const PLAN_GATE_REASON =
@@ -296,12 +285,30 @@ export function beforeToolGate(input: {
 export class AgentService {
   private readonly logger = new Logger(AgentService.name)
   private readonly sessionAgents = new Map<string, SessionAgentEntry>()
+  private readonly sessionManifestHashes = new Map<string, string>()
+  readonly signatureVerifier = new ManifestSignatureVerifier()
 
   constructor(
     @Inject(ManifestService) private readonly manifests: ManifestService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(RpcService) private readonly rpc: RpcService,
   ) {}
+
+  setSessionManifestHash(sessionId: string, hash: string | undefined): void {
+    if (hash) this.sessionManifestHashes.set(sessionId, hash)
+    else this.sessionManifestHashes.delete(sessionId)
+  }
+
+  verifySessionPageSlice(sessionId: string, slice: unknown): boolean {
+    if (!this.signatureVerifier.enabled) return true
+    const expectedHash = this.sessionManifestHashes.get(sessionId)
+    const res = this.signatureVerifier.verifyPageSlice(slice, expectedHash)
+    if (!res.ok) {
+      this.logger.warn(`page slice rejected session=${sessionId} code=${res.code} ${res.message}`)
+      return false
+    }
+    return true
+  }
 
   /**
    * 取（或懒建）本会话的长驻 agent runtime。
@@ -324,8 +331,6 @@ export class AgentService {
       inputSchema: {
         type: 'object',
         properties: {
-          // 长驻实例会跨多轮复用，而 manifest 可热重载 → 不锁 enum（否则新增页面后旧枚举会把参数拒掉）。
-          // 「只能用清单里的 tag」这条约束改由 prompt 承担（buildAgentContext 的「可用页面」段）。
           tag: {
             type: 'string',
             description: '目标页面 tag，必须取自系统提示中「可用页面」清单里的 <tag>',
@@ -341,6 +346,15 @@ export class AgentService {
           const maybeObj = result && typeof result === 'object' ? (result as Record<string, unknown>) : null
           const pc = maybeObj?.pageContext as PageContextSlice | undefined
           if (pc && pc.found === true && pc.tag) {
+            if (!this.verifySessionPageSlice(sessionId, pc)) {
+              return truncateToolResult(
+                {
+                  ...(maybeObj ?? {}),
+                  pageContext: { found: false, tag: pc.tag, error: '页面切片签名核验失败，已拒绝注入。' },
+                },
+                TOOL_RESULT_MAX_BYTES,
+              )
+            }
             const exposedKeys =
               session.pageExposedKeys?.[pc.tag] ?? (pc.exposes ?? []).map((m) => m.name)
             session.currentPageSnapshot = {
@@ -351,13 +365,13 @@ export class AgentService {
               pageContext: pc,
             }
           }
-          return result
+          return truncateToolResult(result, TOOL_RESULT_MAX_BYTES)
         }
         const pageContext = this.manifests.buildPageRecall(input.tag)
         if (result && typeof result === 'object') {
-          return { ...result, pageContext }
+          return truncateToolResult({ ...result, pageContext }, TOOL_RESULT_MAX_BYTES)
         }
-        return { result, pageContext }
+        return truncateToolResult({ result, pageContext }, TOOL_RESULT_MAX_BYTES)
       },
     })
 
@@ -378,9 +392,13 @@ export class AgentService {
       },
       execute: async (input: RecallPageContextToolArgs) => {
         if (session.clientMcp) {
-          return this.rpc.call(sessionId, 'recall_page_context', input, TOOL_TIMEOUT_MS)
+          const slice = await this.rpc.call(sessionId, 'recall_page_context', input, TOOL_TIMEOUT_MS)
+          if (!this.verifySessionPageSlice(sessionId, slice)) {
+            return { found: false, tag: input.tag, error: '页面切片签名核验失败，已拒绝注入。' }
+          }
+          return truncateToolResult(slice, TOOL_RESULT_MAX_BYTES)
         }
-        return this.manifests.buildPageRecall(input.tag)
+        return truncateToolResult(this.manifests.buildPageRecall(input.tag), TOOL_RESULT_MAX_BYTES)
       },
     })
 
@@ -397,7 +415,8 @@ export class AgentService {
       },
       execute: async (input: SearchPagesToolArgs) => {
         if (session.clientMcp) {
-          return this.rpc.call(sessionId, 'search_pages', input, TOOL_TIMEOUT_MS)
+          const res = await this.rpc.call(sessionId, 'search_pages', input, TOOL_TIMEOUT_MS)
+          return truncateToolResult(res, TOOL_RESULT_MAX_BYTES)
         }
         const query = (input.query ?? '').trim().toLowerCase()
         const limit = Math.min(Math.max(1, Math.floor(input.limit ?? 8)), 20)
@@ -457,18 +476,20 @@ export class AgentService {
       execute: async (input: WaitForObservationToolArgs) => {
         const clampedTimeout = Math.min(input.timeoutMs || OBSERVATION_TIMEOUT_MS, OBSERVATION_TIMEOUT_MS)
         if (session.clientMcp) {
-          return this.rpc.call(
+          const res = await this.rpc.call(
             sessionId,
             'wait_for_observation',
             { ...input, timeoutMs: clampedTimeout },
             clampedTimeout + 2_000,
           )
+          return truncateToolResult(res, TOOL_RESULT_MAX_BYTES)
         }
-        return this.sessions.waitForObservation(
+        const res = await this.sessions.waitForObservation(
           sessionId,
           { ...(input.match || {}), ...(input.page ? { page: input.page } : {}) },
           clampedTimeout,
         )
+        return truncateToolResult(res, TOOL_RESULT_MAX_BYTES)
       },
     })
 
@@ -497,7 +518,8 @@ export class AgentService {
         required: ['name'],
       },
       execute: async (input: CallPageMethodToolArgs) => {
-        return this.rpc.call(sessionId, 'call_page_method', input, TOOL_TIMEOUT_MS)
+        const res = await this.rpc.call(sessionId, 'call_page_method', input, TOOL_TIMEOUT_MS)
+        return truncateToolResult(res, TOOL_RESULT_MAX_BYTES)
       },
     })
 
@@ -771,29 +793,18 @@ export class AgentService {
         baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1',
         // 只放稳定内容；易变上下文（manifest / 当前页 / 观察）由 prepareTurn 每轮注入
         systemPrompt: STATIC_SYSTEM_PROMPT,
+        // 极简 6 工具：5 个 WebMcpBridge 标准工具 + 1 个纯透传 ask_user（彻底移除重型 plan/handoff 流程工具）
         tools: [
           renderTool,
           recallPageContextTool,
           searchPagesTool,
           waitTool,
           callPageMethodTool,
-          proposePlanTool,
-          revisePlanTool,
-          handoffStepTool,
           askUserTool,
-          finishTurnTool,
         ],
         maxIterations: MAX_ITERATIONS,
         sessionId,
-        // ───────── 两个 hook：一个做步数软着陆，一个做 plan 硬门禁 ─────────
         hooks: {
-          /**
-           * 步数软着陆：模型不知道自己还剩几步，只能在**倒数一步**由服务端告诉它。
-           * `messages` 只替换当次 provider 请求（不写 transcript）—— 正是我们要的"投影"。
-           *
-           * 为什么不用 `{ stop: true }`：SDK 的 `applyStopControl` 会抛 `AgentRuntimeAbortError`，
-           * 一轮会被记成 `aborted`（服务端→`cancelled`），用户看到的是"被取消"而不是"该收尾了"。
-           */
           beforeModel: (context: BeforeModelContext) => {
             if (MAX_ITERATIONS <= 1) return undefined
             if (context.snapshot.iteration < MAX_ITERATIONS - 1) return undefined
@@ -808,44 +819,28 @@ export class AgentService {
             )
             return { messages: [...context.request.messages, reminder] }
           },
-          /**
-           * plan 硬门禁 + 修订轮门禁：判定逻辑全在 `beforeToolGate`（纯函数，可单测）。
-           * SDK 把 `skip` 变成 isError 的 tool-result 回给模型，模型据此转向 propose_plan / revise_plan。
-           */
-          beforeTool: (context: BeforeToolContext) => {
+          beforeTool: () => {
             if (entry.turnEnd) {
               return {
                 skip: true as const,
                 reason:
-                  '本轮已经通过收尾工具结束（等待用户回应），不要再调用任何工具，请直接结束本轮回复。',
+                  '本轮已经通过 ask_user 结束（等待用户回答），不要再调用任何工具，请直接结束本轮回复。',
               }
             }
-            const decision = beforeToolGate({
-              toolName: context.tool.name,
-              revisingPlan: session.planTurn != null,
-              effectiveMode: session.modeDecision?.effective,
-              planApproved: session.plan?.approvedAt != null,
-              planGate: PLAN_GATE,
-            })
-            if (!decision) return undefined
-            this.logger.log(
-              `tool gate blocked session=${sessionId} tool=${context.tool.name} ` +
-                `revising=${session.planTurn != null}（${decision.reason.slice(0, 24)}…）`,
-            )
-            return decision
+            return undefined
           },
         },
         prepareTurn: (context: PrepareTurnContext) => {
-          // 每轮取「此刻」的页面上下文 —— manifest 热重载 / 切页 / 新观察 / client-mcp 快照下一轮即生效
+          // 每轮取「此刻」的页面上下文 —— manifest / 切页 / 新观察 / client-mcp 快照下一轮即生效
           const projected = projectTurnMessages(context.messages, MAX_TURN_MESSAGES)
+          const messagesChanged =
+            projected.length < context.messages.length ||
+            projected.some((msg, idx) => msg !== context.messages[idx])
           return {
             systemPrompt:
               this.manifests.buildAgentContextForSession(session) + formatUserRulesBlock(entry.userRules),
-            // 有界裁剪：只影响本次请求，不改 runtime 的 canonical transcript。
-            // 仅在**真的裁掉了**才回传 messages —— SDK 的 overflow 恢复路径要求
-            // 「返回的 messages 必须严格短于原消息」（prepareTurnForModelRequest 里断言），
-            // 原样回传会让上下文溢出恢复退化成硬报错。
-            ...(projected.length < context.messages.length ? { messages: projected } : {}),
+            // 有界裁剪 + 历史附件折叠：只影响本次 LLM 请求，不改 canonical transcript
+            ...(messagesChanged ? { messages: projected } : {}),
           }
         },
       }),
@@ -920,7 +915,7 @@ export class AgentService {
         text,
         pages: this.modePageHints(session),
       },
-      MODE_DEFAULT,
+      resolveDefaultMode(process.env.MODE_DEFAULT),
     )
     this.sessions.setMode(session, decision.requested)
     this.sessions.setModeDecision(session, decision)
@@ -937,7 +932,7 @@ export class AgentService {
     return decision
   }
 
-  async run(sessionId: string, text: string, options: RunTurnOptions = {}): Promise<void> {
+  async run(sessionId: string, text: string, options: RunTurnOptions = {}): Promise<number> {
     const session = this.sessions.find(sessionId)
     if (!session) throw new Error('session not found')
     const entry = this.getOrCreateAgent(session)
@@ -951,61 +946,8 @@ export class AgentService {
     entry.userRules = options.userRules
     // 上一轮若有工具没收到 tool-finished（abort / 超时），残留的配对会算出离谱耗时 —— 每轮清空
     entry.toolStartedAt.clear()
-    // 上一轮计划若已完成或已取消，新话题开启时自动退场，不再污染本轮上下文与门禁
-    if (
-      session.plan &&
-      (session.plan.status === 'completed' || session.plan.status === 'cancelled') &&
-      !options.revisePlanId
-    ) {
-      delete session.plan
-    }
-    // "修改计划"的意图只在**本轮**有效：先清除上一轮的残留，再按本轮 `chat.send` 写入。
-    // 必须在任何模型调用之前落好 —— prompt（buildAgentContext）与 hooks.beforeTool 都要读它。
-    this.sessions.setPlanTurn(session, undefined)
-    if (options.revisePlanId) {
-      const planId = options.revisePlanId
-      const current = session.plan
-      if (current && current.id === planId) {
-        this.sessions.setPlanTurn(session, { kind: 'revise', planId, text, at: Date.now() })
-        this.logger.log(`plan revise turn session=${sessionId} planId=${planId} text="${truncate(text)}"`)
-      } else {
-        // 过期卡片（计划已被重新生成）：不把意见合并进一份陌生计划，提示用户重新提交。
-        // 本轮仍照常跑，只是不带修订意图 —— 否则客户端会卡在 loading（没有 chat.done 可等）。
-        this.logger.warn(`plan revise stale session=${sessionId} revisePlanId=${planId}（当前计划已更新）`)
-        this.rpc.notify(sessionId, {
-          t: 'chat.text',
-          delta: '计划已经更新过了，请在上面的计划卡上重新点「修改计划」。',
-          channel: 'text',
-        })
-      }
-    }
-    // 人工步骤回执也只在**本轮**有效（与 planTurn 同款理由）：先清上一轮残留，再按本轮 `chat.send` 写入。
-    // 步骤的落库（把 `waiting-user` 标 `done`）已在 gateway 的 `resolveTurnEndInput` 完成 ——
-    // 这里只记"用户刚做完这一步"，prompt 据此要求模型**先校验再继续**。
-    this.sessions.setStepTurn(session, undefined)
-    if (options.stepDoneId) {
-      const stepId = options.stepDoneId
-      const step = session.plan?.steps.find((item) => item.id === stepId && item.status === 'done')
-      if (step) {
-        this.sessions.setStepTurn(session, {
-          kind: 'step-done',
-          stepId,
-          title: step.title,
-          text,
-          at: Date.now(),
-        })
-        this.logger.log(`step done turn session=${sessionId} stepId=${stepId} title="${truncate(step.title)}"`)
-      } else {
-        // 过期卡片 / 该步已被交接成别的步：不记回执，prompt 就不会凭空说"用户完成了第 N 步"
-        this.logger.warn(
-          `step done stale session=${sessionId} stepId=${stepId}（该步骤当前不是已完成的人工步骤）`,
-        )
-      }
-    }
-    // 模式判定必须早于任何模型调用（hooks 与 prompt 都要读它），也早于客户端看到的第一条消息
-    this.decideMode(session, text, options.mode)
 
-    const runTimeoutMs = Number(process.env.AGENT_RUN_TIMEOUT_MS || 60_000)
+    const runTimeoutMs = Number(process.env.AGENT_RUN_TIMEOUT_MS || 90_000)
     session.activeRun = {
       id: crypto.randomUUID(),
       status: 'running',
@@ -1016,7 +958,7 @@ export class AgentService {
       deadline: Date.now() + runTimeoutMs,
     }
     this.logger.log(
-      `agent run start session=${sessionId} runId=${session.activeRun.id} mode=${session.modeDecision?.effective ?? '-'} goal="${truncate(text)}"`,
+      `agent run start session=${sessionId} runId=${session.activeRun.id} goal="${truncate(text)}"`,
     )
 
     // 真正的总超时看门狗：避免上游 LLM 响应挂死时永远锁死 entry.running
@@ -1032,14 +974,14 @@ export class AgentService {
           }, runTimeoutMs)
         : null
 
+    let executedSteps = 0
     try {
       const turnInput = composeTurnInput(text, options.attachments)
       const result = await entry.agent.run(turnInput)
+      executedSteps = result.iterations
       const elapsedMs = Date.now() - session.activeRun.startedAt
       session.activeRun.stepCount = result.iterations
       session.activeRun.updatedAt = Date.now()
-      // 注意：必须通过方法取出（见 takeTurnEnd 注释）—— 直接读 `entry.turnEnd` 会被
-      // 对象字面量赋值的类型收窄判成 `undefined`，`waiting-plan/waiting-user` 会静默失效。
       const turnEnd = this.takeTurnEnd(entry)
       const limitExhausted = isBudgetExhausted(result)
       session.activeRun.status = resolveRunStatus(result, turnEnd, limitExhausted)
@@ -1058,8 +1000,6 @@ export class AgentService {
         )
       } else if (result.error || result.status === 'failed') {
         if (limitExhausted) {
-          // 「步数用尽」不是失败：降级为"已暂停"，否则用户看到的是一条红色错误，
-          // 而任务其实只是被单轮预算截断（进度都在 session 里，回复「继续」就能接着做）。
           this.logger.warn(
             `agent run paused session=${sessionId} steps=${result.iterations}/${MAX_ITERATIONS} elapsed=${elapsedMs}ms`,
           )
@@ -1075,30 +1015,8 @@ export class AgentService {
         this.logger.log(
           `agent run done session=${sessionId} status=${result.status} steps=${result.iterations} elapsed=${elapsedMs}ms endedBy=${turnEnd?.endedBy ?? 'model'}`,
         )
-        // 收尾工具的产物（计划卡 / 问题卡 / 进度文本）统一在 run 结束时冲刷：
-        // 顺序稳定（卡片 → chat.done），且"是否抑制兜底文本"只在一处判断。
         if (turnEnd) {
           for (const message of turnEnd.messages) this.rpc.notify(sessionId, message)
-        } else if (
-          session.plan?.status === 'approved' &&
-          !session.plan.steps.some((step) => step.status === 'waiting-user')
-        ) {
-          // 模型执行完操作后直接输出总结文本自然结束（未显式调 finish_turn）：
-          // 自动把已批准且无待办人工步骤的计划收尾为 completed 并同步给前端，避免卡片永远停在「执行中」。
-          const completed = applyPlanProgress(session.plan, { done: [], doneAll: true }, Date.now())
-          if (completed) {
-            this.sessions.updatePlan(session, completed)
-            this.rpc.notify(sessionId, {
-              t: 'chat.plan',
-              planId: completed.id,
-              summary: completed.summary,
-              steps: completed.steps,
-              createdAt: completed.createdAt,
-              status: planCardStatus(completed),
-              revision: completed.revision ?? 1,
-              ...(completed.revisedAt != null ? { revisedAt: completed.revisedAt } : {}),
-            })
-          }
         }
         const suppressFallback = turnEnd?.suppressFallbackText === true
         if (!suppressFallback && !entry.streamedText && result.outputText) {
@@ -1106,7 +1024,6 @@ export class AgentService {
           entry.streamedText = result.outputText
         }
       }
-      // 过程区的折叠标题要「共 N 步 · X.Xs」——步数与总耗时都来自本轮 run
       this.rpc.notify(sessionId, {
         t: 'chat.done',
         steps: result.iterations,
@@ -1114,6 +1031,7 @@ export class AgentService {
         durationMs: elapsedMs,
         ...(turnEnd ? { endedBy: turnEnd.endedBy } : {}),
       })
+      return executedSteps
     } catch (error) {
       if (session.activeRun) {
         session.activeRun.status = 'failed'
@@ -1126,7 +1044,6 @@ export class AgentService {
       throw error
     } finally {
       if (runTimer) clearTimeout(runTimer)
-      // 实例与订阅都活到会话结束（多轮复用），这里只解除「本会话正在跑」的标记。
       entry.running = false
     }
   }
@@ -1155,6 +1072,7 @@ export class AgentService {
    * 实例自带的对话上下文（`state.messages`）随之丢弃 —— 会话 = 连接，不做任何持久化。
    */
   disposeSession(sessionId: string): void {
+    this.sessionManifestHashes.delete(sessionId)
     const entry = this.sessionAgents.get(sessionId)
     if (!entry) return
     this.sessionAgents.delete(sessionId)

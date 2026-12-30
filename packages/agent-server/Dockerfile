@@ -29,6 +29,7 @@ COPY packages/analyzer/package.json        packages/analyzer/
 COPY packages/chat-client/package.json     packages/chat-client/
 COPY packages/demo-app/package.json        packages/demo-app/
 COPY packages/mcp-browser/package.json     packages/mcp-browser/
+COPY packages/mcp-server/package.json      packages/mcp-server/
 COPY packages/vite-plugin-wc/package.json  packages/vite-plugin-wc/
 COPY packages/wc-runtime-core/package.json packages/wc-runtime-core/
 COPY packages/wc-runtime-vue/package.json  packages/wc-runtime-vue/
@@ -44,22 +45,20 @@ RUN pnpm --filter @webassistant/protocol build \
  && pnpm --filter agent-server build
 
 # 4) 产出「自包含」的生产依赖目录 /out
-#    --legacy：避免修改 pnpm-workspace.yaml（不开 inject-workspace-packages）。
-#    实测（pnpm 11.5.1）legacy deploy 会把零依赖 workspace 包 @webassistant/protocol 连同其 dist
-#    一并打包进 /out/node_modules/.pnpm，产物自包含、可直接运行。
-#    仅清理 deploy 为「被部署包自身」留下的、指向构建机绝对路径的断链。
 RUN pnpm --filter agent-server --prod --legacy deploy /out \
  && rm -f /out/node_modules/.pnpm/node_modules/agent-server
 
-# ---------- runtime ----------
+# ---------- runtime (non-root hardened) ----------
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 
-COPY --from=build /out ./
+COPY --from=build --chown=node:node /out ./
+
+USER node
 
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/health || exit 1
 
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/main.js", "--no-manifest"]

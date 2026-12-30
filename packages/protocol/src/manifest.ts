@@ -211,6 +211,8 @@ export interface RuntimeManifest {
   /** 项目级 agent 规则（可选；随 manifest 下发，agent-server 注入 system prompt） */
   rules?: ManifestRule[]
   pages: ManifestPage[]
+  /** 可选 Ed25519 构建期签名信封（ed25519:<kid>:<base64>），供公网 agent-server 公钥验签 */
+  _sig?: string
 }
 
 /** runtime 接受的宽松输入（手写 manifest / 预注册 adapter 场景可省字段） */
@@ -222,6 +224,7 @@ export interface RuntimeManifestInput {
   shell?: ManifestShell
   policies?: Record<string, ManifestPolicy>
   rules?: ManifestRule[]
+  _sig?: string
   pages?: Array<{
     tag?: string
     name: string
