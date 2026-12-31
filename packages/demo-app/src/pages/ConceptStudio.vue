@@ -1,13 +1,13 @@
 <template>
-  <!-- @description Web-MCP 核心概念页：讲清什么是 Web-MCP、与传统后端 MCP 的差异、Shell+Stage+Overlay+AttentionFocus 四层架构、温和/颠覆双升级路径以及人机协同安全边界；支持 AI 按主题聚焦展示 -->
+  <!-- @description 核心理念页：从「后端沉淀实现，前端沉淀语义」出发，阐述界面即语义、克制的上下文秩序、双演进路径与分级人机权责；支持 AI 按主题聚焦展示 -->
   <div class="concept-page">
     <header class="page-head">
       <div class="head-hero-grid">
         <div class="head-meta">
-          <span class="eyebrow">01 · 核心概念</span>
-          <h1>什么是 Web-MCP？</h1>
+          <span class="eyebrow">01 · 理念探索</span>
+          <h1>为什么在 AI 时代，前端反而更重要？</h1>
           <p class="lead">
-            把前端页面与业务浮层本身变成「带可视化界面的 MCP 工具」。对话负责理解意图、去噪聚焦与预填数据，真实 UI 负责直观核对与人工拍板。
+            前端不是退场了，而是从「给人点击的界面」，进化为「人机共享的语义层」。把沉淀在界面里的业务直觉、流程与边界，变成 AI 能理解、人能掌控的协作空间。
           </p>
         </div>
         <div class="head-art" aria-hidden="true">
@@ -15,7 +15,7 @@
         </div>
       </div>
 
-      <div class="topic-pills" role="tablist" aria-label="概念主题筛选">
+      <div class="topic-pills" role="tablist" aria-label="理念主题筛选">
         <button
           v-for="item in TOPIC_OPTIONS"
           :key="item.id"
@@ -32,170 +32,174 @@
     <div v-if="activeTopic !== 'all'" class="focus-banner">
       <span class="focus-tag">已聚焦</span>
       <span>当前仅展示「{{ currentTopicLabel }}」专题</span>
-      <button type="button" class="focus-reset" @click="resetView()">查看全部 4 个概念板块</button>
+      <button type="button" class="focus-reset" @click="resetView()">查看全部 4 个理念板块</button>
     </div>
 
-    <!-- 板块 1：传统 MCP vs Web-MCP -->
+    <!-- 板块 1：界面即语义 -->
     <section v-if="showTopic('what')" class="block">
       <div class="block-head">
         <span class="block-num">01</span>
         <div>
-          <h2>为什么不是传统聊天机器人，也不是纯文本 MCP？</h2>
-          <p>后端 MCP 解决了「模型调接口」，但中后台最难的是「把复杂结果与表单清晰地交给人类确认」。</p>
+          <h2>界面即语义：后端沉淀实现，前端沉淀语义</h2>
+          <p>一个软件系统天然分为两层：后端守住数据一致性、事务与权限底线，而前端承载着离用户最近的业务语言、流转路径与决策上下文。</p>
         </div>
       </div>
 
       <div class="vs-grid">
         <article class="vs-card muted">
-          <div class="vs-badge">传统后端 MCP</div>
-          <h3>纯文本 / JSON 交互</h3>
+          <div class="vs-badge">当前的两种割裂</div>
+          <h3>绕过界面的黑盒，或盲点像素的脚本</h3>
           <ul>
-            <li>工具只返回 JSON 或大段 Markdown，宽表与多维配置极难阅读</li>
-            <li>用户想微调某个数字，只能继续打字让模型重写整段结果</li>
-            <li>涉及改价、退款、发布活动时，缺少直观的二次核对界面</li>
-            <li>需要为 AI 单独维护一套后端聚合接口与 Prompt 描述</li>
+            <li>纯后端接口调用缺少视觉载体：宽表、多维配置与复杂状态被压成大段文字，人很难一眼核对与微调</li>
+            <li>模拟人眼点像素的方式过于脆弱：AI 在猜测按钮位置，而不是真正理解当前页面的业务含义</li>
+            <li>前端界面里原本沉淀好的字段关系、校验规则与操作边界，在这两种做法里都被白白浪费了</li>
+            <li>产品经理已经能用 AI 直接画出原型，但面向 AI 的前端语义基础设施依然停留在半传统阶段</li>
           </ul>
         </article>
 
         <article class="vs-card primary">
-          <div class="vs-badge">Web-MCP（前端组件即 MCP）</div>
-          <h3>带 UI、状态与校验的前端工具</h3>
+          <div class="vs-badge">WebAssistant 的探索 · 界面即语义</div>
+          <h3>让人看懂的界面，同时也能被 AI 读懂</h3>
           <ul>
-            <li>每个 Vue 页面与业务浮层直接暴露方法与实时状态给 Agent</li>
-            <li>AI 直接把最合适的界面推到眼前，自动去噪、算好并预填表单</li>
-            <li>用户可以随时手改任意字段，与 AI 共享同一份页面状态真相源</li>
-            <li>老项目现有组件、表单校验与权限体系 100% 复用</li>
+            <li>每个页面与交互区块都自带清晰的语义：它负责什么、能执行哪些动作、当前处于什么状态</li>
+            <li>AI 不必在黑盒里猜接口，也不必盲点像素，而是直接与界面共享同一套业务语言</li>
+            <li>对话负责理解意图、去噪聚焦与准备数据，真实界面负责直观呈现、供人直觉微调</li>
+            <li>原本只服务于人类点击的前端资产，自然生长为 AI 时代最贴近业务的协作空间</li>
           </ul>
         </article>
       </div>
     </section>
 
-    <!-- 板块 2：四层运行时架构 -->
+    <!-- 板块 2：克制的上下文秩序 -->
     <section v-if="showTopic('layers')" class="block">
       <div class="block-head">
         <span class="block-num">02</span>
         <div>
-          <h2>四层前端 Web-MCP 运行时模型</h2>
-          <p>用清晰的层次边界，同时解决「兼容传统路由」与「多任务自由编排」两个看似矛盾的诉求。</p>
+          <h2>克制的上下文秩序与空间协作</h2>
+          <p>复杂的业务系统不能把所有能力一股脑倒进对话窗口。好的协作空间像洋葱一样逐层展开，让人与 AI 始终看着同一个焦点。</p>
         </div>
       </div>
 
       <div class="arch-flow">
         <div class="flow-node">
-          <span class="node-k">本地 / 在线 Agent</span>
-          <strong>语义决策 + 规则约束</strong>
-          <span>支持 @webassistant/mcp-server（MCP / wa CLI）或无状态 agent-server</span>
+          <span class="node-k">全局目录</span>
+          <strong>先知道「系统里有什么」</strong>
+          <span>保持极简的全局视野，不被无关页面的细节淹没</span>
         </div>
         <span class="flow-arrow" aria-hidden="true">⇄</span>
         <div class="flow-node accent">
-          <span class="node-k">浏览器 MCP 能力层</span>
-          <strong>@webassistant/mcp-browser + Runtime</strong>
-          <span>按页懒加载 manifest 切片，将路由与组件方法暴露为标准工具</span>
+          <span class="node-k">按需展开</span>
+          <strong>走进哪一页，再读哪一页</strong>
+          <span>语义随任务路径逐层显现，天然克制上下文噪音</span>
         </div>
         <span class="flow-arrow" aria-hidden="true">⇄</span>
         <div class="flow-node">
-          <span class="node-k">Active MCP Tree</span>
-          <strong>实时页面状态同步</strong>
-          <span>外壳模式 / 主舞台 / 浮层列表 / 当前焦点</span>
+          <span class="node-k">共享焦点</span>
+          <strong>人机同看同一块画面</strong>
+          <span>当前打开了什么、视线落在哪里，双方永远对齐</span>
         </div>
       </div>
 
       <div class="layer-grid">
         <article class="layer-card">
-          <span class="layer-code">L1 · Shell Ambient MCP</span>
-          <h3>应用外壳层（全局常驻）</h3>
-          <p>控制整体布局形态（温和左菜单 / 颠覆无菜单）、全局主题与导航，随时可由按钮或自然语言切换。</p>
+          <span class="layer-code">L1 · Shell</span>
+          <h3>应用外壳（全局视角）</h3>
+          <p>承载全局导航、外观与工作形态的切换，决定整个工作台是保持传统结构还是以意图为先。</p>
         </article>
         <article class="layer-card">
-          <span class="layer-code">L2 · Stage MCP</span>
-          <h3>主舞台层（永远 1 个 · 对应路由）</h3>
-          <p>承载当前主业务页（如经营总览、商品列表），天然兼容老系统路由；支持暴露去噪方法按需隐藏无关模块。</p>
+          <span class="layer-code">L2 · Stage</span>
+          <h3>主舞台（当前核心视野）</h3>
+          <p>承载当前主业务视图，天然承接原有页面结构；面对复杂大屏或宽表时，也能按当前任务隐藏无关噪音。</p>
         </article>
         <article class="layer-card">
-          <span class="layer-code">L3 · Overlay MCPs</span>
-          <h3>原子子浮层（0 ~ N 个并发）</h3>
-          <p>将高频弹窗解套为无外壳子 MCP，托管在浮层宿主页内；不切走主舞台即可并排打开多个任务浮窗。</p>
+          <span class="layer-code">L3 · Overlay</span>
+          <h3>任务浮层（并发决策单元）</h3>
+          <p>把高频决策从冗长的页面跳转中解放出来，不离开当前上下文就能并排展开多个任务卡片协同处理。</p>
         </article>
         <article class="layer-card highlight">
           <span class="layer-code">L4 · Attention Focus</span>
-          <h3>双向注意力焦点</h3>
-          <p>解决多浮层并发时的「改哪一个」歧义：点击屏幕浮窗 ↔ 助手焦点栏实时双向同步，未点名指令只作用于当前焦点。</p>
+          <h3>共享注意力焦点</h3>
+          <p>多任务并行时消除「到底在改哪一个」的歧义：人点选哪块区域，AI 的下一句操作就自然落在哪里。</p>
         </article>
       </div>
     </section>
 
-    <!-- 板块 3：两条渐进升级路径 -->
+    <!-- 板块 3：两条演进路径 -->
     <section v-if="showTopic('upgrade-paths')" class="block">
       <div class="block-head">
         <span class="block-num">03</span>
         <div>
-          <h2>一条架构，两种落地节奏</h2>
-          <p>不用二选一：老系统先零成本温和上线，再把高频场景逐步演进为颠覆形态。</p>
+          <h2>两条演进路径，同一套语义底座</h2>
+          <p>不需要为了拥抱 AI 推倒重来。既可以零打扰地为存量系统注入智能，也可以放开手脚探索下一代交互形态。</p>
         </div>
       </div>
 
       <div class="vs-grid">
         <article class="vs-card muted">
-          <div class="vs-badge">路径 A · 温和升级模式</div>
-          <h3>零重构 · 保留左菜单与原生弹窗</h3>
+          <div class="vs-badge">路径 A · 保守升级</div>
+          <h3>不惊动习惯，让老系统长出 AI 副驾驶</h3>
           <ul>
-            <li>保留老项目原本的「左 Menu + 列表 + 原生 &lt;el-dialog&gt;/&lt;el-drawer&gt;」</li>
-            <li>完全不需要把老弹窗解套，只需在页面里 <code>defineExpose</code> 业务方法</li>
-            <li>支持跨页唤起：在 A 页说「新建活动」，自动跳到 B 页并弹开原生抽屉预填</li>
-            <li>适合存量中后台快速上线 AI 副驾驶，业务人员零学习成本</li>
+            <li>完整保留原有的菜单结构、页面路径与原生表单弹窗，不打断团队已有的操作习惯</li>
+            <li>AI 接管繁琐的跨页查找、筛选定位与数据预填，把反复点击的准备过程压缩成一句话</li>
+            <li>无需推翻既有组件、权限与校验体系，存量业务可以以最小代价迈入人机协作</li>
+            <li>适合稳定运行中的企业系统与中后台，让业务人员零学习成本获得效率红利</li>
           </ul>
         </article>
 
         <article class="vs-card primary">
-          <div class="vs-badge">路径 B · 颠覆升级模式</div>
-          <h3>无菜单 · 去噪聚焦 + 多浮层子 MCP</h3>
+          <div class="vs-badge">路径 B · 颠覆重构</div>
+          <h3>意图优先，重塑面向 AI 时代的工作台</h3>
           <ul>
-            <li>收起传统左侧菜单，以意图入口和按需展示取代层层点击</li>
-            <li><strong>展示扁平化</strong>：6 大板块大屏一句话隐藏无关模块、裁剪表格列</li>
-            <li><strong>配置扁平化</strong>：把高频弹窗解套为子 MCP 浮层，不切页原地弹出并可并排多开</li>
-            <li>通过双向注意力焦点，实现「边看大盘边改两款商品 + 建大促」</li>
+            <li>弱化层层嵌套的静态菜单，界面不再是一成不变的固定菜单树，而是随任务收敛的动态视图</li>
+            <li>信息按需去噪，只把与当前决策相关的指标、记录与操作浮现在眼前</li>
+            <li>多个任务浮层可以并排展开、实时联动，把过去「反复切页」的串行流程变成同屏协作</li>
+            <li>适合从零构想或重点革新的 AI-Native 产品体验，探索软件交互的下一形态</li>
           </ul>
         </article>
       </div>
     </section>
 
-    <!-- 板块 4：人机协同安全边界 -->
+    <!-- 板块 4：分级的人机权责 -->
     <section v-if="showTopic('safety')" class="block">
       <div class="block-head">
         <span class="block-num">04</span>
         <div>
-          <h2>生产可用的人机协同与安全底线</h2>
-          <p>企业级系统最怕 AI 瞎猜乱点。WebAssistant 用显式协议划清「AI 能做什么」与「必须人拍板什么」。</p>
+          <h2>分级的人机权责，守住协作信任</h2>
+          <p>真正好用的协作系统，既不会事事弹窗打扰，也不会越权替人拍板。把自治权与确认权显式沉淀在语义层里。</p>
         </div>
       </div>
 
       <div class="safety-grid">
         <article class="safety-card">
-          <span class="safety-k">缺参追问 · ask_user</span>
-          <h3>信息不足绝不瞎猜</h3>
-          <p>当规则要求必填参数（如大促通知渠道）缺失时，Agent 主动弹出选项卡片追问，拿到明确答复后再执行预填。</p>
+          <span class="safety-k">缺参追问</span>
+          <h3>信息不足，绝不瞎猜</h3>
+          <p>当关键条件缺失或存在业务歧义时，AI 主动向人发起简短追问，拿到明确意图后再继续推进。</p>
         </article>
         <article class="safety-card">
-          <span class="safety-k">计划确认 · propose_plan</span>
-          <h3>复杂任务先出方案</h3>
-          <p>跨页多步任务先展示步骤卡片供确认，支持增量修订计划而不丢失已有进度；单轮步数用尽时优雅暂停而非报错。</p>
+          <span class="safety-k">分级自治</span>
+          <h3>该自动的自动，该停下的停下</h3>
+          <p>浏览查询与低风险批量处理可以顺滑自动完成，不必让人在琐碎重复的点击里疲于奔命。</p>
         </article>
         <article class="safety-card">
-          <span class="safety-k">资金安全红线</span>
-          <h3>AI 预填，人工拍板</h3>
-          <p>涉及发布活动、修改价格库存、发放退款补偿等写操作，AI 永远只负责弹开界面并算好预填，最终由人在 UI 里核对点击确认。</p>
+          <span class="safety-k">人工拍板</span>
+          <h3>关键决策，永远由人落笔</h3>
+          <p>涉及资金、价格、发布与不可逆变更的操作，AI 只负责算好、备好、推到眼前，最终确认权始终留在人类手中。</p>
         </article>
       </div>
+
+      <blockquote class="manifesto-quote">
+        「后端定义系统的能力上限，前端决定人机协作的信任上限。」
+      </blockquote>
     </section>
 
     <footer class="next-bar">
       <div>
-        <strong>看懂思路了？</strong>
-        <span>下一步查看完整的包安装、老项目改造与 Agent 部署手册，或直接进实战工作台体验。</span>
+        <strong>认同这套思路？</strong>
+        <span>下一步可以查看完整的工程接入指南，或回到首页直接体验真实项目的双形态在线演示。</span>
       </div>
       <div class="next-actions">
-        <RouterLink class="next-btn" :to="{ name: 'UsageDocs' }">02 阅读详细用法指南 →</RouterLink>
-        <RouterLink class="next-btn primary" :to="{ name: 'PlaygroundHub' }">03 进入在线实战演练 →</RouterLink>
+        <RouterLink class="next-btn" :to="{ name: 'UsageDocs' }">02 阅读工程接入指南 →</RouterLink>
+        <RouterLink class="next-btn primary" :to="{ name: 'Home' }">回到首页体验双形态 Demo →</RouterLink>
       </div>
     </footer>
   </div>
@@ -208,11 +212,11 @@ import { RouterLink, useRoute } from 'vue-router'
 export type ConceptTopicId = 'all' | 'what' | 'layers' | 'upgrade-paths' | 'safety'
 
 const TOPIC_OPTIONS: { id: ConceptTopicId; label: string }[] = [
-  { id: 'all', label: '全部概念' },
-  { id: 'what', label: '什么是 Web-MCP' },
-  { id: 'layers', label: '四层运行时架构' },
-  { id: 'upgrade-paths', label: '温和 vs 颠覆路径' },
-  { id: 'safety', label: '安全与人机边界' },
+  { id: 'all', label: '全部理念' },
+  { id: 'what', label: '界面即语义' },
+  { id: 'layers', label: '克制的上下文秩序' },
+  { id: 'upgrade-paths', label: '两条演进路径' },
+  { id: 'safety', label: '分级的人机权责' },
 ]
 
 const route = useRoute()
@@ -582,6 +586,18 @@ defineExpose({
   font-size: 12.5px;
   line-height: 1.62;
   color: var(--app-text-secondary);
+}
+.manifesto-quote {
+  margin: 4px 0 0;
+  padding: 16px 20px;
+  border-radius: 14px;
+  border-left: 3px solid var(--app-primary);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.055), rgba(6, 182, 212, 0.04));
+  font-size: 14.5px;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  color: var(--app-text);
+  text-align: center;
 }
 .next-bar {
   padding: 20px 24px;

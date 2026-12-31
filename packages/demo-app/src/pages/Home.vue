@@ -5,7 +5,7 @@
     <div class="center-stage">
       <div class="brand-pill">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>前端组件级 MCP 运行时</span>
+        <span>人机共享的前端语义层</span>
         <span class="pill-divider" aria-hidden="true"></span>
         <span class="pill-ver">Web-MCP</span>
       </div>
@@ -13,9 +13,9 @@
       <h1 class="headline">
         <span class="headline-accent">WebAssistant</span>
       </h1>
-      <p class="tagline">把传统 Web 系统升级为对话驱动的智能前端</p>
+      <p class="tagline">前端不是退场了，而是进化为人机共享的语义层</p>
       <p class="subtitle">
-        每个路由页面、原生弹窗与业务浮层都可以成为独立的 MCP 工具。<strong>AI 负责跨页导航、筛选去噪与表单预填</strong>，你在真实界面里核对并确认提交。
+        后端沉淀实现，前端沉淀语义。把沉淀在界面里的业务直觉、流程与边界，变成 <strong>AI 能理解、人能掌控</strong> 的协作空间。
       </p>
 
       <div class="composer-shell">
@@ -217,10 +217,10 @@ function onCardLeave(id: string): void {
 }
 
 const PLACEHOLDERS = [
-  'Web-MCP 和传统后端 MCP 有什么区别？',
-  '老项目不改原有弹窗，怎么 4 步零重构接入？',
-  '怎么用 @wa-policy 区分自动执行和人工确认？',
-  '如何用本地 Cursor / Claude 通过 MCP 控制页面？',
+  '为什么在 AI 时代，前端反而更重要？',
+  '前端语义层和传统后端接口有什么本质区别？',
+  '老项目不想推倒重来，怎么一步步接入？',
+  '哪些操作可以交给 AI 自动执行，哪些必须人工确认？',
   '把助手换成暗夜极客风，圆角调锐利一点',
 ]
 
@@ -229,18 +229,18 @@ const activePlaceholder = computed(() => PLACEHOLDERS[tickerIndex.value % PLACEH
 const PRIMARY_ORBS: PrimaryOrb[] = [
   {
     id: 'concept',
-    step: '01 · 架构范式',
-    chip: '核心理念',
+    step: '01 · 理念探索',
+    chip: '前端语义层',
     theme: 'concept',
     image: '/images/orb-concept.jpg',
-    title: '为什么是 Web-MCP？',
-    desc: '从纯文本工具调用到「UI 即工具」：四层前端运行时模型、双升级路径与人机安全边界。',
+    title: '为什么在 AI 时代，前端反而更重要？',
+    desc: '后端定义系统的能力上限，前端决定人机协作的信任上限。从「给人点击的界面」走向「人机共享的语义层」。',
     lines: [
-      '💬 Web-MCP 和传统后端 MCP 的本质差异在哪？',
-      '💬 Shell + Stage + Overlay 四层运行时如何协同？',
-      '💬 浏览器端按页切片如何避免上下文爆炸？',
+      '💬 后端沉淀实现、前端沉淀语义，这层边界为何关键？',
+      '💬 为什么界面本身就是最自然、最克制的上下文？',
+      '💬 同一套语义底座，如何同时支撑保守升级与颠覆重构？',
     ],
-    cta: '探索架构全景',
+    cta: '阅读理念阐述',
     to: { name: 'ConceptStudio' },
   },
   {
@@ -250,11 +250,11 @@ const PRIMARY_ORBS: PrimaryOrb[] = [
     theme: 'usage',
     image: '/images/orb-usage.jpg',
     title: '接入、定制与生产部署',
-    desc: '老项目零重构接入、Manifest v2 自动分析、@wa-policy 执行策略、本地 MCP / CLI 与公网部署。',
+    desc: '从零重构接入老项目，到执行策略分级、本地 Agent 连接与线上部署的完整工程实践。',
     lines: [
       '💬 老项目不拆原有弹窗，如何快速零侵入上线？',
-      '💬 如何通过 @wa-policy 定义自动批量与人工确认策略？',
-      '💬 本地 Cursor / wa CLI 与线上 Agent Server 如何选择？',
+      '💬 如何声明哪些操作可自动执行、哪些必须人工确认？',
+      '💬 本地 Agent 工具与线上服务端如何按场景选择？',
     ],
     cta: '阅读工程手册',
     to: { name: 'UsageDocs' },
@@ -265,37 +265,37 @@ const DEMO_ENTRIES: DemoEntry[] = [
   {
     id: 'ezbk-conservative',
     tone: 'conservative',
-    badge: '保守修改 · 温和升级',
+    badge: '路径 A · 保守升级',
     title: 'ezBookkeeping 保守改造版',
-    desc: '基于开源个人记账项目 ezBookkeeping，完整保留原有菜单、路由与原生表单，仅通过 defineExpose 与策略标注接入 WebAssistant。',
+    desc: '基于开源个人记账项目 ezBookkeeping，完整保留原有菜单、页面路径与原生表单，零重构长出 AI 副驾驶。',
     points: [
-      '零 UI 重构：老界面与业务流程原样保留',
-      'AI 负责跨页导航、筛选查询与记账表单预填',
-      '关键入账与修改通过 confirm 策略交由人工确认',
+      '零 UI 重构：老界面与团队习惯原样保留',
+      'AI 接管跨页查找、筛选定位与记账表单预填',
+      '关键入账与修改始终交由人在界面里确认拍板',
     ],
     url: 'http://47.98.173.30:8088/desktop.html',
   },
   {
     id: 'ezbk-disruptive',
     tone: 'disruptive',
-    badge: '颠覆修改 · AI-Native',
+    badge: '路径 B · 颠覆重构',
     title: 'ezBookkeeping 颠覆改造版',
-    desc: '以对话与意图驱动重构 ezBookkeeping 交互形态：弱化繁琐菜单跳转，围绕动态聚焦报表、任务浮层与批量自动策略打造下一代财务工作台。',
+    desc: '以意图优先重塑 ezBookkeeping 交互形态：弱化繁琐菜单跳转，围绕动态聚焦视图、并发浮层与分级自治打造下一代工作台。',
     points: [
       '意图优先：一句话直达账单分析与多维收支视图',
-      '支持账单附件解析与 batch-auto 批量自动归类记账',
-      '独立业务浮层并发协作，保留人机协同安全边界',
+      '支持账单附件解析与低风险批量自动归类记账',
+      '多任务浮层同屏协作，守住清晰的人机权责边界',
     ],
     url: 'http://47.98.173.30:8088/ai.html',
   },
 ]
 
 const QUICK_ORBS: { label: string; tone: 'blue' | 'teal' | 'amber'; to: RouteLocationRaw }[] = [
-  { label: '四层架构图', tone: 'blue', to: { name: 'ConceptStudio', query: { topic: 'layers' } } },
+  { label: '界面即语义', tone: 'blue', to: { name: 'ConceptStudio', query: { topic: 'what' } } },
+  { label: '四层协作模型', tone: 'blue', to: { name: 'ConceptStudio', query: { topic: 'layers' } } },
   { label: '安装哪些包', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'packages' } } },
   { label: '老项目接入步骤', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'legacy' } } },
-  { label: 'Manifest v2 与策略', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
-  { label: '本地 MCP 与服务端部署', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'deploy' } } },
+  { label: '执行策略与清单', tone: 'teal', to: { name: 'UsageDocs', query: { section: 'manifest' } } },
   { label: '样式定制与无头扩展', tone: 'blue', to: { name: 'UsageDocs', query: { section: 'customize' } } },
 ]
 
