@@ -27,7 +27,7 @@
         <button v-if="focusedSection !== 'all'" type="button" class="toc-reset" @click="resetView()">
           显示全部 {{ SECTIONS.length }} 个章节
         </button>
-        <RouterLink class="toc-go" :to="{ name: 'PlaygroundHub' }">去实战工作台试一试 →</RouterLink>
+        <RouterLink class="toc-go" :to="{ name: 'Home' }">去首页体验双形态 Demo →</RouterLink>
       </div>
     </aside>
 
@@ -599,9 +599,26 @@
       <footer class="next-bar">
         <div>
           <strong>文档看完了？</strong>
-          <span>进入「星河数码店铺后台」工作台，对比温和升级与颠覆升级两种形态。</span>
+          <span>直接体验基于开源项目 ezBookkeeping 改造的双形态在线演示，对比保守升级与颠覆重构。</span>
         </div>
-        <RouterLink class="next-btn primary" :to="{ name: 'PlaygroundHub' }">03 进入在线实战演练 →</RouterLink>
+        <div class="next-actions">
+          <a
+            class="next-btn"
+            href="http://47.98.173.30:8088/desktop.html"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            保守升级 Demo ↗
+          </a>
+          <a
+            class="next-btn primary"
+            href="http://47.98.173.30:8088/ai.html"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            颠覆重构 Demo ↗
+          </a>
+        </div>
       </footer>
     </div>
   </div>
@@ -1449,19 +1466,36 @@ defineExpose({
   font-size: 12.8px;
   color: var(--app-text-secondary);
 }
-.next-btn.primary {
-  padding: 9px 18px;
+.next-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.next-btn {
+  padding: 9px 16px;
   border-radius: 999px;
-  background: #0f172a;
-  color: #fff;
+  border: 1px solid var(--app-border-strong);
+  background: var(--app-surface);
+  color: var(--app-text);
   text-decoration: none;
   font-size: 13px;
   font-weight: 600;
-  transition: background 0.16s ease, transform 0.16s ease;
+  transition: all 0.16s ease;
+}
+.next-btn:hover {
+  border-color: var(--app-primary);
+  color: var(--app-primary);
+  transform: translateY(-1px);
+}
+.next-btn.primary {
+  border-color: transparent;
+  background: #0f172a;
+  color: #fff;
 }
 .next-btn.primary:hover {
   background: var(--app-primary);
-  transform: translateY(-1px);
+  color: #fff;
 }
 @media (max-width: 920px) {
   .docs-shell {
